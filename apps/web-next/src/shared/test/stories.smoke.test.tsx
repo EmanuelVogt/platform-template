@@ -77,7 +77,10 @@ describe("stories smoke", () => {
     expect(container.textContent).not.toBe("")
   })
 
-  it("serves a story's parameters.msw handlers", async () => {
+  it.each([
+    ["an array", (h: RequestHandler[]) => h],
+    ["a {handlers} object", (h: RequestHandler[]) => ({ handlers: h })],
+  ])("serves a story's parameters.msw as %s", async (_shape, wrap) => {
     function Fetcher() {
       const [text, setText] = useState("loading")
       useEffect(() => {
@@ -89,17 +92,31 @@ describe("stories smoke", () => {
       }, [])
       return <p>{text}</p>
     }
-    const Story = fixture(Fetcher, [
-      http.get("http://localhost/story-data", () =>
-        HttpResponse.json({ text: "served by msw" })
-      ),
-    ])
+    const Story = fixture(
+      Fetcher,
+      wrap([
+        http.get("http://localhost/story-data", () =>
+          HttpResponse.json({ text: "served by msw" })
+        ),
+      ])
+    )
 
     await renderStory(Story)
 
     expect((await screen.findByText("served by msw")).textContent).toBe(
       "served by msw"
     )
+  })
+
+  it.each(
+    Object.entries(storyModules).filter(([file]) => file.includes("/_pages/"))
+  )("titles the page story %s Screens/<slice>/<Component>", (file, mod) => {
+    const meta = mod.default as Meta
+    const slice = /\/_pages\/([^/]+)\//.exec(file)?.[1]
+    const component = (meta.component as { name: string }).name
+
+    expect(meta.title).toBe(`Screens/${slice}/${component}`)
+    expect(meta.tags).toContain("autodocs")
   })
 
   it("fails the helper when a story throws", async () => {

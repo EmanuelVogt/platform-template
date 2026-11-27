@@ -238,6 +238,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/claim-evidence.mjs\"",
             "statusMessage": "Checking the reply for unsourced claims"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/findings-filed.mjs\"",
+            "statusMessage": "Checking the reply for findings left unfiled"
           }
         ]
       }

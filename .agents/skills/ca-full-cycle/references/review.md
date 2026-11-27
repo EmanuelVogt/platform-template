@@ -172,8 +172,9 @@ hook blocks it.
 4. Segmented run (`research.md` § Segments): mark this segment's line, then author the next
    segment's plan (plan.md § 0) — the confirmed brief is the standing authorization; the next
    human contact is that segment's QA.
-5. One closing line: commit range, AC count delivered, anything consciously left in Assumptions or
-   Out of Scope that the user may want as a next run.
+5. One closing line: commit range, AC count delivered, the issues filed from `Findings:` during the
+   run (`#<n>` list, or none), anything consciously left in Assumptions or Out of Scope that the
+   user may want as a next run.
 
 Nothing moves, nothing renames. Merging/pushing stays the user's call — finished work is not
 permission to push (offer only if the project's own flow says so). Once the merge lands — by

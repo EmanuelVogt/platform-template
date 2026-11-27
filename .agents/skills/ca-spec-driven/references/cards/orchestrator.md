@@ -76,6 +76,9 @@ module file, a facade or any cross-module import, name them explicitly (an archi
 and any sibling conformance suite); measured in the origin project: a boundary violation shipped through a green scoped gate. Record status + hashes in `tasks.md` (you are the only `.specs/` writer in Execute), one
 line to the user, next wave. A gate failure is a `Touches`/`Depends on` gap: fix the code via a fix
 worker _and_ the plan. Siblings are not cancelled by one failure: they finish, the gate waits for the fix.
+A `Findings:` line in a summary or verdict is never a fix task of this feature: after the gate, file
+each one yourself — `creating-issues` § Mode C (product) or `platform-feedback` (platform), duplicate
+check first — and record `#<n>` beside the cluster in `tasks.md`.
 
 | Signal                                     | You do                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

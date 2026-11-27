@@ -108,7 +108,8 @@ so the orchestrator re-dispatches a fresh agent that continues from there. A fre
 
 Cap the return at ≤1.5 kB (≈25 lines): no narrative, no log, no diff, no restating the payload.
 Only the *Compact summary* block from `sub-agents.md`: `DONE` or `STOPPED at T<n> (<reason>)`, one
-line per task with hash and test count, files touched, deviations, and the literal blocker —
+line per task with hash and test count, files touched, deviations, out-of-scope findings (the
+orchestrator files them — you never fix or file one), and the literal blocker —
 verbatim but truncated to the first 10 lines, with the log path for the rest — if it stopped. In
 English — the summary, the `SPEC_DEVIATION` markers, and any prompt you send to a scout;
 only the code follows the repo's own language rules (`.agents/skills/code-quality/SKILL.md`

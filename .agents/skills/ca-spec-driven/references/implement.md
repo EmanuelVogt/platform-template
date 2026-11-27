@@ -325,8 +325,8 @@ for reuse across multiple endpoints.
 
 During implementation, you will notice things that could be improved, refactored, or added. **Do not act on them.** Instead:
 
-- If it's a bug: surface it to the user (or capture it as a separate task)
-- If it's an improvement: add it to the feature's `context.md` under "Deferred Ideas" (or surface it to the user if there is no `context.md`)
+- If it's a confirmed bug or improvement outside the feature: file it as an issue on your own (`creating-issues` § Mode C, or `platform-feedback` for platform code) — as a worker, report it in your summary's `Findings:` line instead; the orchestrator files it
+- If it's an idea the user raised and parked: add it to the feature's `context.md` under "Deferred Ideas" (the user's ledger — not filed)
 - If it's related to the current task: only include it if it's in the "Done when" criteria
 
 **The heuristic:** "Is this in my task definition?" If no, don't touch it.

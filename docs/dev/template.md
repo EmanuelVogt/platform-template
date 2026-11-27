@@ -82,7 +82,7 @@ day to day.
 | `module list`                                                                       | compares the lock version with the catalog HEAD                                                                                          |
 | `module update <entry>`                                                             | copies nothing — prints the instructions of the `port-module-update` skill (porting is an agent's job, not a script's)                   |
 | `status [--json] [--offline]`                                                       | template installed vs latest stable tag, entries in the lock, pending advisories — the entry point of the `template-update` skill        |
-| `feedback <draft.md> [--json]`                                                      | validates a platform-feedback draft (platform-owned paths only, secret scan, version stamp) and prints the `gh issue create` command + prefilled URL — opening the issue stays a human act (`platform-feedback` skill) |
+| `feedback <draft.md> [--submit [--comment <n>]] [--json]`                           | validates a platform-feedback draft (platform-owned paths only, secret and product-identity scan, version stamp); prints the `gh issue create` command + prefilled URL, or with `--submit` files it upstream (comments on `#<n>` with `--comment`) — the agent's own act (`platform-feedback` skill) |
 
 `module add` also deletes the template-only files (`TEMPLATE_ONLY_FILES` in `apply.mjs`) — guards
 that only hold while no entry is installed, such as `template-kernel-only.spec.ts` (KRN-01) and the
@@ -161,8 +161,9 @@ repository as a PR, publish a tag, and bring it back with `copier update`. Do no
 fix only locally: on the next update it becomes a conflict.
 
 To *report* a platform defect or improvement upstream instead of fixing it yourself, the
-guided flow is the `platform-feedback` skill: draft `.platform-feedback/<slug>.md`
-(platform-owned paths only — the product's business code never leaves the repo), then
-`pnpm platform feedback <draft>` validates the scope, scans for secrets, stamps the
-installed template/module versions and prints the `gh issue create` command plus a
-prefilled issue URL. Nothing is sent until a human runs one of them.
+flow is the `platform-feedback` skill, run by the agent on its own the moment it confirms
+the finding: draft `.platform-feedback/<slug>.md` (platform-owned paths only — the
+product's business code never leaves the repo), then
+`pnpm platform feedback <draft> --submit` validates the scope, scans for secrets and for
+the product's identity (the upstream is public), stamps the installed template/module
+versions and only then files the issue. A blocked draft sends nothing.

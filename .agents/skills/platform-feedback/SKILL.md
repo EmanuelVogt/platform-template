@@ -1,41 +1,51 @@
 ---
 name: platform-feedback
-description: Guided flow to report a platform defect or improvement found in a generated product upstream to the template repository — draft, validate scope (platform-owned paths only), scan for secrets, stamp versions, and hand the user a ready `gh issue create` command / prefilled issue URL. Use when a bug or improvement belongs to the kernel, harness, platform docs, CI/Docker, or an installed catalog entry — never for the product's own business code. Opening the issue is always the user's act.
+description: Files a platform defect or improvement found while working in a generated product upstream to the template repository, automatically — draft, `pnpm platform feedback --submit` validates scope (platform-owned paths only), scans for secrets and product identity, stamps versions and opens the issue (or comments on an equivalent one). Use the moment a bug or improvement you confirmed belongs to the kernel, harness (skills, hooks, agents, the workflow itself), platform docs, CI/Docker, or an installed catalog entry — never for the product's own business code.
 ---
 
 # Platform Feedback
 
 The product was generated from `platform-template`. A defect or improvement in
 **platform-owned** code (ownership table in `docs/dev/template.md`) is fixed once
-upstream and reaches every product via `copier update` — so it is worth reporting.
-This flow prepares that report; **it never sends anything by itself**.
+upstream and reaches every product via `copier update`. Filing it is part of the work,
+not a favour: **you file it on your own**, no approval asked — the validator is the
+gate, and the upstream repository is **public**, so what the draft says is what the
+world reads.
 
 ## When this triggers — and when it must not
 
-- Trigger: while working on any task you find a bug or a clear improvement in
-  platform-owned paths (kernel `apps/api/src/shared/**`, web kernel
-  `apps/web/src/{app,shared}/**`, harness `.claude/`/`.agents/`, platform docs, CI,
-  Docker, `scripts/`, or an installed catalog entry from `.platform-modules.lock`).
-- Finish the user's current task first; the report is a follow-up, never a detour.
-- NOT for the product's own business code — that goes to the product's tracker
-  (`.agents/skills/issue-tracker/SKILL.md`).
-- NOT for something a pending advisory already covers (`pnpm platform status`) or a
-  newer template tag already fixes (the template-behind hook / `status` output).
+- Trigger: while working on any task you **confirm** (read the code, ran the command) a
+  bug or a clear improvement in platform-owned paths — kernel `apps/api/src/shared/**`,
+  web kernel `apps/web/src/{app,shared}/**`, the harness `.claude/`/`.agents/` (a hook
+  that misfires, a skill rule the code contradicts, a gate that lies), platform docs,
+  CI, Docker, `scripts/`, or an installed catalog entry from `.platform-modules.lock`.
+- File at the next natural boundary — never a detour mid-step, at the latest before the
+  turn's final reply. Inside a subagent: never file — report one `Findings:` line; the
+  main thread files it.
+- NOT for the product's own business code — that is `creating-issues` § Mode C, in the
+  product's tracker.
+- NOT for something a pending advisory already covers (`pnpm platform status`), a newer
+  template tag already fixes (the template-behind hook / `status` output), or a hunch with
+  no `file:line` behind it.
+- NOT in the template repository itself — there, fix it directly (PR + tag).
 
 ## The flow
 
-1. Tell the user what you found, in one short paragraph (pt-BR): what, where, and why
-   it belongs upstream. **Reporting is the user's decision** — offer, don't assume.
-2. With the user's OK, write the draft at `.platform-feedback/<slug>.md` (gitignored),
-   in English (the upstream repo's language), format below.
-3. Run `pnpm platform feedback .platform-feedback/<slug>.md`. It validates the scope
-   (platform-owned paths only), scans for secrets, stamps the installed template and
-   module versions, writes the final body to `<slug>.issue.md`, and prints a
-   `gh issue create` command plus a prefilled browser URL.
-4. Show the user the final body and both options. Run the `gh` command only after the
-   user approves that exact content; if `gh` is not authenticated, hand them the URL.
-5. Optional, with the user's OK: check for duplicates first —
-   `gh issue list --repo <owner/repo> --search "<keywords>"`.
+1. **Duplicate check** —
+   `gh issue list --repo <owner/repo> --state open --search "<keywords>" --json number,title,url`
+   (the upstream is `_src_path` in `.copier-answers.yml`). An equivalent open issue →
+   the draft becomes new evidence for it, sent with `--comment <n>` below.
+2. **Draft** at `.platform-feedback/<slug>.md` (gitignored), in English (the upstream
+   repo's language), format below.
+3. **Submit**: `pnpm platform feedback .platform-feedback/<slug>.md --submit`
+   (`--submit --comment <n>` for the duplicate). It validates the scope, scans for
+   secrets and for the product's identity (name, slug, repo, domain from
+   `.copier-answers.yml`), stamps the installed template and module versions, writes the
+   final body to `<slug>.issue.md` and only then runs `gh`. A block lists every reason —
+   fix the draft and run again; never route around it.
+4. **Report** one line in the final reply: `upstream #<n> — <title>` with the URL the
+   command printed. `gh` unauthenticated or failing (exit 15): nothing was sent — say so
+   in that line and hand the user the printed command.
 
 ## Draft format
 
@@ -56,13 +66,17 @@ paths:
 ```
 
 Evidence rules: platform code only, snippets <= 20 lines, never the product's business
-code, env values, secrets, or real user data. The validator blocks the obvious leaks
-(product paths, credential patterns); it does not replace your judgment about what the
-snippet reveals.
+code, its name or domain, business vocabulary, env values, secrets, or real user data.
+The validator blocks the obvious leaks (product paths, credential patterns, the
+copier answers' identity); it does not replace your judgment about what a snippet or a
+sentence reveals — when in doubt, describe the platform mechanism and cut the context.
 
 ## Hard rules
 
-- Nothing is sent without the user's explicit approval of the exact final body.
+- The validator is the only gate: never `gh issue create` upstream by hand, never edit
+  `<slug>.issue.md` after the command wrote it.
 - A blocked path means the finding is product-owned — re-scope it or take it to the
-  product's own tracker; never work around the validator.
+  product's tracker (`creating-issues` § Mode C).
 - One finding per issue; a second finding is a second draft.
+- At most 3 upstream filings per task; past that, list the rest in the final reply,
+  unfiled.

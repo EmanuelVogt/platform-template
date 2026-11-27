@@ -110,6 +110,7 @@ export function cleanupSessionState(sessionId) {
     join(tmpdir(), `platform-context-checkpoint-${sessionId}`),
     join(tmpdir(), `platform-delegate-${sessionId}.json`),
     join(tmpdir(), `platform-claim-evidence-${sessionId}`),
+    join(tmpdir(), `platform-findings-filed-${sessionId}`),
     join(tmpdir(), `platform-wave-${sessionId}.json`),
     ...STATE_KEYS.map((key) =>
       join(tmpdir(), `platform-reminder-${sessionId}-${key}`)

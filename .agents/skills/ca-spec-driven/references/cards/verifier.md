@@ -80,9 +80,12 @@ from the accumulated evidence. It never re-runs the Final gate.
 **Ranked gaps** (if FAIL):
 
 1. [Gap] — [AC or criterion] — [file:line or "no evidence"]
+
+**Findings**: [none | file:line — bug/improvement outside this feature's ACs, one line]
 ```
 
-Gaps become the orchestrator's fix tasks — you never fix them. If the orchestrator resumes you
+Gaps become the orchestrator's fix tasks — you never fix them. `Findings` never fail the
+verdict: they are confirmed problems outside the spec, which the orchestrator files as issues. If the orchestrator resumes you
 after the fixes (re-verify), re-check only the gap rows from your evidence file against the new
 range, re-run only the surviving mutants, never the Final gate again; one `Edit` of those rows +
 the verdict in `validation.md`. Everything you write is English.

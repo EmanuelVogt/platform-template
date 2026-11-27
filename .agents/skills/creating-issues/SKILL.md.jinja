@@ -1,6 +1,6 @@
 ---
 name: creating-issues
-description: Use when the user asks to create/log an issue, report a bug, jot down an idea or feature on the repo's GitHub — including quick one-line requests ("create an issue for X", "log this bug", "note this improvement") — and also when asked to break a plan, PRD, spec or the current conversation into several chained issues ("turn this into issues", "slice this plan").
+description: Use when the user asks to create/log an issue, report a bug, jot down an idea or feature on the repo's GitHub — including quick one-line requests ("create an issue for X", "log this bug", "note this improvement") — and also when asked to break a plan, PRD, spec or the current conversation into several chained issues ("turn this into issues", "slice this plan"). Also on your own, with no request and no approval, the moment you confirm a bug or an improvement in this product's code or workflow outside the task at hand (Mode C).
 ---
 
 # Creating issues
@@ -17,6 +17,7 @@ An issue is born investigated: whoever opens the issue pays the cost of context,
 | --- | --- |
 | One single thing — bug, idea, one-off improvement, one-line request | **A — Standalone issue** |
 | A plan, PRD, spec from `.ca-plans/`, parent issue or long conversation → several issues | **B — Vertical slices** |
+| Nobody asked: while working you confirmed a bug or improvement outside the task at hand | **C — Found while working** (no approval) |
 
 In doubt between A and B: does it fit in a single "Done criteria"? It's A. Does it need more than one person/session picking up pieces in parallel? It's B.
 
@@ -89,6 +90,29 @@ Per published slice: type, area and size labels (the same as mode A) and, when i
 Exact command and fallbacks: `.agents/skills/issue-tracker/SKILL.md`.
 
 **Don't close or edit the parent issue.** It keeps being the umbrella.
+
+---
+
+## Mode C — Found while working (no approval)
+
+Triggered by **you**, not by a request: during any task you confirm a bug or a clear improvement in **this product's own code** — or in its own workflow (a product skill, a `.ca-plans/` convention, a product script) — that the task at hand will not fix. Platform-owned (kernel, harness, platform docs, CI/Docker, a catalog entry) → `platform-feedback`, which runs the same way, upstream.
+
+It qualifies only with all of:
+
+- **confirmed** — you read the code (`file:line`) or ran the command and saw the output; a hunch is not a finding;
+- **outside the task** — you are not fixing it in this turn, and the user did not just decline or park it in this conversation (a run's Out of Scope / Deferred Ideas is their ledger, offered at closeout, never filed);
+- **not a QA finding of the run in progress** (that is the `ca-full-cycle` correction loop) and not a style preference.
+
+Then — no interview, no draft for approval, no size question:
+
+1. **Finish the current step first** — file at the next natural boundary, at the latest before the turn's final reply. Inside a subagent never file: report one `Findings:` line; the main thread files it.
+2. **Duplicate** — `gh issue list --state open --search "<terms>"`. An equivalent open issue → `gh issue comment <n>` with the new evidence, never a second issue.
+3. **Label** — make sure `agent-found` exists (`issue-tracker` § Labels has the command).
+4. **Body** — the Bug or Improvement template below, with Mode A's steps 3–5 (investigation, vocabulary, area). "Como reproduzir" is what you observed — the command and its output, or the code path you read — never invented user steps. Last line: `_Encontrada por agente durante: <task, one line> — commit <sha>._`
+5. **Publish** — `gh issue create` with `--label` for type + `agent-found` (+ area when one fits). Never a size label: sizing is the human triage this label asks for.
+6. **Report** one line per filed issue in the final reply: `#<n> — <title>` with its URL. `gh` unavailable → say so in that line; nothing was filed.
+
+Cap: at most 3 new issues per task; past that, list the rest in the final reply, unfiled — the user decides.
 
 ---
 
@@ -192,7 +216,9 @@ Only once `gh label list` shows `Minor`/`Major` — otherwise skip the size ques
 | Skipping the duplicate search | Duplicate check before any draft |
 | Deducing the size on your own | Size is always a question to the user, even on a quick request |
 | Creating a `Normal` label | `normal` = publish with no size label |
-| Publishing straight away because the request was quick | Draft + approval apply to every request |
+| Publishing straight away because the request was quick | Draft + approval apply to every user request (A and B); only Mode C skips them |
+| A confirmed out-of-scope finding left only in the reply ("vale corrigir depois") | Mode C: file it and cite `#<n>` — the reply is not a tracker |
+| A subagent filing an issue | Subagents report `Findings:`; the main thread files, after the duplicate check |
 | Creating a new area label | The list is closed; no fit = no area label |
 | Slicing by layer ("the backend", "the screen") | A slice crosses everything and closes demonstrable |
 | Publishing the batch out of dependency order | Blocker first; without its number there's no way to link it |

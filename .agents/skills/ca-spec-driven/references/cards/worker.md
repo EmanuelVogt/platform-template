@@ -72,7 +72,11 @@ Cluster C<k> (wave <w>) — DONE | STOPPED at T<n> (<gate-failed | blocked-by-ow
 - T<b>: <hash> — <n> tests, full gate exit 0
 - Files touched: <list> (all inside ownership)
 - Deviations: none | SPEC_DEVIATION in <file:line> — <one line>
+- Findings: none | <file:line> — <bug|improvement, one line> (outside this cluster, not fixed)
 - Blocker (if STOPPED): <task> — <failure verbatim, ≤ 10 lines> — log: <path>
 ```
+
+`Findings:` is for a bug or improvement you confirmed outside your tasks — never fix it, never
+file it yourself; the orchestrator files it as an issue.
 
 Summary, subagent prompts and `SPEC_DEVIATION` markers in English; code per the repo's rules.

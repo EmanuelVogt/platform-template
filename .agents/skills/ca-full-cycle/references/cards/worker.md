@@ -75,6 +75,10 @@ Cluster C<k> (wave <w>) — DONE | STOPPED at T<n> (<gate-failed | blocked-by-ow
 - Files touched: <list> (all inside ownership)
 - Deviations: none | SPEC_DEVIATION at <file:line> — <one line>
 - Flaky: none | <test file:line> — red→green with no code change
+- Findings: none | <file:line> — <bug|improvement, one line> (outside this cluster, not fixed)
 - Blocker (if STOPPED): <failure verbatim ≤10 lines> — log: <path>
 - HANDOFF (only on budget expiry): <done> — next T<n> at <file:line> — <decisions, remains>
 ```
+
+`Findings:` is for a bug or improvement you confirmed outside your tasks — never fix it, never
+file it yourself; the orchestrator files it as an issue.

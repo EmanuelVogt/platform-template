@@ -385,6 +385,13 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
 - `.claude/hooks/claim-evidence.mjs` — `Stop`: re-opens the turn once when the reply states a
   frequency, history or intent with no source and no hypothesis label;
   `PLATFORM_CLAIMS_OFF=1` disables it.
+- `.claude/hooks/findings-filed.mjs` — `Stop`: re-opens the turn once when the reply parks a
+  problem or improvement for later ("fora do escopo", "pré-existente", "fica para depois",
+  "out of scope", "follow-up"…) and cites no issue (`#<n>`, `/issues/<n>`) — the agent files
+  it (`creating-issues` § Mode C, or `platform-feedback`) or says in one line why it is not a
+  finding. A sentence naming the user's ledger (Out of Scope, Deferred Ideas, Assumptions,
+  `research.md`, `context.md`) is exempt; `PLATFORM_FINDINGS_OFF=1` disables it. **Claude
+  Code only** — in Cursor and Codex the rule is the `AGENTS.md` row.
 - Tests: `.claude/hooks/__tests__/` — `run-hook.mjs` spawns each hook as Claude Code does;
   `pnpm harness:test`, also a lefthook pre-push step.
 - `.claude/statusline.mjs` — status line showing the session's current context, dim below

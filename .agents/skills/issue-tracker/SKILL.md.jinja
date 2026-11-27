@@ -28,7 +28,12 @@ Issue titles and bodies follow the language rule — see `AGENTS.md`
 
 This tracker is for the **product's own** code. A defect or improvement in
 platform-owned code goes upstream to the template repository instead — the
-`platform-feedback` skill (English body, `pnpm platform feedback`), never an issue here.
+`platform-feedback` skill (English body, `pnpm platform feedback --submit`), never an issue here.
+
+**A finding is filed, not mentioned.** A bug or improvement you confirm while working,
+outside the task at hand, becomes an issue on your own, no approval asked —
+`creating-issues` § Mode C here, `platform-feedback` upstream. Saying "worth fixing
+later" in a reply without an issue number loses it.
 
 ## Labels
 
@@ -41,10 +46,15 @@ Three axes, all closed lists — don't create a new label without the user's dec
   Illustrative shape only (a generic product, not this one): `Billing` · `Onboarding` ·
   `Notifications` · `Reports` · `Access & login`. None fits → issue with no area label.
 - **Size**: `Minor` | `Major`; normal size = **no** label. In the interactive flow, size
-  is always a question to the user; automated triage always produces issues with no size
-  label.
+  is always a question to the user; automated triage and Mode C always produce issues
+  with no size label.
 - **`triagem-ia`**: issue created by automated feedback triage — it means "investigated by
   a robot, awaiting human review". Never apply it by hand.
+- **`agent-found`**: issue an agent filed on its own while working (`creating-issues`
+  § Mode C) — confirmed in code, awaiting human triage (size, priority, close). Part of
+  the closed list by the template's decision; the first Mode C filing creates it when
+  missing:
+  `gh label list --json name --jq '.[].name' | grep -qx agent-found || gh label create agent-found --color C5DEF5 --description "Filed by an agent while working — awaiting human triage"`.
 
 The full creation flow (interview, investigation, duplicate check, template) lives in the
 `.agents/skills/creating-issues/SKILL.md` skill — that is the standard path for creating

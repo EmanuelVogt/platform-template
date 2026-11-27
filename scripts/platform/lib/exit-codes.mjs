@@ -14,4 +14,5 @@ export const EXIT_CODES = Object.freeze({
   PUSH_FAILED: 12,
   RELEASE_LOCKED: 13,
   ENTRY_TAG_MISSING: 14,
+  FEEDBACK_SUBMIT_FAILED: 15,
 })

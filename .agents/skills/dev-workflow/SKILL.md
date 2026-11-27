@@ -25,7 +25,7 @@ pnpm skills:sync            re-link .claude/skills → .agents/skills
 pnpm harness:test           the Claude Code hook tests (.claude/hooks/__tests__) — seconds, no Docker
 pnpm platform module add    install a catalog entry into this product
 pnpm platform status        template installed vs latest tag, lock modules, pending advisories
-pnpm platform feedback      prepare an upstream issue for a platform defect (skill platform-feedback)
+pnpm platform feedback      validate an upstream issue draft; --submit files it (skill platform-feedback)
 ```
 
 ## Commit scope

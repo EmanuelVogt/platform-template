@@ -4,6 +4,23 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v4.2.0
+
+Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. Nothing in the kernel or the catalog moves.
+
+### Changes
+
+1. **`creating-issues` § Mode C — found while working.** No interview, no draft for approval, no size question: confirmed (`file:line` or command output), outside the task, duplicate check first (comment on the equivalent instead), `agent-found` label (created on first use, `issue-tracker` § Labels), at most 3 per task, cited as `#<n>` in the final reply. A run's Out of Scope / Deferred Ideas stay the user's ledger, never filed.
+2. **`platform-feedback` files upstream by itself.** `pnpm platform feedback <draft> --submit` runs `gh issue create` (or `gh issue comment <n>` with `--comment <n>`) only after the draft passes; the validator now also blocks the product's identity (`project_name`, `project_slug`, `github_repo`, `root_domain`, `app_domain` from `.copier-answers.yml`) because the upstream is public. New exit code `15` (`FEEDBACK_SUBMIT_FAILED`): nothing was sent.
+3. **Subagents report, the orchestrator files.** Worker, Reviewer and Verifier returns gain a `Findings:` line (`ca-full-cycle`, `ca-spec-driven` cards); the orchestrator files each one after the wave's gate and lists the issues in the closeout.
+4. **New `Stop` hook `findings-filed`.** Re-opens the turn once when the reply parks a problem for later ("fora do escopo", "pré-existente", "out of scope", "follow-up"…) with no `#<n>`; `PLATFORM_FINDINGS_OFF=1` disables it. Router row in `AGENTS.md`.
+
+### Child migration steps (copier update from v4.1.0)
+
+1. `copier update --trust`.
+2. `pnpm harness:test` — the hook suite must be green.
+3. Nothing to create by hand: the first Mode C filing creates the `agent-found` label.
+
 ## v4.1.0
 
 The Claude Code harness a child ported from a sibling repo comes back into the template, with its tests. Nothing in the kernel or the catalog moves.

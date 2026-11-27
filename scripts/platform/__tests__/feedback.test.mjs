@@ -194,6 +194,163 @@ test("segredo no corpo é bloqueado com a linha", async () => {
   assert.match(output, /possível segredo na linha \d+ \(token GitHub\)/)
 })
 
+function writeIdentityAnswers(dir) {
+  writeFileSync(
+    path.join(dir, ".copier-answers.yml"),
+    [
+      "_src_path: gh:acme/platform-template",
+      "_commit: v2.1.0",
+      "project_name: Lumenpay",
+      "project_slug: lumenpay",
+      "github_org: acme",
+      "root_domain: example.com",
+      "",
+    ].join("\n"),
+    "utf8"
+  )
+}
+
+test("identidade do produto no rascunho é bloqueada; default e org não", async () => {
+  const dir = makeChild()
+  writeIdentityAnswers(dir)
+  const leaky = writeDraft(dir, {
+    body: "## What\nNo checkout do Lumenpay o retry duplica.\n\n## Evidence\nx\n\n## Suggested fix\ny\n",
+  })
+  const blocked = await captureOutput("stderr", () =>
+    feedbackCommand({ draftPath: leaky, cwd: dir })
+  )
+  assert.equal(blocked.result, EXIT_CODES.FEEDBACK_BLOCKED)
+  assert.match(
+    blocked.output,
+    /identidade do produto na linha \d+ \(«Lumenpay»/
+  )
+
+  const clean = writeDraft(dir, {
+    body: "## What\nhttps://github.com/acme/platform-template e example.com\n\n## Evidence\nx\n\n## Suggested fix\ny\n",
+  })
+  const passed = await captureOutput("stdout", () =>
+    feedbackCommand({ draftPath: clean, cwd: dir })
+  )
+  assert.equal(passed.result, EXIT_CODES.OK)
+})
+
+function stubExec(response = { status: 0, stdout: "", stderr: "" }) {
+  const calls = []
+  const exec = (command, args) => {
+    calls.push({ command, args })
+    return response
+  }
+  return { exec, calls }
+}
+
+test("--submit abre a issue upstream com o corpo carimbado", async () => {
+  const dir = makeChild()
+  const draft = writeDraft(dir)
+  const { exec, calls } = stubExec({
+    status: 0,
+    stdout: "https://github.com/acme/platform-template/issues/7\n",
+    stderr: "",
+  })
+  const { result, output } = await captureOutput("stdout", () =>
+    feedbackCommand({
+      draftPath: draft,
+      options: { submit: true },
+      cwd: dir,
+      exec,
+    })
+  )
+
+  assert.equal(result, EXIT_CODES.OK)
+  assert.match(
+    output,
+    /issue aberta no upstream: https:\/\/github\.com\/acme\/platform-template\/issues\/7/
+  )
+  assert.equal(calls.length, 1)
+  const outFile = path.join(dir, ".platform-feedback", "draft.issue.md")
+  assert.deepEqual(calls[0], {
+    command: "gh",
+    args: [
+      "issue",
+      "create",
+      "--repo",
+      "acme/platform-template",
+      "--title",
+      "Outbox retry loses the actor context",
+      "--body-file",
+      outFile,
+    ],
+  })
+  assert.match(readFileSync(outFile, "utf8"), /filed automatically by an agent/)
+})
+
+test("--submit --comment <n> comenta na issue equivalente em vez de abrir outra", async () => {
+  const dir = makeChild()
+  const draft = writeDraft(dir)
+  const { exec, calls } = stubExec({
+    status: 0,
+    stdout:
+      "https://github.com/acme/platform-template/issues/42#issuecomment-1\n",
+    stderr: "",
+  })
+  const { result } = await captureOutput("stdout", () =>
+    run(["feedback", "--submit", draft, "--comment", "42"], { cwd: dir, exec })
+  )
+
+  assert.equal(result, EXIT_CODES.OK)
+  assert.deepEqual(calls[0].args.slice(0, 5), [
+    "issue",
+    "comment",
+    "42",
+    "--repo",
+    "acme/platform-template",
+  ])
+})
+
+test("--submit: rascunho bloqueado nunca chega ao gh; gh falhando não envia nada", async () => {
+  const dir = makeChild()
+  const leaky = writeDraft(dir, {
+    body: `## What\nx\n\n## Evidence\nghp_${"a".repeat(24)}\n\n## Suggested fix\ny\n`,
+  })
+  const blocked = stubExec()
+  const first = await captureOutput("stderr", () =>
+    feedbackCommand({
+      draftPath: leaky,
+      options: { submit: true },
+      cwd: dir,
+      exec: blocked.exec,
+    })
+  )
+  assert.equal(first.result, EXIT_CODES.FEEDBACK_BLOCKED)
+  assert.equal(blocked.calls.length, 0)
+
+  const draft = writeDraft(dir)
+  const failing = stubExec({
+    status: 1,
+    stdout: "",
+    stderr: "gh: not logged in",
+  })
+  const second = await captureOutput("stderr", () =>
+    feedbackCommand({
+      draftPath: draft,
+      options: { submit: true },
+      cwd: dir,
+      exec: failing.exec,
+    })
+  )
+  assert.equal(second.result, EXIT_CODES.FEEDBACK_SUBMIT_FAILED)
+  assert.match(second.output, /gh: not logged in/)
+  assert.match(second.output, /nada enviado/)
+})
+
+test("--comment sem --submit ou sem número: usage", async () => {
+  const dir = makeChild()
+  const draft = writeDraft(dir)
+  const { result } = await captureOutput("stderr", () =>
+    feedbackCommand({ draftPath: draft, options: { comment: "42" }, cwd: dir })
+  )
+  assert.equal(result, EXIT_CODES.USAGE_ERROR)
+})
+
 test("frontmatter ausente ou incompleto é bloqueado", async () => {
   const dir = makeChild()
   const file = path.join(dir, "draft.md")

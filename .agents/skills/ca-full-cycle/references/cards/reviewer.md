@@ -58,7 +58,11 @@ Sensor: <i> injected, <k> killed, <s> survived
 Report: .ca-plans/<slug>/review.md
 Ranked gaps (if FAIL):
 1. <gap> — <AC or path> — <file:line | "no evidence">
+Findings: none | <file:line> — <bug|improvement outside this run's ACs, one line>
 ```
+
+`Findings:` never fails the review — it is a confirmed problem outside the brief, which the
+orchestrator files as an issue.
 
 Resumed after fixes: re-check only the gap rows against the fix range, re-run only surviving
 mutants — the closing full-suite run at PASS-after-fixes is the orchestrator's (review.md § 1),

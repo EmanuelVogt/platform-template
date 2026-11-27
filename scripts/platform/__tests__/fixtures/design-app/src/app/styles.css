@@ -1,0 +1,37 @@
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --accent: var(--primary);
+  --ring: color-mix(in oklab, var(--primary) 50%, transparent);
+  --radius: 0.625rem;
+  --spacing: 0.25rem;
+  --gap: calc(var(--spacing) * 2);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+}
+
+[data-theme="dark"] {
+  --primary: oklch(0.922 0 0);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: oklch(0.7 0.1 250);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --radius-lg: var(--radius);
+  --spacing-4: 1rem;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

@@ -39,8 +39,15 @@ export type MeteredPool = PoolStateSnapshot & {
 
 /** Assinatura exata da forma callback de `Pool#connect`, sem redigitar `any`. */
 type PoolConnectCallback = Parameters<Pool["connect"]>[0]
+type PoolRelease = Parameters<PoolConnectCallback>[2]
 
 const noopRelease = (): void => undefined
+
+// Só nome e código: o pg-pool pendura o client (com a senha da connection
+// string) em `err.client`, e o erro do servidor pode citar a query.
+function identifyError(err: Error): { errName: string; code: unknown } {
+  return { errName: err.name, code: "code" in err ? err.code : undefined }
+}
 
 /**
  * Subclasse (e não wrapper) porque o drizzle decide "isto é um pool?" com
@@ -58,6 +65,11 @@ export class ApplicationPool extends Pool implements MeteredPool {
     this.maxWaiting = options.maxWaiting
     this.acquireWarnMs = options.acquireWarnMs
     this.logger = options.logger
+    // Client ocioso que o servidor derrubou já foi descartado pelo pg-pool
+    // antes deste evento; relançar aqui só derrubaria o processo inteiro.
+    this.on("error", (err) => {
+      this.logger?.warn("db.pool_idle_client_error", identifyError(err))
+    })
   }
 
   /** Ligado depois da construção: o pool nasce antes do container Nest. */
@@ -105,8 +117,36 @@ export class ApplicationPool extends Pool implements MeteredPool {
         callback(this.translateAcquireError(err), undefined, noopRelease)
         return
       }
-      callback(err, client, done)
+      if (!client) {
+        callback(err, client, done)
+        return
+      }
+      callback(undefined, client, this.guardCheckout(client, done))
     })
+  }
+
+  // O pg-pool tira o próprio listener de `error` ao entregar o client: sem este,
+  // a sessão morta no servidor durante o checkout derruba o processo. A falha
+  // chega ao chamador pela query que rejeita, e o release repassa o erro para o
+  // pg-pool destruir o client em vez de reciclá-lo (o drizzle chama `release()`
+  // sem argumento).
+  private guardCheckout(
+    client: PoolClient,
+    releaseToPool: PoolRelease
+  ): PoolRelease {
+    let failure: Error | undefined
+    const onError = (err: Error): void => {
+      if (failure) return
+      failure = err
+      this.logger?.warn("db.pool_client_error", identifyError(err))
+    }
+    const release = (err?: Error | boolean): void => {
+      client.removeListener("error", onError)
+      releaseToPool(err ?? failure)
+    }
+    client.on("error", onError)
+    client.release = release
+    return release
   }
 
   /**

@@ -5,14 +5,10 @@ import {
   Injectable,
   Module,
   type OnApplicationShutdown,
-  type OnModuleInit,
 } from "@nestjs/common"
 import { Pool } from "pg"
 
-import {
-  type AppLogger,
-  LoggerFactory,
-} from "../../kernel/logging/logger.factory"
+import { LoggerFactory } from "../../kernel/logging/logger.factory"
 
 import { DedicatedClientFactory } from "./dedicated-client.factory"
 import { createDrizzle, createPool, DRIZZLE, PG_POOL } from "./drizzle.provider"
@@ -21,24 +17,8 @@ import { PoolMetrics } from "./pool-metrics"
 import type { DrizzleSchema } from "./drizzle.provider"
 
 @Injectable()
-class DatabaseConnection implements OnModuleInit, OnApplicationShutdown {
-  private readonly log: AppLogger
-
-  constructor(
-    @Inject(PG_POOL) private readonly pool: Pool,
-    loggerFactory: LoggerFactory
-  ) {
-    this.log = loggerFactory.forModule("DatabaseConnection")
-  }
-
-  onModuleInit(): void {
-    // pg emite 'error' em conexão idle caída (restart/failover): sem listener o
-    // EventEmitter lança não-tratado e derruba o processo. Loga só err.message
-    // (nunca o err inteiro nem a connectionString — evita vazar credencial).
-    this.pool.on("error", (err) => {
-      this.log.error("pg.pool_error", { err: err.message })
-    })
-  }
+class DatabaseConnection implements OnApplicationShutdown {
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   async onApplicationShutdown(): Promise<void> {
     await this.pool.end()

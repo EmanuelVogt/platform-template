@@ -1,8 +1,10 @@
 import { performance } from "node:perf_hooks"
 
+import { sql } from "drizzle-orm"
 import { Pool } from "pg"
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -29,7 +31,9 @@ import { poolConfig } from "./connection-config"
 import type { DrizzleDb } from "./drizzle.provider"
 import type { Env } from "../../config/env"
 import type { AppLogger } from "../../kernel/logging/logger.factory"
+import type { EventEmitter } from "node:events"
 import type { PoolClient } from "pg"
+import type { MockInstance } from "vitest"
 
 describe("ApplicationPool (integração)", () => {
   let pool: ApplicationPool
@@ -581,6 +585,186 @@ describe("ApplicationPool (integração)", () => {
         }
       } finally {
         await noTimeoutPool.end()
+      }
+    })
+  })
+
+  describe("sessão derrubada pelo servidor (#15)", () => {
+    const uncaught: unknown[] = []
+    const collectUncaught = (err: unknown): void => {
+      uncaught.push(err)
+    }
+    let victim: ApplicationPool
+    let warn: MockInstance<AppLogger["warn"]>
+    // `Pool` cru, fora da guarda de aquisição aninhada: o caso da transação mata
+    // o backend de dentro do `run`, onde um ApplicationPool recusaria a query.
+    let killer: Pool
+
+    beforeAll(() => {
+      killer = new Pool({ connectionString: testDatabaseUrl(), max: 1 })
+    })
+
+    afterAll(async () => {
+      await killer.end()
+    })
+
+    beforeEach(() => {
+      uncaught.length = 0
+      process.on("uncaughtException", collectUncaught)
+      const logger = makeTestLogger().loggerFactory.forModule("ApplicationPool")
+      warn = vi.spyOn(logger, "warn")
+      victim = new ApplicationPool(
+        {
+          connectionString: testDatabaseUrl(),
+          max: 1,
+          connectionTimeoutMillis: 5000,
+        },
+        { maxWaiting: 20, acquireWarnMs: 5000, logger }
+      )
+    })
+
+    afterEach(async () => {
+      process.off("uncaughtException", collectUncaught)
+      await victim.end()
+    })
+
+    // `events.once` não serve aqui: ele assina `error` e rejeita nele, o que
+    // esconderia justamente o listener ausente que o caso quer provar.
+    function nextEvent<T extends unknown[]>(
+      emitter: EventEmitter,
+      event: string
+    ): Promise<T> {
+      return new Promise((resolve) => {
+        emitter.once(event, (...args: unknown[]) => {
+          resolve(args as T)
+        })
+      })
+    }
+
+    async function backendPid(client: PoolClient): Promise<number> {
+      const { rows } = await client.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid"
+      )
+      const pid = rows.at(0)?.pid
+      if (pid === undefined) throw new Error("pg_backend_pid sem linha")
+      return pid
+    }
+
+    async function terminate(pid: number): Promise<void> {
+      await killer.query("SELECT pg_terminate_backend($1)", [pid])
+    }
+
+    function clientErrorLogs(): unknown[] {
+      return warn.mock.calls
+        .filter(([msg]) => msg === "db.pool_client_error")
+        .map(([, bindings]) => bindings)
+    }
+
+    it("client parado no checkout: o processo segue, a próxima query rejeita e o client é destruído", async () => {
+      const client = await victim.connect()
+      const ended = nextEvent(client, "end")
+      const released = nextEvent<[unknown]>(victim, "release")
+      await terminate(await backendPid(client))
+      await ended
+
+      await expect(client.query("SELECT 1")).rejects.toThrow(/not queryable/)
+      client.release()
+
+      const [releaseError] = await released
+      expect(releaseError).toMatchObject({ code: "57P01" })
+      expect(victim.totalCount).toBe(0)
+      expect(clientErrorLogs()).toEqual([{ errName: "error", code: "57P01" }])
+      expect(uncaught).toEqual([])
+    })
+
+    it("query pendente no client rejeita quando o backend morre", async () => {
+      const client = await victim.connect()
+      const ended = nextEvent(client, "end")
+      const pid = await backendPid(client)
+      const pending = client.query("SELECT pg_sleep(30)")
+
+      await terminate(pid)
+
+      await expect(pending).rejects.toMatchObject({ code: "57P01" })
+      await ended
+      client.release()
+      expect(victim.totalCount).toBe(0)
+      expect(clientErrorLogs()).toEqual([{ errName: "Error", code: undefined }])
+      expect(uncaught).toEqual([])
+    })
+
+    it("transação do TransactionManager falha só para quem a abriu e o pool segue servindo", async () => {
+      const victimTxm = new TransactionManager(
+        createTestDb(victim),
+        makeTestLogger().loggerFactory
+      )
+      const acquired = nextEvent<[PoolClient]>(victim, "acquire")
+      const released = nextEvent<[unknown]>(victim, "release")
+
+      const outcome = await victimTxm
+        .run(async () => {
+          const [client] = await acquired
+          const ended = nextEvent(client, "end")
+          await terminate(await backendPid(client))
+          await ended
+          await victimTxm.getExecutor().execute(sql`SELECT 1`)
+        })
+        .catch((err: unknown) => err)
+
+      // O drizzle tenta o ROLLBACK no client morto e é esse erro que sobe, com a
+      // causa original no `cause`: ainda é uma rejeição comum para o chamador.
+      expect(outcome).toMatchObject({
+        cause: { message: expect.stringMatching(/not queryable/) },
+      })
+      const [releaseError] = await released
+      expect(releaseError).toMatchObject({ code: "57P01" })
+      expect(victim.totalCount).toBe(0)
+
+      const next = await victim.query<{ um: number }>("SELECT 1 AS um")
+      expect(next.rows.at(0)?.um).toBe(1)
+      expect(uncaught).toEqual([])
+    })
+
+    it("client ocioso derrubado é descartado com aviso e a próxima aquisição abre outro", async () => {
+      const client = await victim.connect()
+      const pid = await backendPid(client)
+      client.release()
+      const removed = nextEvent(victim, "remove")
+
+      await terminate(pid)
+      await removed
+
+      expect(victim.totalCount).toBe(0)
+      expect(warn).toHaveBeenCalledWith("db.pool_idle_client_error", {
+        errName: "error",
+        code: "57P01",
+      })
+      const next = await victim.connect()
+      try {
+        expect(await backendPid(next)).not.toBe(pid)
+      } finally {
+        next.release()
+      }
+      expect(uncaught).toEqual([])
+    })
+
+    it("o listener do checkout sai no release: o client reciclado não acumula listeners", async () => {
+      const first = await victim.connect()
+      const duringCheckout = first.listenerCount("error")
+      first.release()
+      const whileIdle = first.listenerCount("error")
+      await victim.query("SELECT 1")
+      await victim.query("SELECT 1")
+      const second = await victim.connect()
+      try {
+        expect(second).toBe(first)
+        expect([
+          duringCheckout,
+          whileIdle,
+          second.listenerCount("error"),
+        ]).toEqual([1, 1, 1])
+      } finally {
+        second.release()
       }
     })
   })

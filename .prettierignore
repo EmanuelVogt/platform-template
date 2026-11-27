@@ -12,3 +12,5 @@ packages/api-client/generated/
 *.jinja
 .specs/
 .claude/settings.local.json
+**/storybook-static/**
+**/.storybook/public/**

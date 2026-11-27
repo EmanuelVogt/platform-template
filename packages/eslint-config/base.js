@@ -26,6 +26,8 @@ export const baseConfig = tseslint.config(
       "**/.turbo/**",
       "**/node_modules/**",
       "**/coverage/**",
+      "**/storybook-static/**",
+      "**/.storybook/public/**",
       "**/*.config.js",
       "**/*.config.mjs",
       "**/*.config.cjs",

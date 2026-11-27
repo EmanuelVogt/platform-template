@@ -9,6 +9,7 @@ const EXCLUDED_DIRS = new Set([
   ".turbo",
   "dist",
   "build",
+  "storybook-static",
 ])
 const FORBIDDEN_PATTERNS = {
   next: ["VITE_", "@tanstack/react-router", "nginx"],

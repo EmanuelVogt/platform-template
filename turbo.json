@@ -2,6 +2,10 @@
   "$schema": "https://v2-10-2.turborepo.dev/schema.json",
   "ui": "tui",
   "tasks": {
+    "storybook:build": {
+      "dependsOn": ["^build", "^generate", "generate"],
+      "outputs": ["storybook-static/**"]
+    },
     "build": {
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],

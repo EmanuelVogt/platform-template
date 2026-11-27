@@ -33,6 +33,7 @@ yarn.lock
 
 # storybook
 storybook-static
+.design-system/
 
 # Editor directories and files
 .vscode/*

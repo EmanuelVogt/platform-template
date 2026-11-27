@@ -46,7 +46,8 @@ function readFlags(argv) {
 export function parseArgs(argv, cwd) {
   const flags = readFlags(argv)
   const appRel =
-    flags.app ?? APP_CANDIDATES.find((c) => existsSync(path.join(cwd, c)))
+    flags.app ??
+    APP_CANDIDATES.find((c) => existsSync(path.join(cwd, c, "package.json")))
   if (!appRel) {
     throw new BuildError(
       `no app found (tried ${APP_CANDIDATES.join(", ")}); pass --app`

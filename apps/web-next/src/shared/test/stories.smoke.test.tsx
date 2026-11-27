@@ -10,6 +10,7 @@ import { useEffect, useState } from "react"
 import { describe, expect, it } from "vitest"
 
 import preview from "../../../.storybook/preview"
+
 import { mockRouter } from "./mock-router"
 import { server } from "./msw-server"
 import { useMswServer } from "./use-msw-server"
@@ -49,7 +50,7 @@ async function renderStory(Story: ComposedStory) {
   server.use(...mswHandlers(Story))
   const view = render(<Story />)
   await waitFor(() => {
-    expect(view.container).not.toBeEmptyDOMElement()
+    expect(view.container.textContent).not.toBe("")
   })
   return view
 }
@@ -70,7 +71,7 @@ describe("stories smoke", () => {
   it.each(composedStories)("renders %s", async (_name, Story) => {
     const { container } = await renderStory(Story)
 
-    expect(container).not.toBeEmptyDOMElement()
+    expect(container.textContent).not.toBe("")
   })
 
   it("serves a story's parameters.msw handlers", async () => {
@@ -93,7 +94,9 @@ describe("stories smoke", () => {
 
     await renderStory(Story)
 
-    expect(await screen.findByText("served by msw")).toBeDefined()
+    expect((await screen.findByText("served by msw")).textContent).toBe(
+      "served by msw"
+    )
   })
 
   it("fails the helper when a story throws", async () => {

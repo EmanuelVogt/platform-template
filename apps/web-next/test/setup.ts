@@ -1,5 +1,5 @@
 import { cleanup } from "@testing-library/react"
-import { afterEach } from "vitest"
+import { afterEach, vi } from "vitest"
 
 import "@testing-library/jest-dom/vitest"
 import "@/_app/config/zod-locale"
@@ -16,22 +16,23 @@ afterEach(() => {
 
 // jsdom lacks these; Radix-style components and story previews expect them.
 class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn()
+  unobserve = vi.fn()
+  disconnect = vi.fn()
 }
-globalThis.ResizeObserver ??= ResizeObserverStub
-window.matchMedia ??= (query: string) =>
-  ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    dispatchEvent: () => false,
-  }) as MediaQueryList
-Element.prototype.hasPointerCapture ??= () => false
-Element.prototype.setPointerCapture ??= () => undefined
-Element.prototype.releasePointerCapture ??= () => undefined
+vi.stubGlobal("ResizeObserver", ResizeObserverStub)
+vi.stubGlobal("matchMedia", (query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+  addListener: vi.fn(),
+  removeListener: vi.fn(),
+  dispatchEvent: vi.fn(),
+}))
+Object.assign(Element.prototype, {
+  hasPointerCapture: () => false,
+  setPointerCapture: vi.fn(),
+  releasePointerCapture: vi.fn(),
+})

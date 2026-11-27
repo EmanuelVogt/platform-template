@@ -6,7 +6,7 @@ to apply on `copier update`.
 
 ## v4.2.0
 
-Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. The kernel takes three fixes reported from a product (#13, #14, #15); the catalog does not move.
+Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. The kernel takes three fixes reported from a product (#13, #14, #15). It also gains a design loop: Storybook in the web app, stories as tests, a Design System generated from them and a `design-loop` skill that ties the designer's canvas to the `ca-full-cycle` run; the catalog does not move.
 
 ### Changes
 
@@ -17,15 +17,22 @@ Agents file what they find. A bug or improvement an agent confirms while working
 5. **Idempotency fingerprint covers the query string (#13).** `hashRequest` adds the parsed query, keys sorted, so two calls that differ only by a query parameter under one `Idempotency-Key` get the `422` mismatch instead of each other's replay. Added only when non-empty: keys stored before the deploy keep replaying.
 6. **`GET /health` reports the running version (#14).** Body is `{"status":"ok","version":<SERVICE_VERSION>}` (`LivenessResponseDto`, in `openapi.json` and the generated client); still pure liveness, `/ready` unchanged. `SERVICE_VERSION` now defaults to `unknown` instead of `0.0.1`, for `/health` and the OTel `service.version` alike.
 7. **A connection Postgres kills no longer crashes the API (#15).** `ApplicationPool` listens for `error` on the pool (idle clients) and on each checked-out client (attached on acquire, removed on release), so a backend killed mid-checkout (`25P03` idle-in-transaction timeout, `pg_terminate_backend`, failover) fails only the request that held it, as a rejected query; the release forwards the error so pg-pool destroys the client. Log events: `pg.pool_error` (error, from `DatabaseConnection`) is gone; it is now `db.pool_idle_client_error` and `db.pool_client_error` (warn, `errName`/`code` only).
+8. **Storybook in the web app (Vite and Next).** `storybook` and `storybook:build` scripts, a preview that loads the app's styles, a `QueryClient` and MSW, and one story per page. `preview.product.tsx` (in `.storybook/`) is the product's no-op seam; `docs/design/README.md` is the product's Design System README. Both are `_skip_if_exists`. See `docs/dev/storybook.md`.
+9. **Stories are tests.** `stories.smoke.test.tsx` renders every story in `pnpm test`; `stories-coverage.spec.ts` fails when a `shared/ui` file or a page has no sibling `*.stories.tsx`. Stories are excluded from the coverage floor.
+10. **`pnpm design:build`.** Generates `.design-system/` (component bundle, `.d.ts`, one preview per `UI/<Comp>` story, tokens, README, `hashes.json`) from the stories and the app's styles; git-ignored, never committed.
+11. **`design-loop` skill and `ca-full-cycle` hooks.** A UI brief gets a canvas and a `Design:` line, tasks get `Design ref:` and `Stories:`, the gates run the guard, and the closeout builds and publishes the Design System. `frontend-architecture` gains the Golden Rule that every `shared/ui` component and page has a story. Router row in `AGENTS.md`.
+12. **CI builds Storybook.** `quality` builds the Vite app's Storybook, `smoke` the Next one; `template:smoke` builds it in the generated child.
 
 ### Child migration steps (copier update from v4.1.0)
 
 1. `copier update --trust`.
-2. `pnpm harness:test` — the hook suite must be green.
-3. Nothing to create by hand: the first Mode C filing creates the `agent-found` label.
-4. `pnpm contract` — regenerates `openapi.json` and the client with the new `/health` body; commit the result.
-5. Set `SERVICE_VERSION` per environment to the release being deployed (`docs/dev/deploy.md`); unset, `/health` says `unknown`.
-6. An alert or dashboard keyed on `pg.pool_error` moves to `db.pool_idle_client_error` / `db.pool_client_error`.
+2. `pnpm install` — adds the Storybook, MSW and Vite dependencies of the web app.
+3. `pnpm skills:sync` — links `.claude/skills/design-loop`; nothing else to create by hand, the first Mode C filing creates the `agent-found` label.
+4. `pnpm harness:test` — the hook suite must be green.
+5. `pnpm contract` — regenerates `openapi.json` and the client with the new `/health` body; commit the result.
+6. `pnpm test` — the guard turns red for every `shared/ui` file or page without a sibling story and lists the exact paths; add the stories (`docs/dev/storybook.md`) until it is green.
+7. `SERVICE_VERSION=<release>` per environment — the release being deployed (`docs/dev/deploy.md`); unset, `/health` says `unknown`.
+8. `rg pg.pool_error` over alerts and dashboards — move each hit to `db.pool_idle_client_error` / `db.pool_client_error`.
 
 ## v4.1.0
 
@@ -99,7 +106,7 @@ deletes and where the harness now points, not in the kernel's runtime contract.
    `docs/agents/README.md`, `docs/arch/{back,front}.md`, `docs/code-quality.md` and
    `docs/test/testing.md` are gone; their content now lives at
    `.agents/skills/{dev-workflow,communication,agent-harness,backend-architecture,
-   frontend-architecture,code-quality,testing}/SKILL.md`. `AGENTS.md.jinja` is rewritten as a
+frontend-architecture,code-quality,testing}/SKILL.md`. `AGENTS.md.jinja` is rewritten as a
    ≤60-line router — identity, always-on non-negotiables, a situation→skill table — no inlined
    rule bodies.
 3. **AD reset.** `.specs/STATE.md`'s still-active decision log (25 active + 4 accepted rows)
@@ -185,8 +192,8 @@ None — copier update is enough.
 
 ## v3.1.0
 
-`v3.0.1` cut the six `catalog/*` entry tags and said of them: *"a child consumes entry versions
-through `module.json`, not through these tags"*. That is what this release reverses. A tag nothing
+`v3.0.1` cut the six `catalog/*` entry tags and said of them: _"a child consumes entry versions
+through `module.json`, not through these tags"_. That is what this release reverses. A tag nothing
 reads has nobody to contradict it — `module add` now reads one, so an entry version a child
 installs is a version the template actually published, not a string the lockfile takes on faith.
 
@@ -198,7 +205,7 @@ installs is a version the template actually published, not a string the lockfile
    `.platform-modules.lock` as `entryTag`, which `pnpm platform module list` prints. Three states,
    and they mean different things: the tag; `null` (asked, no such tag); the key absent (could not
    ask, or a lock written before this release). Until now the lock's only provenance was the entry
-   version plus the *kernel's* catalog ref — and that ref can be a branch, which moves. Lock entries
+   version plus the _kernel's_ catalog ref — and that ref can be a branch, which moves. Lock entries
    written before this release are left alone; the field appears as modules are added or re-added.
 2. **Missing tag fails the install when the catalog came from a released kernel tag**
    (new exit code `ENTRY_TAG_MISSING`, `--allow-untagged` to install anyway): the mirror image of
@@ -228,7 +235,7 @@ product — one never holds a release lease — but the files ship, so it gets a
 1. **The lease self-clears on tag evidence outside `acquireLease`**
    (`scripts/platform/lib/release-lease.mjs`, `.../lib/commands/release.mjs`): the tag check
    that retires a finished lease lived only in `acquireLease`, so a completed cut froze `main`
-   for every non-holder until somebody cut the *next* release. It is now one shared predicate
+   for every non-holder until somebody cut the _next_ release. It is now one shared predicate
    behind `reconcileFinishedLease`, which `--status` runs — reported after the lease it found,
    and needing no holder, since the tag reads the same for everyone. Fails closed:
    `originTagExists` answering `null` leaves the lease standing, and a corrupt lease stays for

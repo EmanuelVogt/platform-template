@@ -49,3 +49,16 @@ test("the ownership table names the three web guard/provider/route seams from T2
     "routes.ts must appear as the web protected-routes registry seam"
   )
 })
+
+test("the ownership table lists the Storybook preview seam and the Design System README as product-owned", () => {
+  assert.match(
+    table,
+    /Storybook preview seam[^|]*\|[^|]*product[^|]*\|[^|]*`apps\/web\/\.storybook\/preview\.product\.tsx`[^|]*\|/,
+    "preview.product.tsx must appear as a product-owned seam"
+  )
+  assert.match(
+    table,
+    /Design System README[^|]*\|[^|]*product[^|]*\|[^|]*`docs\/design\/README\.md`[^|]*\|/,
+    "docs/design/README.md must appear as product-owned"
+  )
+})

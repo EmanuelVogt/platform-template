@@ -133,6 +133,12 @@ test("AC-15: a UI hook is UI-conditional and at most 6 lines", () => {
   }
 })
 
+test("AC-14: the router links design-loop and the Storybook doc", () => {
+  const router = read("AGENTS.md.jinja")
+  assert.ok(router.includes("(.agents/skills/design-loop/SKILL.md)"))
+  assert.ok(router.includes("(docs/dev/storybook.md)"))
+})
+
 test("a removed anchor is detected", () => {
   const text = read(`${LOOP}/references/publish.md`)
   const stripped = text.replaceAll("`index.patch.json`", "")

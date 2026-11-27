@@ -10,6 +10,7 @@ import {
   assertUniqueExports,
   createUiProgram,
   discoverComponents,
+  discoverSourceFiles,
   discoverStories,
   uiDir,
   loadTypescript,
@@ -27,7 +28,7 @@ import { buildTypes } from "./lib/types.mjs"
 export async function buildDesignSystem(opts) {
   const ts = loadTypescript(opts.resolveFrom)
   const files = discoverComponents(opts.app)
-  assertNoNextImports(files)
+  assertNoNextImports(discoverSourceFiles(opts.app))
   const program = createUiProgram(ts, { ...opts, files })
   const owners = assertUniqueExports(ts, program, files)
   if (files.length > 0 && owners.size === 0) {

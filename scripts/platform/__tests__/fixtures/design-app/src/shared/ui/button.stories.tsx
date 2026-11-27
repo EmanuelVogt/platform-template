@@ -2,11 +2,13 @@ import { fn } from "storybook/test"
 
 import { Button } from "./button"
 
-export default {
+const meta = {
   title: "UI/Button",
   component: Button,
   args: { children: "Save", onClick: fn() },
 }
+
+export default meta
 
 export const Default = {}
 

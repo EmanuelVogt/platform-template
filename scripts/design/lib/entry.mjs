@@ -48,6 +48,15 @@ export function discoverComponents(app) {
   )
 }
 
+// Every non-story source under shared/ui, `.ts` included, for the next/* check.
+export function discoverSourceFiles(app) {
+  const dir = uiDir(app)
+  if (!dir) return []
+  return walk(dir).filter(
+    (f) => /\.tsx?$/.test(f) && !/(\.stories\.tsx$|\.d\.ts$)/.test(f)
+  )
+}
+
 export function discoverStoryFiles(app) {
   const dir = uiDir(app)
   if (!dir) return []
@@ -127,7 +136,8 @@ export function assertNoNextImports(files) {
   }
 }
 
-// Title of each `UI/<Comp>` stories file, read from the default export meta.
+// Title of each `UI/<Comp>` stories file, read from the default export meta:
+// an inline object, or an identifier bound to one (`const meta = {…}`).
 export function storyTitle(ts, file) {
   const source = ts.createSourceFile(
     file,
@@ -136,35 +146,61 @@ export function storyTitle(ts, file) {
     true,
     ts.ScriptKind.TSX
   )
-  let title
-  const visit = (node) => {
-    if (ts.isExportAssignment(node)) {
-      let expr = node.expression
-      while (ts.isSatisfiesExpression(expr) || ts.isAsExpression(expr)) {
-        expr = expr.expression
-      }
-      if (ts.isObjectLiteralExpression(expr)) {
-        for (const prop of expr.properties) {
-          if (
-            ts.isPropertyAssignment(prop) &&
-            prop.name.getText() === "title" &&
-            ts.isStringLiteralLike(prop.initializer)
-          ) {
-            title = prop.initializer.text
-          }
+  const unwrap = (expr) => {
+    while (
+      ts.isSatisfiesExpression(expr) ||
+      ts.isAsExpression(expr) ||
+      ts.isParenthesizedExpression(expr)
+    ) {
+      expr = expr.expression
+    }
+    return expr
+  }
+  const bound = (name) => {
+    for (const statement of source.statements) {
+      if (!ts.isVariableStatement(statement)) continue
+      for (const decl of statement.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name) && decl.name.text === name) {
+          return decl.initializer
         }
       }
     }
-    ts.forEachChild(node, visit)
+    return undefined
   }
-  visit(source)
+  let title
+  for (const node of source.statements) {
+    if (!ts.isExportAssignment(node)) continue
+    let expr = unwrap(node.expression)
+    if (ts.isIdentifier(expr)) {
+      const init = bound(expr.text)
+      if (init) expr = unwrap(init)
+    }
+    if (!ts.isObjectLiteralExpression(expr)) continue
+    for (const prop of expr.properties) {
+      if (
+        ts.isPropertyAssignment(prop) &&
+        prop.name.getText() === "title" &&
+        ts.isStringLiteralLike(prop.initializer)
+      ) {
+        title = prop.initializer.text
+      }
+    }
+  }
   return title
 }
 
 export function discoverStories(ts, app) {
   return discoverStoryFiles(app)
-    .map((file) => ({ file, title: storyTitle(ts, file) }))
-    .filter((s) => s.title?.startsWith("UI/"))
+    .map((file) => {
+      const title = storyTitle(ts, file)
+      if (title === undefined) {
+        throw new BuildError(
+          `${file}: cannot read the story title (a string literal in the default export meta)`
+        )
+      }
+      return { file, title }
+    })
+    .filter((s) => s.title.startsWith("UI/"))
     .map((s) => ({ ...s, name: s.title.slice(3) }))
 }
 

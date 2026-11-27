@@ -85,6 +85,10 @@ describe("bundle on the fixture app", () => {
       header.components.map((c) => c.title),
       COMPONENTS.map((c) => `UI/${c}`)
     )
+    assert.deepEqual(
+      header.components.map((c) => c.name),
+      COMPONENTS
+    )
   })
 
   test("React libs expose React 19 on window (AC-07)", () => {
@@ -188,6 +192,28 @@ describe("build errors write nothing (AC-22)", () => {
           "export function Button() {\n  return <i />\n}\n"
         ),
       pattern: /"Button".*two files/,
+    })
+  })
+
+  test("a story file whose title cannot be read", () => {
+    expectFailure({
+      mutate: (app) =>
+        writeFileSync(
+          path.join(app, "src/shared/ui/odd.stories.tsx"),
+          "const t = 'UI/Odd'\n\nexport default { title: t }\n"
+        ),
+      pattern: /odd\.stories\.tsx/,
+    })
+  })
+
+  test("shared/ui .ts importing next/* names the file, no stack", () => {
+    expectFailure({
+      mutate: (app) =>
+        writeFileSync(
+          path.join(app, "src/shared/ui/nav.ts"),
+          'import { useRouter } from "next/navigation"\n\nexport const nav = useRouter\n'
+        ),
+      pattern: /nav\.ts imports next\/\*/,
     })
   })
 

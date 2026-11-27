@@ -1,10 +1,12 @@
 import { Badge } from "./badge"
 
-export default {
+const meta = {
   title: "UI/Badge",
   component: Badge,
   args: { children: "New" },
-}
+} satisfies Record<string, unknown>
+
+export default meta
 
 export const Default = {}
 

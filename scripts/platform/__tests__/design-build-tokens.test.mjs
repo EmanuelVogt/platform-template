@@ -123,6 +123,8 @@ test("calc() and color-mix() are skipped and reported (AC-09)", () => {
   assert.deepEqual(skipped, [
     "--ring: color-mix(in oklab, var(--primary) 50%, transparent)",
     "--gap: calc(var(--spacing) * 2)",
+    "--surface: color-mix(in oklab, white 90%, black)",
+    "--inset: calc(1rem * 2)",
   ])
   const names = [
     ...tokens.color.tokens,
@@ -131,6 +133,8 @@ test("calc() and color-mix() are skipped and reported (AC-09)", () => {
   ].map((t) => t.name)
   assert.ok(!names.includes("ring"))
   assert.ok(!names.includes("gap"))
+  assert.ok(!names.includes("surface"))
+  assert.ok(!names.includes("inset"))
 })
 
 test("plain declarations outside theme scopes are ignored (AC-09)", () => {

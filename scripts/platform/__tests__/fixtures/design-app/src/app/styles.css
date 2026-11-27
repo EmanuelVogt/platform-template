@@ -7,6 +7,8 @@
   --radius: 0.625rem;
   --spacing: 0.25rem;
   --gap: calc(var(--spacing) * 2);
+  --surface: color-mix(in oklab, white 90%, black);
+  --inset: calc(1rem * 2);
 }
 
 .dark {

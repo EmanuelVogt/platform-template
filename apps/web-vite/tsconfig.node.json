@@ -24,5 +24,10 @@
   // Os testes de `test/` leem o disco (openapi.json, código-fonte dos widgets):
   // rodam em Node, não no browser, e por isso ficam fora do tsconfig.app (que
   // não expõe tipos de Node).
-  "include": ["vite.config.ts", "scripts", "test/*.test.ts"]
+  "include": [
+    "vite.config.ts",
+    "scripts",
+    "test/*.test.ts",
+    ".storybook/main.ts"
+  ]
 }

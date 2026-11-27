@@ -13,6 +13,7 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:migrate:run": "ts-node src/db/migrate.ts",
+    "db:seed": "ts-node src/db/seed.ts",
     "db:check:journal": "ts-node src/db/check-journal.ts",
     "outbox:replay": "ts-node src/db/outbox-replay.ts",
     "contract": "ts-node src/openapi/export-openapi.ts",

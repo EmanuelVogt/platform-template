@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -76,18 +76,20 @@ test("db:bootstrap and db:seed:demo are named in no doc", () => {
   }
 })
 
-test("db:seed is named in no doc and is not an apps/api script", () => {
-  for (const doc of DOCS) {
-    assert.doesNotMatch(
-      read(doc),
-      /db:seed\b(?!:demo)/,
-      `${doc} still names db:seed`
-    )
-  }
-  assert.equal(
-    Object.hasOwn(readJson("apps/api/package.json").scripts, "db:seed"),
-    false
-  )
+test("db:seed runs the kernel discovery runner, never a catalog entry path", () => {
+  const command = readJson("apps/api/package.json").scripts["db:seed"]
+  assert.equal(command, "ts-node src/db/seed.ts")
+  assert.ok(existsSync(path.join(REPO_ROOT, "apps/api/src/db/seed.ts")))
+})
+
+test("local-environment documents db:seed and the master password it needs", () => {
+  const doc = read("docs/dev/local-environment.md")
+  const seedLines = fencedBlocks(doc)
+    .flatMap((block) => block.split("\n"))
+    .filter((line) => /^pnpm --filter api db:seed\b/.test(line.trim()))
+  assert.equal(seedLines.length, 1)
+  assert.match(doc, /SEED_MASTER_PASSWORD/)
+  assert.match(doc, /testing\/seeds\/run\.ts/)
 })
 
 test("no apps/api script targets the absent src/seeds directory", () => {

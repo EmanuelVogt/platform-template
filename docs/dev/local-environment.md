@@ -48,7 +48,19 @@ With the containers up (Postgres `healthy`):
 
 ```bash
 pnpm --filter api db:migrate:run   # applies drizzle/migrations (creates the _kernel schema etc.)
+pnpm --filter api db:seed          # optional: dev data from the installed modules
 ```
+
+`db:seed` runs, in module-name order and one process each, every
+`src/modules/<module>/testing/seeds/run.ts` an installed catalog entry ships; it stops at the
+first failure, refuses any `NODE_ENV` other than `development`/`test`, and exits 1 naming the
+searched path when no installed entry provides a dev seed. These runners live under `testing/`
+so the production entrypoint (which only runs `dist/modules/*/seeds/bootstrap.js`) never picks
+them up.
+
+The `identity` entry's seed creates the master user. Set `SEED_MASTER_PASSWORD` in
+`apps/api/.env` to choose its password; left empty, the seed generates a random one and prints
+it once.
 
 ## Run the app
 

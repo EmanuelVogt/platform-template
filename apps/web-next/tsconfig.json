@@ -6,5 +6,5 @@
     },
     "customConditions": ["development"]
   },
-  "include": ["app", "src", "test", "next-env.d.ts", "*.ts"]
+  "include": ["app", "src", "test", "next-env.d.ts", "*.ts", ".storybook/**/*"]
 }

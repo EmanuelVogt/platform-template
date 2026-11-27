@@ -152,6 +152,7 @@ test("a lista de caminhos criados pelo filho é asseverada, entrada por entrada"
     ".claude/skills/",
     "generated/",
     ".worktrees/",
+    ".design-system/",
     "apps/api/.env",
   ])
   for (const prefix of CHILD_CREATED_PREFIXES) {

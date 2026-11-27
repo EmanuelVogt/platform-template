@@ -11,11 +11,14 @@ import {
   createUiProgram,
   discoverComponents,
   discoverStories,
+  uiDir,
   loadTypescript,
   makeTempDir,
   writeEntry,
 } from "./lib/entry.mjs"
+import { coverPreview, buildPreviews } from "./lib/previews.mjs"
 import { buildReactLib } from "./lib/react-lib.mjs"
+import { react19Warnings } from "./lib/react-compat.mjs"
 import { buildTokens, loadPostcss } from "./lib/tokens.mjs"
 import { buildTypes } from "./lib/types.mjs"
 
@@ -29,6 +32,9 @@ export async function buildDesignSystem(opts) {
     throw new BuildError("shared/ui has component files but exports nothing")
   }
   const stories = discoverStories(ts, opts.app)
+  for (const warning of react19Warnings(ts, files)) {
+    console.warn(`design:build: warning: ${warning}`)
+  }
 
   const staging = path.join(opts.outRoot, ".staging")
   rmSync(staging, { recursive: true, force: true })
@@ -51,6 +57,12 @@ export async function buildDesignSystem(opts) {
     for (const entry of skipped) {
       console.warn(`design:build: token skipped (unsupported value) ${entry}`)
     }
+    const cover = coverPreview({
+      title: opts.title,
+      namespace: opts.namespace,
+      stories,
+    })
+    write(cover.rel, cover.html)
     if (files.length > 0) {
       const appConfig = await loadAppConfig(vite, opts.app)
       const entry = writeEntry(work, { css: opts.css, files })
@@ -70,6 +82,20 @@ export async function buildDesignSystem(opts) {
         outDir: path.join(components, "lib"),
       })
       write("components/index.d.ts", buildTypes(ts, program, files))
+      const exportsByFile = new Map()
+      for (const [name, file] of owners) {
+        exportsByFile.set(file, [...(exportsByFile.get(file) ?? []), name])
+      }
+      const previews = await buildPreviews({
+        vite,
+        app: opts.app,
+        appConfig,
+        namespace: opts.namespace,
+        stories,
+        uiDir: uiDir(opts.app),
+        exportsByFile,
+      })
+      for (const { rel, html } of previews) write(rel, html)
     }
     const project = path.join(opts.outRoot, "project")
     rmSync(project, { recursive: true, force: true })

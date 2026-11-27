@@ -14,7 +14,9 @@ is generated from them. The conventions for agents live in the `design-loop` ski
 ## Write a story
 
 CSF3, `tags: ["autodocs"]`, title `UI/<Comp>` for `shared/ui` and
-`Screens/<feature>/<Screen>` for pages. One story per variant, plus the states that apply
+`Screens/<slice folder>/<ExportedComponent>` for pages (e.g. `Screens/not-found/NotFoundPage`).
+Every story sets a literal `title` (`pnpm design:build` fails on a `shared/ui` story without one).
+One story per variant, plus the states that apply
 (default, loading, empty, error, disabled), an `asChild` story when supported and a
 `defaultOpen` story for every overlay. Network data comes from `parameters.msw`.
 

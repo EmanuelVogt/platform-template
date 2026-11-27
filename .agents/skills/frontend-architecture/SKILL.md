@@ -196,7 +196,7 @@ leaks stack, SQL or paths; the `correlationId` is shown in support and toast sur
 | Utility; env, paths, access; client store; ids             | `shared/lib/`; `shared/config/`; `shared/store/`; `shared/types/ids.ts`                                                                                    |
 | Provider, `QueryClient`, router                           | `app/`                                                                                                                                                     |
 | Naming                                                    | kebab-case files; PascalCase components and types; `use*` hooks; `use<Slice>Store`; `<resource>Keys`; `<action>Schema`; default export only in a lazy page |
-| Story for a `shared/ui` component or a page               | sibling `<name>.stories.tsx` — `UI/<Comp>`, `Screens/<feature>/<Screen>`                                                                                   |
+| Story for a `shared/ui` component or a page               | sibling `<name>.stories.tsx` — `UI/<Comp>`, `Screens/<slice folder>/<ExportedComponent>`                                                                                   |
 
 ## Golden Rules
 

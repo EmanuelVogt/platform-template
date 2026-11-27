@@ -5,7 +5,8 @@ CSF3, `tags: ["autodocs"]`, a sibling file `<name>.stories.tsx` next to the comp
 ## Titles
 
 - `UI/<Comp>` for every file under `shared/ui`.
-- `Screens/<feature>/<Screen>` for every page.
+- `Screens/<slice folder>/<ExportedComponent>` for every page, e.g. `Screens/not-found/NotFoundPage`.
+- Every story sets a literal `title` (`pnpm design:build` fails on a `shared/ui` story without one).
 
 ## What to cover
 

@@ -46,6 +46,17 @@ describe("findMissingStories", () => {
     ).toEqual([])
   })
 
+  it("requires the story named after the file, not any story in the folder", () => {
+    expect(
+      findMissingStories([
+        "/src/shared/ui/a/b.tsx",
+        "/src/shared/ui/a/c.stories.tsx",
+        "/src/_pages/x/ui/x-page.tsx",
+        "/src/_pages/x/ui/other.stories.tsx",
+      ])
+    ).toEqual(["/src/shared/ui/a/b.tsx", "/src/_pages/x/ui/x-page.tsx"])
+  })
+
   it("ignores index, tests, stories, use-* hooks, d.ts and app/**", () => {
     expect(
       findMissingStories([

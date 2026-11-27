@@ -55,7 +55,10 @@ async function renderStory(Story: ComposedStory) {
   return view
 }
 
-function fixture(component: ComponentType, msw?: RequestHandler[]) {
+function fixture(
+  component: ComponentType,
+  msw?: RequestHandler[] | { handlers: RequestHandler[] }
+) {
   const meta: Meta = { title: "Fixture", component }
   const story: StoryFn = { parameters: { msw } } as unknown as StoryFn
   return composeStory(story, meta) as unknown as ComposedStory

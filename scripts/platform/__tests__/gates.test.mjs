@@ -238,6 +238,8 @@ test("CI-03: ci.yml pede todos os comandos que os dois workflows originais rodav
     "pnpm turbo lint typecheck",
     "pnpm --filter api build:emit",
     "pnpm turbo build --filter=web",
+    "pnpm turbo storybook:build --filter=web",
+    "pnpm turbo storybook:build --filter=web-next",
     "pnpm test",
     "pnpm test:coverage",
     "pnpm test:scripts",

@@ -52,6 +52,7 @@ jobs:
       - run: pnpm turbo lint typecheck
       - run: pnpm --filter api build:emit
       - run: pnpm turbo build --filter=web
+      - run: pnpm turbo storybook:build --filter=web
       # Mesmos placeholders do ci.yml e pela mesma razão: o export monta o grafo
       # Nest inteiro e o boot valida env fail-fast. Nenhum abre conexão.
       - run: pnpm contract:check
@@ -151,6 +152,8 @@ jobs:
       - run: pipx install 'copier==9.17.2'
       - if: matrix.web_stack == 'next'
         run: pnpm --filter web-next exec vitest run --coverage
+      - if: matrix.web_stack == 'next'
+        run: pnpm turbo storybook:build --filter=web-next
       - run: pnpm template:smoke --web-stack ${{ matrix.web_stack }}
 
   coverage:

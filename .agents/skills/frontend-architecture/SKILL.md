@@ -10,7 +10,7 @@ Kubb-generated `@platform/api-client`, organized by Feature-Sliced Design (FSD).
 question `web_stack` picks the shell — `vite` (Vite + TanStack Router, the default) or `next`
 (Next 16 App Router); both render to `apps/web` and honour the same platform contract
 (transport, Zod env, RFC 7807 helper, auth store, `RouteAccess` vocabulary); sections below
-describe the Vite shell unless they name Next, and § _Next shell_ holds the deltas.
+describe the Vite shell unless they name Next, and § *Next shell* holds the deltas.
 The template ships a **headless kernel** — transport, router shell, env, RFC 7807 helpers, an
 access vocabulary — with no session, login or UI kit (the product picks one); business
 features arrive as catalog entries. Contract, transport and routing rules always apply; slice,
@@ -22,7 +22,7 @@ backend: [`backend-architecture`](../backend-architecture/SKILL.md); exceptions:
 ## Layers and segments
 
 | Layer       | Purpose                                           | May import from                     |
-| ----------- | ------------------------------------------------- | ----------------------------------- |
+| ----------- | ------------------------------------------------- | ------------------------------------ |
 | `app/`      | Bootstrap, providers, router, global styles       | every layer                         |
 | `pages/`    | Routes; composes widgets, features and entities   | widgets, features, entities, shared |
 | `widgets/`  | Reusable composed blocks                          | features, entities, shared          |
@@ -142,7 +142,7 @@ leaks stack, SQL or paths; the `correlationId` is shown in support and toast sur
 - **Access control.** Same single source, `shared/config/route-access.ts`: a `ROUTE_ACCESS`
   table keyed by `RoutePath`. `AccessGuard` (`src/_app/layout/access-slot.tsx`, `"use client"`)
   wraps `children` in `src/_app/layout/root-layout.tsx` (`AppProviders → ProductShell →
-AccessGuard → children`) and reads the route via `usePathname()`. There is no `staticData` or
+  AccessGuard → children`) and reads the route via `usePathname()`. There is no `staticData` or
   module augmentation in the App Router, so a route missing from the table is not a typecheck
   error: `resolveRouteAccess(pathname)` returns `{ kind: "authenticated" }` for an unknown path
   — **fail-closed**, matching AD-017. `can(user, key)` / `useCan()` and nav follow the Vite
@@ -190,10 +190,10 @@ AccessGuard → children`) and reads the route via `usePathname()`. There is no 
 | App-specific composition; controlled form field           | `shared/ui/`; `shared/ui/form/` (`Rhf*`)                                                                                                                   |
 | Entity component; form model/editor reused by 2+ features | `entities/<resource>/ui/`; `entities/<resource>/` (`model/` + `ui/`)                                                                                       |
 | Composed block; user action or form                       | `widgets/<slice>/`; `features/<action>/`                                                                                                                   |
-| Route                                                     | `pages/<slice>/` + `app/router/` + `ROUTES`                                                                                                                |
+| Route                                                     | `pages/<slice>/` + `app/router/` + `ROUTES`                                                                                                                 |
 | Hook over one endpoint (+ invalidation)                   | `entities/<resource>/api/`                                                                                                                                 |
 | Hook combining 2+ endpoints or UI orchestration           | `features/<action>/model/` or `widgets/<slice>/model/`                                                                                                     |
-| Utility; env, paths, access; client store; ids            | `shared/lib/`; `shared/config/`; `shared/store/`; `shared/types/ids.ts`                                                                                    |
+| Utility; env, paths, access; client store; ids             | `shared/lib/`; `shared/config/`; `shared/store/`; `shared/types/ids.ts`                                                                                    |
 | Provider, `QueryClient`, router                           | `app/`                                                                                                                                                     |
 | Naming                                                    | kebab-case files; PascalCase components and types; `use*` hooks; `use<Slice>Store`; `<resource>Keys`; `<action>Schema`; default export only in a lazy page |
 | Story for a `shared/ui` component or a page               | sibling `<name>.stories.tsx` — `UI/<Comp>`, `Screens/<feature>/<Screen>`                                                                                   |

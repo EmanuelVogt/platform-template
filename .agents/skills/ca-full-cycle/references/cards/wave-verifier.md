@@ -11,12 +11,10 @@ wave touches.
 
 1. **Wave gate — run it yourself, log on disk.** The exact command from the payload
    (`wave` scope, or `full-unit` when the plan marked the wave so):
-
    ```bash
    LOG=$(mktemp -t fc-wave.XXXXXX); cd <checkout> && <cmd> > "$LOG" 2>&1; echo exit=$?
    grep -n "FAIL\|✕\|error" "$LOG" | head -30
    ```
-
    UI wave (tasks carry `Stories:`): the gate includes the coverage guard (`pnpm test`), and a
    task without its listed stories, or an artboard with no matching AC, is a gap.
    Non-zero → that is already a gap; finish the other checks anyway (one round-trip, full picture).
@@ -41,10 +39,10 @@ wave touches.
      `git status --short -- <file>` prints nothing. Never `stash`, never a branch op, never
      re-inject. Survives → gap: the wave's tests cannot see a wrong implementation, and the worker
      that wrote them is cheap to resume NOW — at the Reviewer it no longer is.
-     A test the payload lists as known-flaky can neither serve as the assertion nor kill the mutant.
-     A wave whose tasks all carry `Tests: none` (a migration/config wave): skip both halves, say so
-     in the verdict, and check 2 (delivery + ownership) is the close.
-     This is a depth probe, not a coverage audit — coverage and the full sensor are the Reviewer's.
+   A test the payload lists as known-flaky can neither serve as the assertion nor kill the mutant.
+   A wave whose tasks all carry `Tests: none` (a migration/config wave): skip both halves, say so
+   in the verdict, and check 2 (delivery + ownership) is the close.
+   This is a depth probe, not a coverage audit — coverage and the full sensor are the Reviewer's.
 
 ## Verdict — all you return, ≤1 kB, English
 

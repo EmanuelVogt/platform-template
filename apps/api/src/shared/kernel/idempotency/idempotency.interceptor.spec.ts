@@ -1,3 +1,5 @@
+import { parse as parseQueryString } from "node:querystring"
+
 import {
   BadRequestException,
   type CallHandler,
@@ -69,9 +71,11 @@ function makeResponse(statusCode = 201): ResponseStub {
 function makeExecutionContext(
   overrides: ContextOverrides = {}
 ): ExecutionContext {
+  const originalUrl = overrides.originalUrl ?? "/v1/things?page=2"
   const request = {
     method: overrides.method ?? "POST",
-    originalUrl: overrides.originalUrl ?? "/v1/things?page=2",
+    originalUrl,
+    query: parseQueryString(originalUrl.split("?")[1] ?? ""),
     body: overrides.body ?? { b: 1, a: 2 },
     headers: overrides.headers ?? {
       "idempotency-key": overrides.key ?? "k-1",
@@ -568,12 +572,80 @@ describe("IdempotencyInterceptor — hash do payload", () => {
     expect(second).not.toBe(first)
   })
 
-  it("não leva a query string em conta", async () => {
+  it("muda quando só a query string muda", async () => {
     const first = await hashOf({ originalUrl: "/v1/things?page=2" })
     const second = await hashOf({ originalUrl: "/v1/things?page=3" })
     const third = await hashOf({ originalUrl: "/v1/things" })
+    expect(second).not.toBe(first)
+    expect(third).not.toBe(first)
+  })
+
+  it("ignora a ordem dos parâmetros da query string", async () => {
+    const first = await hashOf({ originalUrl: "/v1/things?a=1&b=2" })
+    const second = await hashOf({ originalUrl: "/v1/things?b=2&a=1" })
     expect(second).toBe(first)
-    expect(third).toBe(first)
+  })
+
+  it("respeita a ordem dos valores de um parâmetro repetido", async () => {
+    const first = await hashOf({ originalUrl: "/v1/things?id=1&id=2" })
+    const second = await hashOf({ originalUrl: "/v1/things?id=2&id=1" })
+    expect(second).not.toBe(first)
+  })
+
+  it("sem query string mantém o hash gravado antes da query entrar no fingerprint", async () => {
+    // sha256 de {"method":"POST","path":"/v1/things","body":{"a":2,"b":1}}
+    const storedBeforeUpgrade =
+      "ca16af2dd53b7eac3828fab25734fd25b178b31562fa25342ada7c2cfee9a629"
+    expect(await hashOf({ originalUrl: "/v1/things" })).toBe(
+      storedBeforeUpgrade
+    )
+    expect(await hashOf({ originalUrl: "/v1/things?" })).toBe(
+      storedBeforeUpgrade
+    )
+  })
+})
+
+describe("IdempotencyInterceptor — mesma chave, sujeito na query string", () => {
+  const deleteBy = (token: string): ContextOverrides => ({
+    method: "DELETE",
+    originalUrl: `/v1/things?token=${token}`,
+    body: {},
+  })
+
+  it("rejeita com 422 quando só o parâmetro da query difere", async () => {
+    const firstHash = await hashOf(deleteBy("alice"))
+    const { interceptor, completed } = makeInterceptor({
+      existing: { requestHash: firstHash, responseBody: { id: "alice" } },
+    })
+    const error = await captureError(() =>
+      firstValueFrom(
+        interceptor.intercept(makeExecutionContext(deleteBy("bob")), next)
+      )
+    )
+    expect(error).toBeInstanceOf(UnprocessableEntityException)
+    expect(completed).toEqual([])
+  })
+
+  it("faz replay quando a mesma query chega com os parâmetros em outra ordem", async () => {
+    const firstHash = await hashOf({
+      method: "DELETE",
+      originalUrl: "/v1/things?token=alice&reason=spam",
+      body: {},
+    })
+    const { interceptor } = makeInterceptor({
+      existing: { requestHash: firstHash, responseBody: { id: "alice" } },
+    })
+    const result = await firstValueFrom(
+      interceptor.intercept(
+        makeExecutionContext({
+          method: "DELETE",
+          originalUrl: "/v1/things?reason=spam&token=alice",
+          body: {},
+        }),
+        next
+      )
+    )
+    expect(result).toEqual({ id: "alice" })
   })
 })
 

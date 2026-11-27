@@ -51,9 +51,13 @@ function sortKeys(value: unknown): unknown {
 }
 
 function hashRequest(req: Request): string {
+  const hasQuery = Object.keys(req.query).length > 0
+  // Sem query, a forma canônica fica idêntica à anterior ao campo `query`: as
+  // chaves já gravadas de requisições sem query string seguem fazendo replay.
   const canonical = JSON.stringify({
     method: req.method,
     path: req.originalUrl.split("?")[0],
+    ...(hasQuery && { query: sortKeys(req.query) }),
     body: sortKeys(req.body as unknown),
   })
   return createHash("sha256").update(canonical).digest("hex")

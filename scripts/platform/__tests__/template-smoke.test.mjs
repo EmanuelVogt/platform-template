@@ -511,3 +511,53 @@ test("runTemplateSmoke fails fast when the rendered apps/web does not match --we
     rmSync(scratchDir, { recursive: true, force: true })
   }
 })
+
+const STORYBOOK_KEY = "pnpm --filter web storybook:build"
+
+function callKey(call) {
+  return [call.command, ...call.args].join(" ")
+}
+
+function smokeWith(run, scratchDir, log = noopLog) {
+  return runTemplateSmoke({
+    scratchDir,
+    run,
+    renderChildFn: () => ({ status: 0, stdout: "", stderr: "" }),
+    installChildFn: () => ({ status: 0, stdout: "", stderr: "" }),
+    sleep: immediateSleep,
+    log,
+  })
+}
+
+test("runTemplateSmoke runs the child storybook:build right after format:check, in the child dir", async () => {
+  const childDir = "/tmp/template-smoke-storybook-order"
+  const run = stubRun({ "docker run": { status: 1, stdout: "", stderr: "" } })
+  await smokeWith(run, childDir)
+  const keys = run.calls.map(callKey)
+  const format = keys.indexOf("pnpm format:check")
+  assert.ok(format >= 0, "format:check must run")
+  assert.equal(keys[format + 1], STORYBOOK_KEY)
+  assert.equal(run.calls[format + 1].options.cwd, childDir)
+})
+
+test("runTemplateSmoke stops with TEST_FAILURE when child storybook:build exits non-zero", async () => {
+  const run = stubRun({
+    [STORYBOOK_KEY]: { status: 3, stdout: "", stderr: "boom" },
+  })
+  const logs = []
+  const code = await smokeWith(
+    run,
+    "/tmp/template-smoke-storybook-fails",
+    (l) => logs.push(l)
+  )
+  assert.equal(code, EXIT_CODES.TEST_FAILURE)
+  assert.ok(
+    logs.some((l) => l.includes("storybook:build") && l.includes("código 3"))
+  )
+  const keys = run.calls.map(callKey)
+  assert.equal(
+    keys.at(-1),
+    STORYBOOK_KEY,
+    "nothing runs after the failed build"
+  )
+})

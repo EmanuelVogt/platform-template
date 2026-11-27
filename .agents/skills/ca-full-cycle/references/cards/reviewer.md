@@ -16,13 +16,16 @@ only file you write. Read whole: this card, `research.md`. Ranged: `plan.md` `##
    - `gate` → the Final gate's exit code is the evidence; build nothing else.
    - `probe: <cmd>` → run it once yourself, log on disk. A probe with no command, or an AC with no
      proof → **spec-precision gap**, never a probe you invent, never a silent pass.
-   No `file:line` = NOT covered — but search before declaring absence. A test the payload lists as
-   **known-flaky** evidences nothing — its ACs count as uncovered until it is deflaked.
+     No `file:line` = NOT covered — but search before declaring absence. A test the payload lists as
+     **known-flaky** evidences nothing — its ACs count as uncovered until it is deflaked.
 2. **Diff containment.** Walk the commit range's changed paths: every path traces to a task's
    `Touches`. Untraceable paths → gap (scope crept past the plan, or the plan lied — either way a
    human should know before QA). Then the removal-residue sweep: `rg` every symbol the plan
    removed or renamed — a hit outside `.ca-plans/` (a string, a config key, a doc, untyped code
    no gate compiles) → gap.
+   UI run (`Design:` line in the brief): also confirm the coverage guard ran inside the Final
+   gate and that artboard parity holds (every AC with UI has an artboard and a
+   `Screens/<feature>` story); a miss is a gap.
 3. **Final gate, once, yourself** — the run's single full-suite execution (build + lint + ALL
    tests, e2e included), run with the log-on-disk pattern: log to a file, read back exit code +
    failing lines (`grep`/`tail`), never the log whole. Non-zero → gap — and never re-run a red

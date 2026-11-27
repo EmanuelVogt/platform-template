@@ -21,7 +21,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "json-summary"],
       include: ["src/**"],
-      exclude: ["src/**/*.d.ts", "src/shared/test/**"],
+      exclude: ["src/**/*.d.ts", "src/**/*.stories.tsx", "src/shared/test/**"],
       thresholds: {
         statements: 90,
         branches: 90,

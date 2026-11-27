@@ -6,7 +6,7 @@ to apply on `copier update`.
 
 ## v4.2.0
 
-Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. Nothing in the kernel or the catalog moves.
+Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. The kernel takes three fixes reported from a product (#13, #14, #15); the catalog does not move.
 
 ### Changes
 
@@ -14,12 +14,18 @@ Agents file what they find. A bug or improvement an agent confirms while working
 2. **`platform-feedback` files upstream by itself.** `pnpm platform feedback <draft> --submit` runs `gh issue create` (or `gh issue comment <n>` with `--comment <n>`) only after the draft passes; the validator now also blocks the product's identity (`project_name`, `project_slug`, `github_repo`, `root_domain`, `app_domain` from `.copier-answers.yml`) because the upstream is public. New exit code `15` (`FEEDBACK_SUBMIT_FAILED`): nothing was sent.
 3. **Subagents report, the orchestrator files.** Worker, Reviewer and Verifier returns gain a `Findings:` line (`ca-full-cycle`, `ca-spec-driven` cards); the orchestrator files each one after the wave's gate and lists the issues in the closeout.
 4. **New `Stop` hook `findings-filed`.** Re-opens the turn once when the reply parks a problem for later ("fora do escopo", "pré-existente", "out of scope", "follow-up"…) with no `#<n>`; `PLATFORM_FINDINGS_OFF=1` disables it. Router row in `AGENTS.md`.
+5. **Idempotency fingerprint covers the query string (#13).** `hashRequest` adds the parsed query, keys sorted, so two calls that differ only by a query parameter under one `Idempotency-Key` get the `422` mismatch instead of each other's replay. Added only when non-empty: keys stored before the deploy keep replaying.
+6. **`GET /health` reports the running version (#14).** Body is `{"status":"ok","version":<SERVICE_VERSION>}` (`LivenessResponseDto`, in `openapi.json` and the generated client); still pure liveness, `/ready` unchanged. `SERVICE_VERSION` now defaults to `unknown` instead of `0.0.1`, for `/health` and the OTel `service.version` alike.
+7. **A connection Postgres kills no longer crashes the API (#15).** `ApplicationPool` listens for `error` on the pool (idle clients) and on each checked-out client (attached on acquire, removed on release), so a backend killed mid-checkout (`25P03` idle-in-transaction timeout, `pg_terminate_backend`, failover) fails only the request that held it, as a rejected query; the release forwards the error so pg-pool destroys the client. Log events: `pg.pool_error` (error, from `DatabaseConnection`) is gone; it is now `db.pool_idle_client_error` and `db.pool_client_error` (warn, `errName`/`code` only).
 
 ### Child migration steps (copier update from v4.1.0)
 
 1. `copier update --trust`.
 2. `pnpm harness:test` — the hook suite must be green.
 3. Nothing to create by hand: the first Mode C filing creates the `agent-found` label.
+4. `pnpm contract` — regenerates `openapi.json` and the client with the new `/health` body; commit the result.
+5. Set `SERVICE_VERSION` per environment to the release being deployed (`docs/dev/deploy.md`); unset, `/health` says `unknown`.
+6. An alert or dashboard keyed on `pg.pool_error` moves to `db.pool_idle_client_error` / `db.pool_client_error`.
 
 ## v4.1.0
 

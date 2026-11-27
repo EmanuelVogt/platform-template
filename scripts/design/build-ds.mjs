@@ -17,6 +17,8 @@ import {
   writeEntry,
 } from "./lib/entry.mjs"
 import { coverPreview, buildPreviews } from "./lib/previews.mjs"
+import { buildHashes, listFiles } from "./lib/hashes.mjs"
+import { buildIndex, buildReadme } from "./lib/manifest.mjs"
 import { buildReactLib } from "./lib/react-lib.mjs"
 import { react19Warnings } from "./lib/react-compat.mjs"
 import { buildTokens, loadPostcss } from "./lib/tokens.mjs"
@@ -38,7 +40,7 @@ export async function buildDesignSystem(opts) {
 
   const staging = path.join(opts.outRoot, ".staging")
   rmSync(staging, { recursive: true, force: true })
-  mkdirSync(path.join(staging, "components"), { recursive: true })
+  mkdirSync(staging, { recursive: true })
   const work = makeTempDir("ds-entry")
   try {
     const { vite, vitePath } = await loadVite(opts.resolveFrom)
@@ -97,9 +99,32 @@ export async function buildDesignSystem(opts) {
       })
       for (const { rel, html } of previews) write(rel, html)
     }
+    const hasBundle = files.length > 0
+    write(
+      "README.md",
+      buildReadme({
+        title: opts.title,
+        namespace: opts.namespace,
+        hasBundle,
+        readmePath: opts.readme,
+      })
+    )
+    const { full, patch } = buildIndex({
+      title: opts.title,
+      namespace: opts.namespace,
+      hasBundle,
+      createdOnFiles: listFiles(staging),
+    })
+    write("design-system.json", `${JSON.stringify(full, null, 2)}\n`)
+    const hashes = buildHashes(staging)
     const project = path.join(opts.outRoot, "project")
     rmSync(project, { recursive: true, force: true })
     renameSync(staging, project)
+    writeFileSync(
+      path.join(opts.outRoot, "index.patch.json"),
+      `${JSON.stringify(patch, null, 2)}\n`
+    )
+    writeFileSync(path.join(opts.outRoot, "hashes.json"), hashes)
   } finally {
     rmSync(work, { recursive: true, force: true })
     rmSync(staging, { recursive: true, force: true })

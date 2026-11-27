@@ -237,7 +237,8 @@ test("identidade do produto no rascunho é bloqueada; default e org não", async
 function stubExec(response = { status: 0, stdout: "", stderr: "" }) {
   const calls = []
   const exec = (command, args) => {
-    calls.push({ command, args })
+    const bodyFile = args[args.indexOf("--body-file") + 1]
+    calls.push({ command, args, body: readFileSync(bodyFile, "utf8") })
     return response
   }
   return { exec, calls }
@@ -261,13 +262,12 @@ test("--submit abre a issue upstream com o corpo carimbado", async () => {
   )
 
   assert.equal(result, EXIT_CODES.OK)
-  assert.match(
-    output,
-    /issue aberta no upstream: https:\/\/github\.com\/acme\/platform-template\/issues\/7/
-  )
+  assert.equal(output, "https://github.com/acme/platform-template/issues/7\n")
   assert.equal(calls.length, 1)
   const outFile = path.join(dir, ".platform-feedback", "draft.issue.md")
+  assert.match(calls[0].body, /filed automatically by an agent/)
   assert.deepEqual(calls[0], {
+    body: calls[0].body,
     command: "gh",
     args: [
       "issue",
@@ -280,7 +280,78 @@ test("--submit abre a issue upstream com o corpo carimbado", async () => {
       outFile,
     ],
   })
-  assert.match(readFileSync(outFile, "utf8"), /filed automatically by an agent/)
+})
+
+test("--submit com sucesso apaga o rascunho e o .issue.md", async () => {
+  const dir = makeChild()
+  const draft = writeDraft(dir)
+  const outFile = path.join(dir, ".platform-feedback", "draft.issue.md")
+  const { exec } = stubExec({
+    status: 0,
+    stdout: "https://github.com/acme/platform-template/issues/7\n",
+    stderr: "",
+  })
+  const { result, output } = await captureOutput("stderr", () =>
+    feedbackCommand({
+      draftPath: draft,
+      options: { submit: true },
+      cwd: dir,
+      exec,
+    })
+  )
+
+  assert.equal(result, EXIT_CODES.OK)
+  assert.equal(existsSync(draft), false)
+  assert.equal(existsSync(outFile), false)
+  assert.match(output, /issue aberta no upstream; rascunho removido/)
+})
+
+test("--submit --comment com sucesso também apaga; --json lista o que saiu", async () => {
+  const dir = makeChild()
+  const draft = writeDraft(dir)
+  const { exec } = stubExec({
+    status: 0,
+    stdout:
+      "https://github.com/acme/platform-template/issues/42#issuecomment-1\n",
+    stderr: "",
+  })
+  const { result, output } = await captureOutput("stdout", () =>
+    run(["feedback", "--submit", draft, "--comment", "42", "--json"], {
+      cwd: dir,
+      exec,
+    })
+  )
+
+  assert.equal(result, EXIT_CODES.OK)
+  const report = JSON.parse(output)
+  assert.equal(
+    report.url,
+    "https://github.com/acme/platform-template/issues/42#issuecomment-1"
+  )
+  assert.deepEqual(report.removed, [
+    path.join(".platform-feedback", "draft.md"),
+    path.join(".platform-feedback", "draft.issue.md"),
+  ])
+  assert.equal(existsSync(draft), false)
+})
+
+test("--submit com gh falhando mantém o rascunho e o .issue.md", async () => {
+  const dir = makeChild()
+  const draft = writeDraft(dir)
+  const outFile = path.join(dir, ".platform-feedback", "draft.issue.md")
+  const { exec } = stubExec({ status: 1, stdout: "", stderr: "HTTP 502" })
+  const { result } = await captureOutput("stderr", () =>
+    feedbackCommand({
+      draftPath: draft,
+      options: { submit: true },
+      cwd: dir,
+      exec,
+    })
+  )
+
+  assert.equal(result, EXIT_CODES.FEEDBACK_SUBMIT_FAILED)
+  assert.equal(existsSync(draft), true)
+  assert.equal(existsSync(outFile), true)
 })
 
 test("--submit --comment <n> comenta na issue equivalente em vez de abrir outra", async () => {

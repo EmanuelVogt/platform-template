@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
+import { execFileSync } from "node:child_process"
 import {
   existsSync,
   mkdirSync,
@@ -15,6 +16,7 @@ import { buildIndex } from "../../design/lib/manifest.mjs"
 import {
   cleanup,
   copyFixture,
+  FIXTURE,
   read,
   runBuilder,
   scratch,
@@ -29,29 +31,81 @@ describe("index, README and hashes on the fixture", () => {
   })
   after(() => cleanup(cwd))
 
-  test("design-system.json is the full index (AC-20)", () => {
+  test("design-system.json is the full index in the type's shape (AC-20)", () => {
     assert.equal(build.status, 0, build.stderr)
     const index = JSON.parse(read(build.project, "design-system.json"))
+    assert.deepEqual(Object.keys(index), [
+      "v",
+      "layout",
+      "editing",
+      "createdOnFiles",
+      "title",
+      "namespace",
+      "libraries",
+      "sections",
+      "groups",
+      "assetGroups",
+      "blobs",
+      "docs",
+      "lastChange",
+    ])
     assert.equal(index.v, 3)
     assert.equal(index.layout, "files")
     assert.equal(index.title, "Kit")
     assert.equal(index.namespace, "Fx")
     assert.equal(index.editing, "code")
-    assert.deepEqual(index.libraries, [
-      {
-        namespace: "Fx",
-        file: "components/bundle.js",
-        css: "components/bundle.css",
-        types: "components/index.d.ts",
-      },
-    ])
-    for (const key of ["sections", "groups", "assetGroups", "docs"]) {
-      assert.deepEqual(index[key], [], key)
-    }
+    assert.deepEqual(index.createdOnFiles, { v: 1, at: index.lastChange.at })
+    assert.deepEqual(
+      index.libraries.map(({ name, global, file }) => ({ name, global, file })),
+      [
+        {
+          name: "react",
+          global: "React",
+          file: "components/lib/react.production.js",
+        },
+        {
+          name: "react-dom",
+          global: "ReactDOM",
+          file: "components/lib/react-dom.production.js",
+        },
+      ]
+    )
+    for (const lib of index.libraries) assert.match(lib.version, /^19\./)
+    assert.deepEqual(index.sections, {})
+    assert.deepEqual(index.assetGroups, {})
+    assert.deepEqual(index.groups, [])
     assert.deepEqual(index.blobs, {})
-    assert.deepEqual(index.lastChange, { via: "design:build" })
-    assert.ok(index.createdOnFiles.includes("components/bundle.js"))
-    assert.ok(index.createdOnFiles.includes("UI/Button/preview.html"))
+    assert.deepEqual(index.docs, { sections: [] })
+    assert.deepEqual(Object.keys(index.lastChange), ["by", "at", "via", "note"])
+    assert.equal(index.lastChange.via, "design:build")
+    assert.match(index.lastChange.at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/)
+  })
+
+  test("timestamps come from SOURCE_DATE_EPOCH, else the HEAD commit (AC-20)", () => {
+    const other = scratch()
+    try {
+      const pinned = runBuilder({
+        cwd: other,
+        args: ["--title", "Kit"],
+        env: { SOURCE_DATE_EPOCH: "1700000000" },
+      })
+      assert.equal(pinned.status, 0, pinned.stderr)
+      const index = JSON.parse(read(pinned.project, "design-system.json"))
+      assert.equal(index.lastChange.at, "2023-11-14T22:13:20Z")
+      assert.equal(index.createdOnFiles.at, "2023-11-14T22:13:20Z")
+    } finally {
+      cleanup(other)
+    }
+    const head = execFileSync("git", ["log", "-1", "--format=%cI"], {
+      cwd: FIXTURE,
+      encoding: "utf8",
+    }).trim()
+    const live = JSON.parse(read(build.project, "design-system.json"))
+    assert.equal(
+      Date.parse(live.lastChange.at),
+      Date.parse(head),
+      "HEAD commit time"
+    )
   })
 
   test("index.patch.json holds only builder-owned keys, equal to the full index (AC-20)", () => {
@@ -152,13 +206,13 @@ describe("app without component files (AC-12)", () => {
         "tokens.json",
         "tokens.css",
         "README.md",
-        "Cover/preview.html",
+        "components/Cover/preview.html",
       ]) {
         assert.ok(existsSync(path.join(build.project, rel)), rel)
       }
       const index = JSON.parse(read(build.project, "design-system.json"))
       assert.deepEqual(index.libraries, [])
-      assert.ok(!existsSync(path.join(build.project, "components")))
+      assert.ok(!existsSync(path.join(build.project, "components/bundle.js")))
       assert.ok(!existsSync(path.join(build.project, "UI")))
     } finally {
       cleanup(cwd)
@@ -187,12 +241,12 @@ describe("app without component files (AC-12)", () => {
 })
 
 describe("buildIndex", () => {
-  test("hasBundle false yields libraries [] (AC-12)", () => {
+  test("no bundle yields libraries [] (AC-12)", () => {
     const { full } = buildIndex({
       title: "T",
       namespace: "Fx",
-      hasBundle: false,
-      createdOnFiles: [],
+      libraries: [],
+      at: "2026-01-01T00:00:00Z",
     })
     assert.deepEqual(full.libraries, [])
   })

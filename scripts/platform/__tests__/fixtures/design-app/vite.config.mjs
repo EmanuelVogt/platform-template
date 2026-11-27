@@ -12,8 +12,24 @@ function dummyPlugin() {
   }
 }
 
+// Stand-in for a banner/notice plugin: text added after minification, so
+// nothing but the builder's own escaping keeps `</script` and `<!--` out of
+// the inlined output.
+function noticePlugin() {
+  return {
+    name: "dummy-notice-plugin",
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type === "chunk") {
+          chunk.code += "\n/* notice </script><!-- end */\n"
+        }
+      }
+    },
+  }
+}
+
 export default {
-  plugins: [dummyPlugin()],
+  plugins: [dummyPlugin(), noticePlugin()],
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "src") },
   },

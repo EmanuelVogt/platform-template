@@ -17,9 +17,9 @@ import {
   writeEntry,
 } from "./lib/entry.mjs"
 import { coverPreview, buildPreviews } from "./lib/previews.mjs"
-import { buildHashes, listFiles } from "./lib/hashes.mjs"
-import { buildIndex, buildReadme } from "./lib/manifest.mjs"
-import { buildReactLib } from "./lib/react-lib.mjs"
+import { buildHashes } from "./lib/hashes.mjs"
+import { buildIndex, buildReadme, buildTimestamp } from "./lib/manifest.mjs"
+import { buildReactLib, reactLibraries } from "./lib/react-lib.mjs"
 import { react19Warnings } from "./lib/react-compat.mjs"
 import { buildTokens, loadPostcss } from "./lib/tokens.mjs"
 import { buildTypes } from "./lib/types.mjs"
@@ -34,6 +34,13 @@ export async function buildDesignSystem(opts) {
     throw new BuildError("shared/ui has component files but exports nothing")
   }
   const stories = discoverStories(ts, opts.app)
+  for (const { title, name } of stories) {
+    if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
+      throw new BuildError(
+        `story title "${title}": a component name is one identifier, UI/<Comp>`
+      )
+    }
+  }
   for (const warning of react19Warnings(ts, files)) {
     console.warn(`design:build: warning: ${warning}`)
   }
@@ -59,12 +66,6 @@ export async function buildDesignSystem(opts) {
     for (const entry of skipped) {
       console.warn(`design:build: token skipped (unsupported value) ${entry}`)
     }
-    const cover = coverPreview({
-      title: opts.title,
-      namespace: opts.namespace,
-      stories,
-    })
-    write(cover.rel, cover.html)
     if (files.length > 0) {
       const appConfig = await loadAppConfig(vite, opts.app)
       const entry = writeEntry(work, { css: opts.css, files })
@@ -99,6 +100,14 @@ export async function buildDesignSystem(opts) {
       })
       for (const { rel, html } of previews) write(rel, html)
     }
+    // After the bundle build, which empties components/.
+    const cover = coverPreview({
+      title: opts.title,
+      namespace: opts.namespace,
+      stories,
+      colors: tokens.color.tokens.slice(0, 4).map((t) => t.name),
+    })
+    write(cover.rel, cover.html)
     const hasBundle = files.length > 0
     write(
       "README.md",
@@ -112,8 +121,8 @@ export async function buildDesignSystem(opts) {
     const { full, patch } = buildIndex({
       title: opts.title,
       namespace: opts.namespace,
-      hasBundle,
-      createdOnFiles: listFiles(staging),
+      libraries: hasBundle ? reactLibraries(opts.resolveFrom) : [],
+      at: buildTimestamp(opts.app),
     })
     write("design-system.json", `${JSON.stringify(full, null, 2)}\n`)
     const hashes = buildHashes(staging)

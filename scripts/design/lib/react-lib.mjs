@@ -4,6 +4,20 @@ import path from "node:path"
 
 import { makeTempDir } from "./entry.mjs"
 
+// Entries of the index's `libraries`, in load order; versions are the app's.
+export function reactLibraries(resolveFrom) {
+  const req = createRequire(path.join(resolveFrom, "package.json"))
+  return [
+    ["react", "React"],
+    ["react-dom", "ReactDOM"],
+  ].map(([name, global]) => ({
+    name,
+    version: req(`${name}/package.json`).version,
+    global,
+    file: `components/lib/${name}.production.js`,
+  }))
+}
+
 // The app's own React ships as IIFE files so previews run the same React
 // the app tests against; bundle.js reads it from window.
 export async function buildReactLib({ vite, resolveFrom, outDir }) {

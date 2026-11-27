@@ -30,7 +30,7 @@ export function cleanup(dir) {
 }
 
 // Runs the builder CLI in a scratch cwd, so `.design-system/` lands there.
-export function runBuilder({ cwd, app = FIXTURE, args = [] }) {
+export function runBuilder({ cwd, app = FIXTURE, args = [], env }) {
   const result = spawnSync(
     process.execPath,
     [
@@ -43,7 +43,7 @@ export function runBuilder({ cwd, app = FIXTURE, args = [] }) {
       "Fx",
       ...args,
     ],
-    { cwd, encoding: "utf8" }
+    { cwd, encoding: "utf8", env: { ...process.env, ...env } }
   )
   return {
     status: result.status,

@@ -1,5 +1,6 @@
 import { baseConfig, escapeHtmlSensitive } from "./bundle.mjs"
 
+const PREVIEW_HEIGHT = 120
 const STORIES_GLOBAL = "__DS_STORIES__"
 const SB_TEST_STUB = `const noop=new Proxy(function(){},{get:(_,k)=>k==="then"?undefined:noop,apply:()=>noop});
 export const fn=(impl)=>impl??(()=>{});
@@ -88,22 +89,30 @@ const CARD_STYLE =
 
 const esc = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 
+// Line 1 is the Design System type's marker: `group="…"` and `height=N`
+// attributes, not JSON.
 function page({ title, card, body }) {
-  return `<!-- @dsCard ${JSON.stringify(card)} -->
+  const attrs = [
+    card.group ? `group="${card.group}"` : "",
+    `height=${card.height}`,
+  ].filter(Boolean)
+  return `<!-- @dsCard ${attrs.join(" ")} -->
 <!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
 <title>${esc(title)}</title>
 <style>body{margin:16px}${CARD_STYLE}</style>
-${body.head ?? ""}</head>
+</head>
 <body>
-${body.main}
+${body}
 </body>
 </html>
 `
 }
 
+// The frame that shows a preview already loaded tokens.css, bundle.css, the
+// libraries and bundle.js; a preview that linked them would load none.
 export async function buildPreviews({
   vite,
   app,
@@ -114,7 +123,6 @@ export async function buildPreviews({
   exportsByFile,
 }) {
   const plugin = storyPlugin({ namespace, uiDir, exportsByFile })
-  const depth = (title) => "../".repeat(title.split("/").length)
   const previews = []
   for (const story of stories) {
     const code = await compileStories({
@@ -124,40 +132,70 @@ export async function buildPreviews({
       file: story.file,
       plugin,
     })
-    const up = depth(story.title)
-    previews.push({
-      rel: `${story.title}/preview.html`,
-      html: page({
-        title: story.title,
-        card: { title: story.title, group: story.title.split("/")[0] },
-        body: {
-          head: `<link rel="stylesheet" href="${up}components/bundle.css">\n`,
-          main: [
+    previews.push(
+      {
+        rel: `components/${story.name}/preview.html`,
+        html: page({
+          title: story.name,
+          card: { group: "UI", height: PREVIEW_HEIGHT },
+          body: [
             '<div id="stories"></div>',
-            `<script src="${up}components/lib/react.production.js"></script>`,
-            `<script src="${up}components/lib/react-dom.production.js"></script>`,
-            `<script src="${up}components/bundle.js"></script>`,
             `<script>${escapeHtmlSensitive(code)}</script>`,
             `<script>${RUNTIME}</script>`,
           ].join("\n"),
-        },
-      }),
-    })
+        }),
+      },
+      {
+        rel: `components/${story.name}/README.md`,
+        html: `# ${story.name}\n\n${story.name} is exposed as \`window.${namespace}.${story.name}\`; its props are \`${story.name}Props\` in \`components/index.d.ts\`.\n\nThe preview renders every story of \`${story.title}\`.\n`,
+      }
+    )
   }
   return previews
 }
 
+const COVER_STYLE = `body{margin:0}
+.wrap{position:relative;width:960px;height:288px;background:var(--background,#fff);font-family:system-ui,sans-serif}
+.name{position:absolute;left:48px;bottom:48px;max-width:440px;margin:0;font-size:64px;line-height:.95;font-weight:600;color:var(--foreground,#111)}
+.tag{position:absolute;left:48px;bottom:24px;margin:0;font-size:13px;color:var(--foreground,#111);opacity:.75}`
+
+// Fixed arrangement of four blocks right of x=480, filled with the first
+// color tokens of the kit, as the type's Cover brief asks.
+const COVER_BLOCKS = [
+  'x="720" y="0" width="240" height="288"',
+  'x="496" y="24" width="208" height="168" rx="6"',
+  'x="736" y="152" width="160" height="112" rx="6"',
+  'x="608" y="208" width="96" height="56" rx="6"',
+]
+
 // Static card: no scripts, no assets, so it renders before anything loads.
-export function coverPreview({ title, namespace, stories }) {
-  const items = stories.map((s) => `<li>${esc(s.title)}</li>`).join("")
+export function coverPreview({ title, namespace, stories, colors }) {
+  const blocks = colors.length
+    ? COVER_BLOCKS.map(
+        (geometry, i) =>
+          `<rect fill="var(--${colors[i % colors.length]})" ${geometry}/>`
+      ).join("\n")
+    : ""
+  const count = `${stories.length} component${stories.length === 1 ? "" : "s"}`
   return {
-    rel: "Cover/preview.html",
-    html: page({
-      title,
-      card: { title: "Cover" },
-      body: {
-        main: `<h1>${esc(title)}</h1>\n<p>Global: <code>window.${namespace}</code></p>\n<ul>${items}</ul>`,
-      },
-    }),
+    rel: "components/Cover/preview.html",
+    html: `<!-- @dsCard height=288 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Cover</title>
+<style>
+${COVER_STYLE}
+</style></head>
+<body>
+<div class="wrap">
+<svg width="960" height="288" viewBox="0 0 960 288" aria-hidden="true">
+${blocks}
+</svg>
+<p class="name">${esc(title)}</p>
+<p class="tag">${count} on <code>window.${namespace}</code></p>
+</div>
+</body>
+</html>
+`,
   }
 }

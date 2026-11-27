@@ -57,6 +57,11 @@ const AC14 = {
     "LAST",
     '"ca-full-cycle <slug>"',
     "degraded mode",
+    "`project/components/`",
+    "`components/<Comp>/preview.html`",
+    "`components/Cover/preview.html`",
+    "`createdOnFiles`",
+    "`{by, at, via, note}`",
   ],
   [`${LOOP}/references/react-rules.md`]: [
     "React 18.3.1",

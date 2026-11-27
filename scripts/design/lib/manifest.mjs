@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 
 const LOAD_ORDER = [
@@ -7,35 +8,51 @@ const LOAD_ORDER = [
   "components/bundle.js",
 ]
 
+// Timestamps must not depend on the wall clock, or two runs on the same
+// input would differ (hashes.json): SOURCE_DATE_EPOCH, else the HEAD commit.
+export function buildTimestamp(cwd, env = process.env) {
+  let seconds = Number(env.SOURCE_DATE_EPOCH)
+  if (!Number.isInteger(seconds) || env.SOURCE_DATE_EPOCH === "") {
+    const head = spawnSync("git", ["log", "-1", "--format=%ct"], {
+      cwd,
+      encoding: "utf8",
+    })
+    seconds = head.status === 0 ? Number(head.stdout.trim()) : Number.NaN
+  }
+  const date = Number.isFinite(seconds) ? new Date(seconds * 1000) : new Date()
+  return date.toISOString().replace(".000Z", "Z")
+}
+
 // `patch` holds only the keys the builder owns, so merging it onto the live
 // index never overwrites what the design page or its users added there.
-export function buildIndex({ title, namespace, hasBundle, createdOnFiles }) {
+// `libraries` are what previews load besides the bundle (the Design System
+// type's `{name, version, global, file}` entries); the bundle is `namespace`.
+export function buildIndex({ title, namespace, libraries, at }) {
   const patch = {
     title,
     namespace,
-    libraries: hasBundle
-      ? [
-          {
-            namespace,
-            file: "components/bundle.js",
-            css: "components/bundle.css",
-            types: "components/index.d.ts",
-          },
-        ]
-      : [],
-    lastChange: { via: "design:build" },
+    libraries,
+    lastChange: {
+      by: "design:build",
+      at,
+      via: "design:build",
+      note: "generated from stories and theme CSS",
+    },
   }
   const full = {
     v: 3,
     layout: "files",
     editing: "code",
-    createdOnFiles,
-    sections: [],
+    createdOnFiles: { v: 1, at },
+    title,
+    namespace,
+    libraries,
+    sections: {},
     groups: [],
-    assetGroups: [],
+    assetGroups: {},
     blobs: {},
-    docs: [],
-    ...patch,
+    docs: { sections: [] },
+    lastChange: patch.lastChange,
   }
   return { full, patch }
 }

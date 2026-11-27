@@ -62,6 +62,8 @@ describe("bundle on the fixture app", () => {
     assert.ok(!existsSync(path.join(FIXTURE, "should-not-be-used")))
   })
 
+  // The fixture's notice plugin appends `</script` and `<!--` after
+  // minification, so only the builder's own escaping can remove them.
   test("bundle.js is self-contained and HTML-safe (AC-21)", () => {
     const js = read(build.project, "components/bundle.js")
     assert.ok(!js.includes("require("), "no require(")
@@ -69,6 +71,7 @@ describe("bundle on the fixture app", () => {
     assert.ok(!js.includes("</script"), "no </script")
     assert.ok(!js.includes("<!--"), "no <!--")
     assert.ok(!js.includes("react.transitional.element"), "no React copy")
+    assert.ok(js.includes("notice <\\/script><\\!-- end"), "notice escaped")
   })
 
   test("line 1 is the @ds-bundle header naming the UI/* titles (AC-21)", () => {

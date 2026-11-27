@@ -18,20 +18,29 @@ import {
 
 const COMPONENTS = ["Badge", "Button", "Card", "Counter", "Snippet"]
 
+// The frame that shows a preview preloads the libraries and bundle.js, then
+// runs the preview's own inline scripts; this does the same in jsdom.
 async function openPreview(project, rel) {
   const req = createRequire(path.join(RESOLVE_FROM, "package.json"))
   const { JSDOM } = req("jsdom")
-  const dom = await JSDOM.fromFile(path.join(project, rel), {
-    runScripts: "dangerously",
-    resources: "usable",
-  })
-  await new Promise((resolve) => dom.window.addEventListener("load", resolve))
-  for (let i = 0; i < 50; i += 1) {
-    if (
-      dom.window.document.querySelector("#stories section > div")?.innerHTML
-    ) {
-      break
-    }
+  const dom = new JSDOM(read(project, rel), { runScripts: "outside-only" })
+  for (const file of [
+    "components/lib/react.production.js",
+    "components/lib/react-dom.production.js",
+    "components/bundle.js",
+  ]) {
+    dom.window.eval(read(project, file))
+  }
+  for (const script of dom.window.document.querySelectorAll("script")) {
+    assert.equal(script.getAttribute("src"), null, "preview links no script")
+    dom.window.eval(script.textContent)
+  }
+  // React mounts each story root asynchronously: wait for all of them.
+  for (let i = 0; i < 250; i += 1) {
+    const mounts = [
+      ...dom.window.document.querySelectorAll("#stories section > div"),
+    ]
+    if (mounts.length > 0 && mounts.every((m) => m.innerHTML)) break
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
   return dom.window.document
@@ -46,40 +55,75 @@ describe("previews and Cover", () => {
   })
   after(() => cleanup(cwd))
 
-  test("one preview.html per UI/<Comp> stories file (AC-07)", () => {
+  test("one components/<Comp>/preview.html and README.md per UI/<Comp> stories file (AC-07)", () => {
     assert.equal(build.status, 0, build.stderr)
-    assert.deepEqual(
-      readdirSync(path.join(build.project, "UI")).sort(),
-      COMPONENTS
-    )
+    assert.ok(!existsSync(path.join(build.project, "UI")))
     for (const name of COMPONENTS) {
-      assert.ok(
-        existsSync(path.join(build.project, `UI/${name}/preview.html`)),
+      assert.deepEqual(
+        readdirSync(path.join(build.project, `components/${name}`)).sort(),
+        ["README.md", "preview.html"],
         name
       )
     }
   })
 
-  test("line 1 of every preview is its @dsCard (AC-07)", () => {
-    for (const name of [...COMPONENTS.map((c) => `UI/${c}`), "Cover"]) {
-      const first = read(build.project, `${name}/preview.html`).split("\n")[0]
-      const match = /^<!-- @dsCard (\{.*\}) -->$/.exec(first)
-      assert.ok(match, first)
-      assert.equal(JSON.parse(match[1]).title, name)
+  test('line 1 of every preview is @dsCard with group="X" height=N attributes (AC-07)', () => {
+    for (const name of COMPONENTS) {
+      const first = read(
+        build.project,
+        `components/${name}/preview.html`
+      ).split("\n")[0]
+      assert.equal(first, '<!-- @dsCard group="UI" height=120 -->', name)
     }
+    assert.equal(
+      read(build.project, "components/Cover/preview.html").split("\n")[0],
+      "<!-- @dsCard height=288 -->"
+    )
   })
 
-  test("Cover is a bare static folder: one file, no scripts (AC-07)", () => {
-    assert.deepEqual(readdirSync(path.join(build.project, "Cover")), [
-      "preview.html",
-    ])
-    const html = read(build.project, "Cover/preview.html")
+  test("component README starts with a one-sentence summary naming window.<Ns>.<Comp> (AC-07)", () => {
+    const readme = read(build.project, "components/Button/README.md")
+    assert.match(
+      readme,
+      /^# Button\n\nButton is exposed as `window\.Fx\.Button`;/
+    )
+  })
+
+  test("previews rely on the frame: no stylesheet or lib/bundle link (AC-07)", () => {
+    const html = read(build.project, "components/Button/preview.html")
+    assert.ok(!/<link\b/.test(html))
+    assert.ok(!/<script[^>]*\bsrc=/.test(html))
+  })
+
+  test("Cover is a bare static card: no scripts, kit colors, window.<Ns> (AC-07)", () => {
+    assert.deepEqual(
+      readdirSync(path.join(build.project, "components/Cover")),
+      ["preview.html"]
+    )
+    const html = read(build.project, "components/Cover/preview.html")
     assert.ok(!html.includes("<script"))
     assert.ok(html.includes("window.Fx"))
+    assert.ok(html.includes('<p class="name">design-app</p>'))
+    assert.deepEqual(
+      [...html.matchAll(/fill="var\(--([\w-]+)\)"/g)].map((m) => m[1]),
+      ["background", "foreground", "primary", "accent"]
+    )
+  })
+
+  test("only the builder's escaping keeps </script and <!-- out of inlined story code (AC-21)", () => {
+    // The fixture's notice plugin appends both after minification.
+    const html = read(build.project, "components/Snippet/preview.html")
+    const body = html.split("\n").slice(1).join("\n")
+    assert.equal(body.match(/<\/script/g).length, 2, "only the two closers")
+    assert.ok(!body.includes("<!--"))
+    assert.ok(html.includes("notice <\\/script><\\!-- end"))
   })
 
   test("preview renders every story from its args and bundle (AC-07)", async () => {
-    const doc = await openPreview(build.project, "UI/Button/preview.html")
+    const doc = await openPreview(
+      build.project,
+      "components/Button/preview.html"
+    )
     const buttons = [...doc.querySelectorAll("button.btn")].map(
       (b) => b.textContent
     )
@@ -88,7 +132,7 @@ describe("previews and Cover", () => {
   })
 
   test("a story render() is used for compound components (AC-07)", async () => {
-    const doc = await openPreview(build.project, "UI/Card/preview.html")
+    const doc = await openPreview(build.project, "components/Card/preview.html")
     assert.equal(
       doc.querySelector("section.card h3.card-title")?.textContent,
       "Plan"
@@ -100,7 +144,7 @@ describe("previews and Cover", () => {
   })
 
   test("storybook/test is stubbed, not shipped (AC-07)", () => {
-    const html = read(build.project, "UI/Button/preview.html")
+    const html = read(build.project, "components/Button/preview.html")
     assert.ok(!html.includes("storybook/test"))
   })
 })

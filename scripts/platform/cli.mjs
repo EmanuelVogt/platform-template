@@ -131,7 +131,30 @@ registerCommand("template", async ({ positionals, options, deps }) => {
   return EXIT_CODES.USAGE_ERROR
 })
 
+export const USAGE = `uso: pnpm platform <comando> [args]
+
+comandos:
+  module add <nome> [--variant <v>] [--with-deps] [--dry-run]
+                                    instala uma entrada do catálogo
+  module adopt <nome>               registra no lock uma entrada já presente
+  module list                       lista as entradas instaladas e disponíveis
+  module update <nome>              aponta a skill port-module-update
+  status [--offline] [--json]       versão do template e das entradas, advisories pendentes
+  advisory detect <id>              roda o detector de um advisory
+  feedback <rascunho.md> [--submit] valida e envia um relato de defeito ao upstream
+  template migrate [--target <v>]   passos de migração entre versões do template
+  release <versão> [--push]         corta uma release (só no repositório do template)
+
+  --help, -h                        mostra esta ajuda
+`
+
+const HELP_TOKENS = new Set(["--help", "-h", "help"])
+
 export async function run(argv, deps = {}) {
+  if (argv.length === 0 || HELP_TOKENS.has(argv[0])) {
+    process.stdout.write(USAGE)
+    return EXIT_CODES.OK
+  }
   const { command, positionals, options } = parseArgs(argv)
   const handler = commands.get(command)
   if (!handler) {

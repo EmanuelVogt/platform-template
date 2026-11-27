@@ -42,10 +42,12 @@ world reads.
    secrets and for the product's identity (name, slug, repo, domain from
    `.copier-answers.yml`), stamps the installed template and module versions, writes the
    final body to `<slug>.issue.md` and only then runs `gh`. A block lists every reason —
-   fix the draft and run again; never route around it.
+   fix the draft and run again; never route around it. Once the issue is filed (or the
+   comment posted) the command deletes both `<slug>.md` and `<slug>.issue.md` — the issue
+   is the durable record — and prints the URL on stdout as its only result.
 4. **Report** one line in the final reply: `upstream #<n> — <title>` with the URL the
-   command printed. `gh` unauthenticated or failing (exit 15): nothing was sent — say so
-   in that line and hand the user the printed command.
+   command printed. `gh` unauthenticated or failing (exit 15): nothing was sent and both
+   files stay on disk — say so in that line and hand the user the printed command.
 
 ## Draft format
 

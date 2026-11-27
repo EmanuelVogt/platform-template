@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { parse as parseYaml } from "yaml"
 import { expandGitShorthand } from "../catalog-source.mjs"
@@ -282,7 +282,8 @@ fluxo da skill platform-feedback: o agente rascunha .platform-feedback/<slug>.md
 frontmatter title/type/area/paths e seções What/Evidence/Suggested fix; este comando valida o
 escopo (só caminhos da plataforma), procura segredos e a identidade do produto, carimba as
 versões instaladas e imprime o comando gh + a URL pré-preenchida. Com --submit, abre a issue
-no upstream (ou comenta na issue <n> com --comment) — só depois de o rascunho passar.
+no upstream (ou comenta na issue <n> com --comment) — só depois de o rascunho passar — e,
+enviado com sucesso, apaga o rascunho e o .issue.md e imprime a URL; em falha, mantém os dois.
 `
 
 export async function feedbackCommand({
@@ -387,14 +388,20 @@ export async function feedbackCommand({
       return EXIT_CODES.FEEDBACK_SUBMIT_FAILED
     }
     const issueUrl = result.stdout.trim().split(/\s+/).pop() ?? ""
+    // A issue passa a ser o registro durável; um rascunho que sobrevive ao envio
+    // vira pendência falsa no produto e apodrece longe da discussão (#12).
+    rmSync(absDraft, { force: true })
+    rmSync(outFile, { force: true })
+    const relDraft = path.relative(cwd, absDraft)
     if (options.json) {
       process.stdout.write(
-        `${JSON.stringify({ ok: true, submitted: true, repo, url: issueUrl, outFile: relOut }, null, 2)}\n`
+        `${JSON.stringify({ ok: true, submitted: true, repo, url: issueUrl, removed: [relDraft, relOut] }, null, 2)}\n`
       )
     } else {
-      process.stdout.write(
-        `${commentOn !== undefined ? `comentado na issue #${commentOn}` : "issue aberta"} no upstream: ${issueUrl}\n`
+      process.stderr.write(
+        `${commentOn !== undefined ? `comentado na issue #${commentOn}` : "issue aberta"} no upstream; rascunho removido (${relDraft}, ${relOut})\n`
       )
+      process.stdout.write(`${issueUrl}\n`)
     }
     return EXIT_CODES.OK
   }

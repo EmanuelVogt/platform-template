@@ -6,7 +6,7 @@ to apply on `copier update`.
 
 ## v4.2.0
 
-Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. The kernel takes three fixes reported from a product (#13, #14, #15). It also gains a design loop: Storybook in the web app, stories as tests, a Design System generated from them and a `design-loop` skill that ties the designer's canvas to the `ca-full-cycle` run; the catalog does not move.
+Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. The kernel takes four fixes reported from a product (#12, #13, #14, #15). It also gains a design loop: Storybook in the web app, stories as tests, a Design System generated from them and a `design-loop` skill that ties the designer's canvas to the `ca-full-cycle` run; the catalog does not move.
 
 ### Changes
 
@@ -17,11 +17,14 @@ Agents file what they find. A bug or improvement an agent confirms while working
 5. **Idempotency fingerprint covers the query string (#13).** `hashRequest` adds the parsed query, keys sorted, so two calls that differ only by a query parameter under one `Idempotency-Key` get the `422` mismatch instead of each other's replay. Added only when non-empty: keys stored before the deploy keep replaying.
 6. **`GET /health` reports the running version (#14).** Body is `{"status":"ok","version":<SERVICE_VERSION>}` (`LivenessResponseDto`, in `openapi.json` and the generated client); still pure liveness, `/ready` unchanged. `SERVICE_VERSION` now defaults to `unknown` instead of `0.0.1`, for `/health` and the OTel `service.version` alike.
 7. **A connection Postgres kills no longer crashes the API (#15).** `ApplicationPool` listens for `error` on the pool (idle clients) and on each checked-out client (attached on acquire, removed on release), so a backend killed mid-checkout (`25P03` idle-in-transaction timeout, `pg_terminate_backend`, failover) fails only the request that held it, as a rejected query; the release forwards the error so pg-pool destroys the client. Log events: `pg.pool_error` (error, from `DatabaseConnection`) is gone; it is now `db.pool_idle_client_error` and `db.pool_client_error` (warn, `errName`/`code` only).
-8. **Storybook in the web app (Vite and Next).** `storybook` and `storybook:build` scripts, a preview that loads the app's styles, a `QueryClient` and MSW, and one story per page. `preview.product.tsx` (in `.storybook/`) is the product's no-op seam; `docs/design/README.md` is the product's Design System README. Both are `_skip_if_exists`. See `docs/dev/storybook.md`.
-9. **Stories are tests.** `stories.smoke.test.tsx` renders every story in `pnpm test`; `stories-coverage.spec.ts` fails when a `shared/ui` file or a page has no sibling `*.stories.tsx`. Stories are excluded from the coverage floor.
-10. **`pnpm design:build`.** Generates `.design-system/` (component bundle, `.d.ts`, one preview per `UI/<Comp>` story, tokens, README, `hashes.json`) from the stories and the app's styles; git-ignored, never committed.
-11. **`design-loop` skill and `ca-full-cycle` hooks.** A UI brief gets a canvas and a `Design:` line, tasks get `Design ref:` and `Stories:`, the gates run the guard, and the closeout builds and publishes the Design System. `frontend-architecture` gains the Golden Rule that every `shared/ui` component and page has a story. Router row in `AGENTS.md`.
-12. **CI builds Storybook.** `quality` builds the Vite app's Storybook, `smoke` the Next one; `template:smoke` builds it in the generated child.
+8. **A working dev seed: `pnpm --filter api db:seed` (#12).** The kernel declares `db:seed` → `src/db/seed.ts`, which discovers every installed entry's `src/modules/<module>/testing/seeds/run.ts` at runtime (no import, so RULE C holds) and runs each in its own process, in module-name order, stopping at the first failure. It refuses `NODE_ENV` other than `development`/`test` and exits 1 naming the searched path when no installed entry ships a dev seed. The runners stay under `testing/`, outside the production entrypoint's `dist/modules/*/seeds/` glob.
+9. **`feedback --submit` cleans up after itself (#12).** Once the issue is filed or the comment posted, the draft and its `.issue.md` are deleted and the URL is printed on stdout as the only result (`--json` reports `url` and `removed`); any failure keeps both files.
+10. **`pnpm platform --help` (#12).** `--help`, `-h`, `help` and a bare `pnpm platform` print the usage with every command and exit 0.
+11. **Storybook in the web app (Vite and Next).** `storybook` and `storybook:build` scripts, a preview that loads the app's styles, a `QueryClient` and MSW, and one story per page. `preview.product.tsx` (in `.storybook/`) is the product's no-op seam; `docs/design/README.md` is the product's Design System README. Both are `_skip_if_exists`. See `docs/dev/storybook.md`.
+12. **Stories are tests.** `stories.smoke.test.tsx` renders every story in `pnpm test`; `stories-coverage.spec.ts` fails when a `shared/ui` file or a page has no sibling `*.stories.tsx`. Stories are excluded from the coverage floor.
+13. **`pnpm design:build`.** Generates `.design-system/` (component bundle, `.d.ts`, one preview per `UI/<Comp>` story, tokens, README, `hashes.json`) from the stories and the app's styles; git-ignored, never committed.
+14. **`design-loop` skill and `ca-full-cycle` hooks.** A UI brief gets a canvas and a `Design:` line, tasks get `Design ref:` and `Stories:`, the gates run the guard, and the closeout builds and publishes the Design System. `frontend-architecture` gains the Golden Rule that every `shared/ui` component and page has a story. Router row in `AGENTS.md`.
+15. **CI builds Storybook.** `quality` builds the Vite app's Storybook, `smoke` the Next one; `template:smoke` builds it in the generated child.
 
 ### Child migration steps (copier update from v4.1.0)
 
@@ -33,6 +36,7 @@ Agents file what they find. A bug or improvement an agent confirms while working
 6. `pnpm test` — the guard turns red for every `shared/ui` file or page without a sibling story and lists the exact paths; add the stories (`docs/dev/storybook.md`) until it is green.
 7. `SERVICE_VERSION=<release>` per environment — the release being deployed (`docs/dev/deploy.md`); unset, `/health` says `unknown`.
 8. `rg pg.pool_error` over alerts and dashboards — move each hit to `db.pool_idle_client_error` / `db.pool_client_error`.
+9. `apps/api/package.json` gains `"db:seed": "ts-node src/db/seed.ts"`; a product that patched `db:seed` by hand to an entry's runner keeps the kernel line in the conflict. With `identity` installed, set `SEED_MASTER_PASSWORD` in `apps/api/.env` for a fixed dev password.
 
 ## v4.1.0
 

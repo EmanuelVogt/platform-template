@@ -60,7 +60,9 @@ const envSchema = z
     }),
     REDIS_ALLOW_PLAINTEXT: z.stringbool().default(false),
     OTEL_SERVICE_NAME: z.string().min(1).default("api"),
-    SERVICE_VERSION: z.string().min(1).default("0.0.1"),
+    // Sem a variável, /health e o atributo OTel dizem "unknown" em vez de
+    // inventar uma versão que nenhum release teve.
+    SERVICE_VERSION: z.string().min(1).default("unknown"),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.union([z.url(), z.literal("")]).optional(),
     DOCS_ENABLED: z.stringbool().default(false),
     OUTBOX_DEAD_RETENTION_DAYS: z.coerce.number().int().positive().default(30),

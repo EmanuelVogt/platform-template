@@ -35,8 +35,10 @@ describe("Health + erros (e2e)", () => {
     await e2e.close()
   })
 
-  it("GET /health → 200 ok", async () => {
-    await e2e.http.get("/health").expect(200, { status: "ok" })
+  it("GET /health → 200 ok com a versão em execução", async () => {
+    await e2e.http
+      .get("/health")
+      .expect(200, { status: "ok", version: "unknown" })
   })
 
   it("GET /ready → 200 ready (contra Postgres real)", async () => {

@@ -16,7 +16,7 @@ describe("parseEnv", () => {
     expect(e.PORT).toBe(3000)
     expect(e.DATABASE_POOL_MAX).toBe(10)
     expect(e.OTEL_SERVICE_NAME).toBe("api")
-    expect(e.SERVICE_VERSION).toBe("0.0.1")
+    expect(e.SERVICE_VERSION).toBe("unknown")
     expect(e.TRUST_PROXY_HOPS).toBe(0)
     expect(e.REDIS_ALLOW_PLAINTEXT).toBe(false)
     expect(e.DOCS_ENABLED).toBe(false)

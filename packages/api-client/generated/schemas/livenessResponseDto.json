@@ -1,0 +1,1 @@
+{"type":"object","properties":{"status":{"type":"string","enum":["ok"]},"version":{"type":"string","minLength":1}},"required":["status","version"],"x-readme-ref-name":"LivenessResponseDto"}

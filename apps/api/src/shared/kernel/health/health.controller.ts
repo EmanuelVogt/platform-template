@@ -4,12 +4,15 @@ import {
   ServiceUnavailableException,
   VERSION_NEUTRAL,
 } from "@nestjs/common"
-import { ApiOperation, ApiTags } from "@nestjs/swagger"
+import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger"
 
+import { env } from "../../config/env"
 import { DedicatedClientFactory } from "../../infra/database/dedicated-client.factory"
 import { ManagedDedicatedClient } from "../../infra/database/managed-dedicated-client"
 import { Public } from "../access/decorators"
 import { type AppLogger, LoggerFactory } from "../logging/logger.factory"
+
+import { type LivenessResponse, LivenessResponseDto } from "./health.contract"
 
 @ApiTags("health")
 @Controller({ version: VERSION_NEUTRAL })
@@ -30,8 +33,9 @@ export class HealthController {
   @Public()
   @Get("health")
   @ApiOperation({ operationId: "liveness" })
-  liveness(): { status: string } {
-    return { status: "ok" }
+  @ApiOkResponse({ type: LivenessResponseDto })
+  liveness(): LivenessResponse {
+    return { status: "ok", version: env().SERVICE_VERSION }
   }
 
   @Public()

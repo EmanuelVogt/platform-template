@@ -1,5 +1,13 @@
 import { ServiceUnavailableException } from "@nestjs/common"
-import { type Mock, describe, expect, it, vi } from "vitest"
+import {
+  type Mock,
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
 
 import { HealthController } from "./health.controller"
 
@@ -26,6 +34,23 @@ function makeController(query: () => Promise<unknown>): {
   } as unknown as DedicatedClientFactory
   return { ctrl: new HealthController(factory, lf), errorSpy }
 }
+
+describe("HealthController.liveness", () => {
+  beforeAll(() => {
+    vi.stubEnv("SERVICE_VERSION", "v4.2.0")
+  })
+
+  afterAll(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it("devolve ok com a SERVICE_VERSION do processo, sem tocar o banco", () => {
+    const query = vi.fn(() => Promise.resolve())
+    const { ctrl } = makeController(query)
+    expect(ctrl.liveness()).toEqual({ status: "ok", version: "v4.2.0" })
+    expect(query).not.toHaveBeenCalled()
+  })
+})
 
 describe("HealthController.readiness", () => {
   it("retorna ready quando o banco responde, sem log de erro", async () => {

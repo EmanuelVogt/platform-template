@@ -7,7 +7,14 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivenessResponseDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -49,7 +56,27 @@
         "description": "Cookie de sessão httpOnly emitido pelo login. Nome configurável via COOKIE_NAME (default __Host-app_session)."
       }
     },
-    "schemas": {}
+    "schemas": {
+      "LivenessResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "status",
+          "version"
+        ]
+      }
+    }
   },
   "security": [
     {

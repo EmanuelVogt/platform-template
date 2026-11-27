@@ -5,8 +5,8 @@
 
 import type { Liveness200, LivenessQueryResponse } from "../models/Liveness.js";
 import type { ToZod } from "@kubb/plugin-zod/utils/v4";
-import { z } from "zod/v4";
+import { livenessResponseDtoSchema } from "./livenessResponseDtoSchema.js";
 
-export const liveness200Schema = z.any() as unknown as ToZod<Liveness200>
+export const liveness200Schema = livenessResponseDtoSchema as unknown as ToZod<Liveness200>
 
 export const livenessQueryResponseSchema = liveness200Schema as unknown as ToZod<LivenessQueryResponse>

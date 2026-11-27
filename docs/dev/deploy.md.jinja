@@ -74,6 +74,7 @@ other:
 | --- | --- |
 | `DATABASE_URL`, `REDIS_URL` | point at the environment's own services |
 | `WEB_ORIGIN` | the front's exact origin; CORS mirrors only that one |
+| `SERVICE_VERSION` | the release being deployed (tag or commit); `GET /health` returns it as `version` (`unknown` when unset) and OTel tags spans with it |
 | `VITE_API_URL` (front) | build arg — see the warning above |
 | `PASSWORD_PEPPER`, `CSRF_SECRET` | **generate new ones per environment**; never reuse one environment's in another |
 | `MASTER_EMAIL`, `MASTER_PASSWORD` | initial superuser credential |

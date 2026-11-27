@@ -3,8 +3,9 @@
 * Do not edit manually.
 */
 
+import type { LivenessResponseDto } from "./LivenessResponseDto.js";
 
-export type Liveness200 = any;
+export type Liveness200 = LivenessResponseDto;
 
 export type LivenessQueryResponse = Liveness200;
 

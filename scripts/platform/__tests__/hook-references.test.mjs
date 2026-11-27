@@ -144,8 +144,8 @@ function isKnownHandbookException(relFile, reference) {
   )
 }
 
-test("the harness ships exactly 29 hook files under .claude/hooks (24 hooks + 5 in lib/)", () => {
-  assert.equal(listHookFiles().length, 29)
+test("the harness ships exactly 30 hook files under .claude/hooks (25 hooks + 5 in lib/)", () => {
+  assert.equal(listHookFiles().length, 30)
 })
 
 test("the hook tests ship with the harness and `harness:test` runs them", () => {

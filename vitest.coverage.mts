@@ -38,6 +38,7 @@ export default defineConfig({
         "**/*.int-spec.ts",
         "**/*.e2e-spec.ts",
         "**/*.test.{ts,tsx}",
+        "**/*.stories.tsx",
         "**/*.d.ts",
         "**/*.fixture.ts",
         "apps/api/src/main.ts",

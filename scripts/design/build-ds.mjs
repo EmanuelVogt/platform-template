@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync, renameSync, rmSync } from "node:fs"
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -16,6 +16,8 @@ import {
   writeEntry,
 } from "./lib/entry.mjs"
 import { buildReactLib } from "./lib/react-lib.mjs"
+import { buildTokens, loadPostcss } from "./lib/tokens.mjs"
+import { buildTypes } from "./lib/types.mjs"
 
 export async function buildDesignSystem(opts) {
   const ts = loadTypescript(opts.resolveFrom)
@@ -33,8 +35,23 @@ export async function buildDesignSystem(opts) {
   mkdirSync(path.join(staging, "components"), { recursive: true })
   const work = makeTempDir("ds-entry")
   try {
+    const { vite, vitePath } = await loadVite(opts.resolveFrom)
+    const write = (rel, text) => {
+      const file = path.join(staging, rel)
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, text)
+    }
+    const { tokens, css, skipped } = buildTokens({
+      postcss: loadPostcss(vitePath),
+      cssFile: opts.css,
+      title: opts.title,
+    })
+    write("tokens.json", `${JSON.stringify(tokens, null, 2)}\n`)
+    write("tokens.css", css)
+    for (const entry of skipped) {
+      console.warn(`design:build: token skipped (unsupported value) ${entry}`)
+    }
     if (files.length > 0) {
-      const { vite } = await loadVite(opts.resolveFrom)
       const appConfig = await loadAppConfig(vite, opts.app)
       const entry = writeEntry(work, { css: opts.css, files })
       const components = path.join(staging, "components")
@@ -52,6 +69,7 @@ export async function buildDesignSystem(opts) {
         resolveFrom: opts.resolveFrom,
         outDir: path.join(components, "lib"),
       })
+      write("components/index.d.ts", buildTypes(ts, program, files))
     }
     const project = path.join(opts.outRoot, "project")
     rmSync(project, { recursive: true, force: true })

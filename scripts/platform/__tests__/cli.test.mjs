@@ -68,6 +68,31 @@ async function captureOutput(streamName, fn) {
   }
 }
 
+for (const argv of [["--help"], ["-h"], ["help"], []]) {
+  test(`platform ${argv.join(" ") || "(sem argumentos)"} imprime o uso com os comandos e sai 0`, async () => {
+    const { result, output } = await captureOutput("stdout", () => run(argv))
+    assert.equal(result, EXIT_CODES.OK)
+    assert.match(output, /^uso: pnpm platform <comando>/)
+    for (const command of [
+      "module add",
+      "module list",
+      "status",
+      "advisory detect",
+      "feedback",
+      "template migrate",
+      "release",
+    ]) {
+      assert.match(output, new RegExp(`\\n  ${command}\\b`))
+    }
+  })
+}
+
+test("comando desconhecido continua respondendo usage error", async () => {
+  const { result, output } = await captureOutput("stderr", () => run(["nope"]))
+  assert.equal(result, EXIT_CODES.USAGE_ERROR)
+  assert.match(output, /comando desconhecido: nope/)
+})
+
 function alphaDestFile(child) {
   return path.join(child, "apps/api/src/modules/alpha/alpha.module.ts")
 }

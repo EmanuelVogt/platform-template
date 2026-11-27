@@ -6,7 +6,7 @@ to apply on `copier update`.
 
 ## v4.2.0
 
-Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. The kernel takes three fixes reported from a product (#13, #14, #15); the catalog does not move.
+Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. The kernel takes four fixes reported from a product (#12, #13, #14, #15); the catalog does not move.
 
 ### Changes
 
@@ -17,6 +17,9 @@ Agents file what they find. A bug or improvement an agent confirms while working
 5. **Idempotency fingerprint covers the query string (#13).** `hashRequest` adds the parsed query, keys sorted, so two calls that differ only by a query parameter under one `Idempotency-Key` get the `422` mismatch instead of each other's replay. Added only when non-empty: keys stored before the deploy keep replaying.
 6. **`GET /health` reports the running version (#14).** Body is `{"status":"ok","version":<SERVICE_VERSION>}` (`LivenessResponseDto`, in `openapi.json` and the generated client); still pure liveness, `/ready` unchanged. `SERVICE_VERSION` now defaults to `unknown` instead of `0.0.1`, for `/health` and the OTel `service.version` alike.
 7. **A connection Postgres kills no longer crashes the API (#15).** `ApplicationPool` listens for `error` on the pool (idle clients) and on each checked-out client (attached on acquire, removed on release), so a backend killed mid-checkout (`25P03` idle-in-transaction timeout, `pg_terminate_backend`, failover) fails only the request that held it, as a rejected query; the release forwards the error so pg-pool destroys the client. Log events: `pg.pool_error` (error, from `DatabaseConnection`) is gone; it is now `db.pool_idle_client_error` and `db.pool_client_error` (warn, `errName`/`code` only).
+8. **A working dev seed: `pnpm --filter api db:seed` (#12).** The kernel declares `db:seed` → `src/db/seed.ts`, which discovers every installed entry's `src/modules/<module>/testing/seeds/run.ts` at runtime (no import, so RULE C holds) and runs each in its own process, in module-name order, stopping at the first failure. It refuses `NODE_ENV` other than `development`/`test` and exits 1 naming the searched path when no installed entry ships a dev seed. The runners stay under `testing/`, outside the production entrypoint's `dist/modules/*/seeds/` glob.
+9. **`feedback --submit` cleans up after itself (#12).** Once the issue is filed or the comment posted, the draft and its `.issue.md` are deleted and the URL is printed on stdout as the only result (`--json` reports `url` and `removed`); any failure keeps both files.
+10. **`pnpm platform --help` (#12).** `--help`, `-h`, `help` and a bare `pnpm platform` print the usage with every command and exit 0.
 
 ### Child migration steps (copier update from v4.1.0)
 
@@ -26,6 +29,7 @@ Agents file what they find. A bug or improvement an agent confirms while working
 4. `pnpm contract` — regenerates `openapi.json` and the client with the new `/health` body; commit the result.
 5. Set `SERVICE_VERSION` per environment to the release being deployed (`docs/dev/deploy.md`); unset, `/health` says `unknown`.
 6. An alert or dashboard keyed on `pg.pool_error` moves to `db.pool_idle_client_error` / `db.pool_client_error`.
+7. `apps/api/package.json` gains `"db:seed": "ts-node src/db/seed.ts"`; a product that patched `db:seed` by hand to an entry's runner keeps the kernel line in the conflict. With `identity` installed, set `SEED_MASTER_PASSWORD` in `apps/api/.env` for a fixed dev password.
 
 ## v4.1.0
 
@@ -99,7 +103,7 @@ deletes and where the harness now points, not in the kernel's runtime contract.
    `docs/agents/README.md`, `docs/arch/{back,front}.md`, `docs/code-quality.md` and
    `docs/test/testing.md` are gone; their content now lives at
    `.agents/skills/{dev-workflow,communication,agent-harness,backend-architecture,
-   frontend-architecture,code-quality,testing}/SKILL.md`. `AGENTS.md.jinja` is rewritten as a
+frontend-architecture,code-quality,testing}/SKILL.md`. `AGENTS.md.jinja` is rewritten as a
    ≤60-line router — identity, always-on non-negotiables, a situation→skill table — no inlined
    rule bodies.
 3. **AD reset.** `.specs/STATE.md`'s still-active decision log (25 active + 4 accepted rows)
@@ -185,8 +189,8 @@ None — copier update is enough.
 
 ## v3.1.0
 
-`v3.0.1` cut the six `catalog/*` entry tags and said of them: *"a child consumes entry versions
-through `module.json`, not through these tags"*. That is what this release reverses. A tag nothing
+`v3.0.1` cut the six `catalog/*` entry tags and said of them: _"a child consumes entry versions
+through `module.json`, not through these tags"_. That is what this release reverses. A tag nothing
 reads has nobody to contradict it — `module add` now reads one, so an entry version a child
 installs is a version the template actually published, not a string the lockfile takes on faith.
 
@@ -198,7 +202,7 @@ installs is a version the template actually published, not a string the lockfile
    `.platform-modules.lock` as `entryTag`, which `pnpm platform module list` prints. Three states,
    and they mean different things: the tag; `null` (asked, no such tag); the key absent (could not
    ask, or a lock written before this release). Until now the lock's only provenance was the entry
-   version plus the *kernel's* catalog ref — and that ref can be a branch, which moves. Lock entries
+   version plus the _kernel's_ catalog ref — and that ref can be a branch, which moves. Lock entries
    written before this release are left alone; the field appears as modules are added or re-added.
 2. **Missing tag fails the install when the catalog came from a released kernel tag**
    (new exit code `ENTRY_TAG_MISSING`, `--allow-untagged` to install anyway): the mirror image of
@@ -228,7 +232,7 @@ product — one never holds a release lease — but the files ship, so it gets a
 1. **The lease self-clears on tag evidence outside `acquireLease`**
    (`scripts/platform/lib/release-lease.mjs`, `.../lib/commands/release.mjs`): the tag check
    that retires a finished lease lived only in `acquireLease`, so a completed cut froze `main`
-   for every non-holder until somebody cut the *next* release. It is now one shared predicate
+   for every non-holder until somebody cut the _next_ release. It is now one shared predicate
    behind `reconcileFinishedLease`, which `--status` runs — reported after the lease it found,
    and needing no holder, since the tag reads the same for everyone. Fails closed:
    `originTagExists` answering `null` leaves the lease standing, and a corrupt lease stays for

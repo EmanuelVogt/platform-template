@@ -221,6 +221,9 @@ jobs:
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
           SHA: ${{ needs.resolve.outputs.sha }}
+          # `pnpm install` armed lefthook; its pre-push would rerun the suite
+          # here with the new tag already present locally. The gate already ran.
+          LEFTHOOK: "0"
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

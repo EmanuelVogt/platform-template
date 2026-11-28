@@ -59,6 +59,14 @@ test("tag é cortada no sha resolvido e depende de todos os gates", () => {
   }
   const run = jobs.tag.steps.map((step) => step.run ?? "").join("\n")
   assert.match(run, /git tag -a "v\$VERSION" "\$SHA"/)
+  const pushStep = jobs.tag.steps.find((step) =>
+    /git push origin "v\$VERSION"/.test(step.run ?? "")
+  )
+  assert.equal(
+    pushStep.env?.LEFTHOOK,
+    "0",
+    "o push da tag não pode rodar o pre-push do lefthook no runner"
+  )
 })
 
 test("tag é o único job com permissions.contents write", () => {

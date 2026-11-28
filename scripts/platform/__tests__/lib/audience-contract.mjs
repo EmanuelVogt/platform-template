@@ -186,7 +186,7 @@ export const CHILD_CREATED_PREFIXES = [
   ".claude/skills/", // `pnpm skills:sync` materializa a partir de `.agents/skills/`
   "generated/", // `pnpm contract` gera do OpenAPI
   ".worktrees/", // `git worktree add` cria
-  ".design-system/", // `pnpm design:build` gera; nunca versionado
+  ".design-system/", // legado do `design:build` removido; o .gitignore ainda o ignora
   "apps/api/.env", // cópia local de `.env.example`, nunca versionada
 ]
 

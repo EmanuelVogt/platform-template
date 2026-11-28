@@ -15,8 +15,8 @@ import { mockRouter } from "./mock-router"
 import { renderStory } from "./render-story"
 import { useMswServer } from "./use-msw-server"
 
-import type { Meta, StoryFn } from "@storybook/react"
 import type { ComposedStory } from "./render-story"
+import type { Meta, StoryFn } from "@storybook/react"
 import type { RequestHandler } from "msw"
 import type { ComponentType } from "react"
 

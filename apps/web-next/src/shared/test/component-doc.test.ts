@@ -22,7 +22,7 @@ describe("componentDocFor", () => {
 
   it("returns undefined when the component has no sibling .md", () => {
     expect(
-      componentDocFor("./src/shared/ui/input.stories.tsx", docs)
-    ).toBeUndefined()
+      componentDocFor("./src/shared/ui/input.stories.tsx", docs) ?? "no doc"
+    ).toBe("no doc")
   })
 })

@@ -45,11 +45,11 @@ Rollback: [Exclusive tasks only — the undo (down-migration, regen from the pre
 lockfile revert); when the 3-strike bound trips, the escalation hands the user this, not just the failure]
 ```
 
-**UI hook.** A task that implements a screen from the canvas adds `Design ref: <canvas link> ·
-<artboard>` and `Stories: <ids>` (`UI/<Comp>`, `Screens/<feature>/<Screen>`), and its `Done when`
-lists those stories. The wave and final gates keep the coverage guard (`pnpm test`); a UI plan
-checks artboard parity: every AC with UI has an artboard, every artboard maps to an AC.
-Non-UI tasks add neither field.
+**UI hook.** A task that implements a screen from the proposal adds `Design ref: Proposals/<slug>/AC-<nn>`
+and `Stories: <ids>` (`UI/<Comp>`, `Widgets/<Widget>`, `Screens/<slice>/<Page>`), and its `Done
+when` lists those stories. The wave and final gates keep the coverage guard (`pnpm test`); a UI
+plan checks proposal parity: every AC with UI has a proposal story. Non-UI tasks add neither
+field.
 
 `Touches` is the clustering input and the worker's ownership grant — a worker that needs an
 unlisted file STOPS the cluster. Two honesty rules pay for themselves:

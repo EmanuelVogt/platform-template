@@ -128,9 +128,10 @@ flagged.
 ### 5. Write the brief
 
 **UI brief hook.** A brief that adds or changes a page or a `shared/ui` component is a UI run:
-read the `design-loop` skill, have the designer build the canvas (`<product> · <slug>`, one
-artboard per AC that shows UI), and put a `Design: <canvas link>` line under Problem. A brief
-with no UI never reads the skill and carries no `Design:` line.
+read the `design-loop` skill, write the proposal (`.ca-plans/<slug>/design/proposal.stories.tsx`, one
+story per AC that shows UI) and the inventory (reused / modified / new), snapshot one PNG per
+story, put a `Design: Proposals/<slug>` line under Problem and show the PNGs at the gate. Non-UI
+briefs never read the skill and carry no `Design:` line.
 
 ## Template: `.ca-plans/[feature]/research.md`
 

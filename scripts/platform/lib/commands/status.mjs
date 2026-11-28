@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs"
 import path from "node:path"
+import semver from "semver"
+import { resolveCatalog } from "../catalog-source.mjs"
 import { fetchRemoteAdvisories } from "../advisory-feed.mjs"
 import { computePending, loadAdvisories, readLedger } from "../advisories.mjs"
 import { advisoryIdDate, ageDays, isOverdue } from "../cadence.mjs"
@@ -12,12 +15,49 @@ import {
   readTemplateOrigin,
 } from "../template-version.mjs"
 
+// Entradas instaladas cuja versão no lock está abaixo da do catálogo no tag do
+// kernel do produto — o mesmo catálogo que `module list` lê. Catálogo
+// inacessível ou entrada ilegível não vira linha: status não adivinha.
+function findStaleEntries({ cwd, lock, resolve }) {
+  let catalog
+  try {
+    catalog = resolve(undefined, {
+      copierAnswersPath: path.join(cwd, ".copier-answers.yml"),
+    })
+  } catch {
+    return []
+  }
+  const stale = []
+  for (const [name, entry] of Object.entries(lock.modules ?? {})) {
+    const entryRoot = entry.variant
+      ? path.join(catalog.root, name, entry.variant)
+      : path.join(catalog.root, name)
+    let available
+    try {
+      available = JSON.parse(
+        readFileSync(path.join(entryRoot, "module.json"), "utf8")
+      ).version
+    } catch {
+      continue
+    }
+    if (semver.valid(entry.version) && semver.lt(entry.version, available)) {
+      stale.push({
+        name: entry.variant ? `${name}/${entry.variant}` : name,
+        installed: entry.version,
+        available,
+      })
+    }
+  }
+  return stale
+}
+
 export function collectStatus({
   cwd,
   offline,
   fetchTags = listRemoteStableTags,
   fetchFeed = fetchRemoteAdvisories,
   now = Date.now(),
+  resolve = resolveCatalog,
 }) {
   const origin = readTemplateOrigin(path.join(cwd, ".copier-answers.yml"))
   let template
@@ -72,6 +112,11 @@ export function collectStatus({
     version: entry.version,
   }))
 
+  const staleEntries =
+    origin && !offline && modules.length > 0
+      ? findStaleEntries({ cwd, lock, resolve })
+      : []
+
   const templateVersion = origin
     ? parseInstalledVersion(origin.commit)?.version
     : undefined
@@ -93,7 +138,7 @@ export function collectStatus({
   }
   if (feedSkipped) advisories.feedSkipped = feedSkipped
 
-  return { template, modules, advisories }
+  return { template, modules, staleEntries, advisories }
 }
 
 // CAD-01: idade só é significativa contra a cadência de kernel — advisories de
@@ -116,6 +161,14 @@ function formatModules(modules) {
   if (modules.length === 0) return "modules: nenhum instalado"
   const list = modules.map((m) => `${m.name} lock=${m.version}`).join(", ")
   return `modules: ${list} (catálogo: pnpm platform module list)`
+}
+
+function formatStaleEntries(staleEntries) {
+  if (staleEntries.length === 0) return undefined
+  const list = staleEntries
+    .map((e) => `${e.name} ${e.installed} -> ${e.available}`)
+    .join(", ")
+  return `entries: ${staleEntries.length} defasada(s) vs. o catálogo do seu kernel — ${list} (skill port-module-update)`
 }
 
 function formatAdvisoryEntry(a) {
@@ -147,6 +200,7 @@ export async function statusCommand({
   fetchTags,
   fetchFeed,
   now,
+  resolve,
 } = {}) {
   const status = collectStatus({
     cwd,
@@ -154,6 +208,7 @@ export async function statusCommand({
     fetchTags,
     fetchFeed,
     now,
+    resolve,
   })
 
   if (options.json) {
@@ -178,7 +233,10 @@ export async function statusCommand({
     if (options.offline)
       lines.push("template: --offline, última versão não consultada")
   }
-  lines.push(formatModules(status.modules), formatAdvisories(status.advisories))
+  lines.push(formatModules(status.modules))
+  const staleLine = formatStaleEntries(status.staleEntries)
+  if (staleLine) lines.push(staleLine)
+  lines.push(formatAdvisories(status.advisories))
   const skippedLine = formatFeedSkipped(status.advisories)
   if (skippedLine) lines.push(skippedLine)
 

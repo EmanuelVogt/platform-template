@@ -142,7 +142,7 @@ test("feed unreachable (tag absent at the source): behind message only, exit 0 (
   assert.equal(
     context,
     "template behind: installed v1.0.0, latest v9.9.9 — 1 tag(s): v9.9.9\n" +
-      "run the template-update skill (pnpm platform status for the full picture)"
+      'propose the update before other work: dispatch Agent(subagent_type: "template-updater", model: "sonnet") — it runs the template-update skill in a worktree and returns the report; merge its branch on DONE (pnpm platform status for the full picture)'
   )
 })
 

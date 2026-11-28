@@ -143,3 +143,57 @@ test("subagent-model-required: a general-purpose worker is only tagged with its 
   assert.equal(code, 0)
   assert.match(stdout, /\[sonnet\] wave 1 C1/)
 })
+
+test("subagent-model-required: blocks template-updater dispatch without a model, printing its guide", () => {
+  const { code, stderr } = runHook("subagent-model-required", {
+    tool_name: "Agent",
+    tool_input: {
+      subagent_type: "template-updater",
+      description: "update the template",
+    },
+  })
+
+  assert.equal(code, 2)
+  assert.match(stderr, /template-updater/)
+  assert.match(stderr, /sonnet/)
+})
+
+test("subagent-model-required: template-updater at opus needs an escalation reason", () => {
+  const blocked = runHook("subagent-model-required", {
+    tool_name: "Agent",
+    tool_input: {
+      subagent_type: "template-updater",
+      model: "opus",
+      description: "update the template",
+    },
+  })
+  assert.equal(blocked.code, 2)
+  assert.match(blocked.stderr, /escalation/)
+
+  const allowed = runHook("subagent-model-required", {
+    tool_name: "Agent",
+    tool_input: {
+      subagent_type: "template-updater",
+      model: "opus",
+      description:
+        "update the template escalation: BLOCKED at sonnet on v3.0.0",
+    },
+  })
+  assert.equal(allowed.code, 0)
+})
+
+test("subagent-model-required: a template-updater nests only repo-scout and shell-runner", () => {
+  const { code, stderr } = runHook("subagent-model-required", {
+    agent_id: "t1",
+    agent_type: "template-updater",
+    tool_name: "Agent",
+    tool_input: {
+      subagent_type: "general-purpose",
+      model: "sonnet",
+      description: "help",
+    },
+  })
+
+  assert.equal(code, 2)
+  assert.match(stderr, /template-updater/)
+})

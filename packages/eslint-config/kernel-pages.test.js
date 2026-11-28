@@ -25,11 +25,13 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../..")
 const STACKS = ["apps/web-vite/src", "apps/web-next/src"].map((dir) =>
   path.join(REPO_ROOT, dir)
 )
-const NON_COMPONENT_FILE = /\.(stories|test|spec)\.tsx$/
+// Mesmo recorte da regra em `react.js`: só test/spec ficam de fora; stories
+// entram, porque o lint do produto também as checa.
+const RULE_EXEMPT_FILE = /\.(test|spec)\.tsx$/
 
 function kernelTsxFiles(srcDir) {
   return readdirSync(srcDir, { recursive: true })
-    .filter((file) => file.endsWith(".tsx") && !NON_COMPONENT_FILE.test(file))
+    .filter((file) => file.endsWith(".tsx") && !RULE_EXEMPT_FILE.test(file))
     .map((file) => path.join(srcDir, file))
 }
 

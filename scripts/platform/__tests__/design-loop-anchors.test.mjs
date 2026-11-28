@@ -96,10 +96,16 @@ const AC16 = {
   ],
 }
 
+const AC26 = {
+  [`${LOOP}/references/stories.md`]: ["carries a `play`", "Interactions panel"],
+  "docs/dev/storybook.md": ["carries a `play`", "Interactions panel"],
+}
+
 for (const [label, table] of [
   ["AC-14 design-loop skill", AC14],
   ["AC-15 ca-full-cycle hooks", AC15],
   ["AC-16 frontend-architecture", AC16],
+  ["AC-26 play interactions", AC26],
 ]) {
   test(`${label}: every anchor is present`, () => {
     for (const [rel, anchors] of Object.entries(table)) {

@@ -26,6 +26,8 @@ One story per variant, plus the states that apply
 throws fails the run. `stories-coverage.spec.ts` fails the run when a `shared/ui` file or a
 page has no sibling story. It ignores index files, tests, stories, `use-*` hooks and
 declaration files. Stories are excluded from coverage; the components they render count.
+An interactive story carries a `play` that clicks or types and asserts, watched step by step in
+the Storybook Interactions panel; `pnpm test` and CI never run it.
 
 ## Product seams
 

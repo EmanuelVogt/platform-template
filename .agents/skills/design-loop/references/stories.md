@@ -18,6 +18,8 @@ CSF3, `tags: ["autodocs"]`, a sibling file `<name>.stories.tsx` next to the comp
 - Network data comes from `parameters.msw` (a handler array or `{ handlers }`); a page story
   sets `parameters.route` when it needs a path.
 - A `render` function for compound components (Dialog, Tabs, Table): args alone render blank.
+- An interactive story carries a `play` (it clicks or types, then asserts), watched in the Storybook
+  Interactions panel; `pnpm test` and CI never run it.
 
 ## Why they must exist
 

@@ -26,7 +26,7 @@ history. Never edit that file by hand.
 | Web protected-routes registry                                                                             | platform (mechanism) / product (routes, registered without editing the file)    | `apps/web/src/shared/config/routes.ts`                                                                    |
 | Web part of an installed entry                                                                            | product (copied)                                                                | `apps/web/src/entities/<entry>/{core,react}`                                                              |
 | Storybook preview seam (theme, providers, decorators)                                                     | product (ships as a no-op; `_skip_if_exists`)                                   | `apps/web/.storybook/preview.product.tsx`                                                                 |
-| Design System README (DS URL, canvas naming)                                                              | product (`_skip_if_exists`)                                                     | `docs/design/README.md`                                                                                   |
+| Design System brand book (README, patterns)                                                               | product (`_skip_if_exists`)                                                     | `docs/design/README.md`                                                                                   |
 | Product routes and screens, UI kit                                                                        | product                                                                         | `apps/web/src/app/router/product-routes.tsx` and everything it imports                                    |
 | Headless front end (Next)                                                                                 | platform                                                                        | `apps/web/app/**`, `src/_app/{config,providers,layout/{root-layout,access-slot}}`, `src/shared/**`        |
 | Product layout slot (Next)                                                                                | product                                                                         | `src/_app/layout/product-shell.tsx`                                                                       |
@@ -123,9 +123,9 @@ the product has already modified — there the port is manual.
 the command), renders a kernel-only product in a throwaway directory, installs each entry
 in topological order and runs the tests; it is the catalog's pre-tag gate (minutes — it is
 not a commit hook). It simulates the kernel at the latest `## vX.Y.Z` of
-`docs/dev/template-changelog.md`, so every entry's `kernelRange` must accept that version —
-`pnpm catalog:lint` (pre-commit, CI on `main` and on every `v*` tag) checks the same rule in
-seconds (AD-033). Run the gate before the tag, not after: `v2.0.0` was cut without it and
+`docs/dev/template-changelog.md`; a product always reads the catalog at its own kernel tag,
+so this run is the proof every entry installs on that kernel (AD-033 superseded: no
+per-entry kernel range). Run the gate before the tag, not after: `v2.0.0` was cut without it and
 shipped entries no 2.x child could install (issue #9).
 
 ### Recipe: `/docs` protected by login

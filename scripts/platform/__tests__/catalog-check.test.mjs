@@ -30,7 +30,6 @@ function manifest({ name, variant, dependsOn }) {
     name,
     ...(variant ? { variant } : {}),
     version: "1.0.0",
-    kernelRange: ">=1.0.0 <2.0.0",
     ...(dependsOn
       ? {
           dependsOn: dependsOn.map((dep) => ({

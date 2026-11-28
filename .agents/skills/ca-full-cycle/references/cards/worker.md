@@ -10,8 +10,8 @@ names (`plan.md "### T<n>"`, `"## Gate Commands"`, the `research.md` AC/D-nn ids
 
 1. **State** (briefly): assumptions · files to touch (inside ownership) · success criteria.
    UI task (`Design ref:` / `Stories:` present): read `design-loop`, open the `Design ref:`
-   artboard (or its saved `.ca-plans/<slug>/design/*.dc.html`), and deliver every story in
-   `Stories:` — they are part of the done-criteria, and `pnpm test` fails when one is missing.
+   proposal story (`.ca-plans/<slug>/design/proposal.stories.tsx`, PNG beside it), and deliver every
+   story in `Stories:` — they are part of the done-criteria, and `pnpm test` fails when one is missing.
 2. **Tests from the ACs**: each "Done when" / AC maps to an assertion whose asserted value is the
    brief-defined outcome — never read off the implementation. Brief imprecise → flag a
    **spec-precision gap** in your summary, never a vague passing assertion. Never weaken, delete,

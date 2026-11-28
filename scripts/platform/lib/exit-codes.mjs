@@ -7,7 +7,7 @@ export const EXIT_CODES = Object.freeze({
   MISSING_DEPS: 5,
   DESTINATION_EXISTS: 6,
   TEST_FAILURE: 7,
-  KERNEL_RANGE_UNSATISFIED: 8,
+  // 8 was KERNEL_RANGE_UNSATISFIED (kernelRange removed in v5.0.0); retired, never reused
   MIGRATION_FAILURE: 9,
   FEEDBACK_BLOCKED: 10,
   ADVISORY_DETECT_FAILED: 11,

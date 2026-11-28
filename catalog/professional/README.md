@@ -85,8 +85,6 @@ segunda registração lança `DuplicateAuditRegistrationError`; esta entrada nã
 - **Nenhum token sobe para o kernel.** Como o `identity` deixa de chamar o recorte, o ciclo
   `identity <-> professional` nunca se forma e a aresta única fica declarada em `dependsOn`
   (AD-025 narrows AD-021/AD-024; RULE C do `module-boundaries.spec.ts` continua valendo).
-- **`kernelRange` nasce `>=2.0.0 <3.0.0`.** O range acompanha a versão mais recente do
-  `docs/dev/template-changelog.md` (AD-033); abre junto com o heading do próximo major.
 
 ### Débito herdado do `identity` — declarado, não novo
 

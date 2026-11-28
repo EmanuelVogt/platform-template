@@ -12,7 +12,8 @@
     "typecheck": "tsc -b --force",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
-    "storybook:build": "storybook build"
+    "storybook:build": "storybook build",
+    "design:proposals": "vitest run --config vitest.proposals.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

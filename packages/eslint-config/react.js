@@ -60,6 +60,21 @@ export const reactConfig = tseslint.config(
     },
   },
   {
+    files: ["**/src/**/*.tsx"],
+    ignores: [
+      "**/src/shared/ui/**",
+      "**/*.test.tsx",
+      "**/*.spec.tsx",
+      // páginas que o kernel entrega: o produto não edita arquivo da plataforma,
+      // então um kit novo em `shared/ui` não pode quebrar o lint delas
+      "**/src/{pages,_pages}/{error,not-found}/**",
+    ],
+    plugins: { platform: platformPlugin },
+    rules: {
+      "platform/no-raw-ui": "error",
+    },
+  },
+  {
     // Label é primitive que repassa htmlFor via props; a associação é garantida
     // no call-site, não na definição. A regra não enxerga forwarding e marca
     // false-positive no próprio primitive.

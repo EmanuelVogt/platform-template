@@ -24,8 +24,9 @@ only file you write. Read whole: this card, `research.md`. Ranged: `plan.md` `##
    removed or renamed — a hit outside `.ca-plans/` (a string, a config key, a doc, untyped code
    no gate compiles) → gap.
    UI run (`Design:` line in the brief): also confirm the coverage guard ran inside the Final
-   gate and that artboard parity holds (every AC with UI has an artboard and a
-   `Screens/<feature>` story); a miss is a gap.
+   gate, that proposal parity holds (every AC with UI has a proposal story and a
+   `Screens/<slice>/<Page>` story), and compare each `Screens/` story with the approved
+   `.ca-plans/<slug>/design/AC-<nn>.png` when PNGs exist; a divergence or a miss is a gap.
 3. **Final gate, once, yourself** — the run's single full-suite execution (build + lint + ALL
    tests, e2e included), run with the log-on-disk pattern: log to a file, read back exit code +
    failing lines (`grep`/`tail`), never the log whole. Non-zero → gap — and never re-run a red

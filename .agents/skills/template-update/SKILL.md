@@ -85,8 +85,9 @@ follows the steps below itself.
       gate is fixed inside the cycle, never carried to the next tag.
    6. **Commit** — `chore(template): update to <tag>`, the contract regen (if
       `pnpm contract` changed `openapi.json` or `packages/api-client`) in its own commit.
-3. **Catalog entries.** `pnpm platform module list` — every entry whose `lock=` is below
-   `catalog=` goes through the `port-module-update` skill, one entry per commit
+3. **Catalog entries.** `pnpm platform status` prints an `entries:` line naming each installed
+   entry behind the catalog at your kernel tag (`pnpm platform module list` shows `lock=` vs
+   `catalog=`) — each one goes through the `port-module-update` skill, one entry per commit
    (`chore(catalog): port <entry> to <version>`).
 4. **Advisories.** The pending list is in the session-start context or in
    `pnpm platform status`; for each: `pnpm platform advisory detect <id>`, apply the `fix`

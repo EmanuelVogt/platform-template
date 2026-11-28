@@ -8,7 +8,6 @@ const ALLOWED_TOP_LEVEL_FIELDS = new Set([
   "variant",
   "version",
   "description",
-  "kernelRange",
   "dependsOn",
   "apiModule",
   "schemaExports",
@@ -18,7 +17,7 @@ const ALLOWED_TOP_LEVEL_FIELDS = new Set([
   "absorbs",
 ])
 
-const REQUIRED_TOP_LEVEL_FIELDS = ["name", "version", "kernelRange"]
+const REQUIRED_TOP_LEVEL_FIELDS = ["name", "version"]
 
 export class ManifestValidationError extends Error {
   constructor(errors) {
@@ -69,13 +68,6 @@ export function validateManifest(manifest) {
 
   if (manifest.version !== undefined && !semver.valid(manifest.version)) {
     errors.push(`version inválida (semver esperado): ${manifest.version}`)
-  }
-
-  if (
-    manifest.kernelRange !== undefined &&
-    !semver.validRange(manifest.kernelRange)
-  ) {
-    errors.push(`kernelRange inválido: ${manifest.kernelRange}`)
   }
 
   if (manifest.dependsOn !== undefined) {

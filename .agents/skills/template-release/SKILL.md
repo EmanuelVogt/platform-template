@@ -75,6 +75,7 @@ ships nothing to products — no version for it alone.
 
 - Running the workflow from the Actions tab with an empty `sha` releases `main`'s head —
   the same gate and the same preflight apply.
-- Catalog entry tags (`catalog/<name>[-<variant>]@x.y.z`, AD-040) are a separate manual
-  act and are not blocked by the hook.
+- Catalog entry tags (`catalog/<name>[-<variant>]@x.y.z`, AD-040) need no manual step: the
+  `tag` job of `release.yml` cuts every missing one on the release commit, right after
+  `vX.Y.Z` (`scripts/platform/cut-entry-tags.mjs`); a re-run skips those that exist.
 - A product never runs this: `pnpm platform release` refuses without `catalog/`.

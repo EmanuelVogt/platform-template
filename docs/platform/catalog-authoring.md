@@ -25,14 +25,13 @@ it first; this file covers the rest, for whoever works inside this repository.
 - **`pnpm catalog:lint`** (`scripts/platform/catalog-lint.mjs`), triggered by the lefthook
   **pre-commit** hook in `lefthook-local.yml` on `catalog/**`, `docs/advisories/**` and
   `docs/dev/template-changelog.md`, validates: `module.json` against the schema; that every
-  `kernelRange` accepts the latest `## vX.Y.Z` of the template changelog (the kernel the next
-  tag carries — issue #9); presence and order of the README sections per `README-contract.md`;
+  presence and order of the README sections per `README-contract.md`;
   the import allow-list in `web/**`; the existence of a version title in `CHANGELOG.md`
   matching `module.json.version`; and the advisories' frontmatter.
 - **entry-tag rules** (`lintEntryBump` and `lintEntryTagCoverage`, `scripts/platform/lib/lint.mjs`),
   run by `catalog:lint` — the only readers of a `catalog/*` tag in the repo, and the reason
-  cutting one can stay a manual act (AD-040) without the tag drifting from
-  `module.json.version`:
+  cutting one is `release.yml`'s job (AD-040; the `tag` job runs `cut-entry-tags.mjs` on the
+  kernel tag's commit) without the tag drifting from `module.json.version`:
   - `lintEntryBump` resolves an entry against **its own tag** —
     `catalog/<name>[-<variant>]@x.y.z`, e.g. `catalog/identity-single-tenant@3.0.0` — and only
     falls back to the latest kernel tag for an entry that was never tagged. The kernel tag moves
@@ -42,8 +41,8 @@ it first; this file covers the rest, for whoever works inside this repository.
     own fails.
   - `lintEntryTagCoverage` requires a tag for every entry version **the latest kernel tag
     ships**, and that the tag be reachable from it. Measuring the release rather than `HEAD` is
-    what lets the cut stay manual: the gate never blocks the commits between the bump and the
-    cut, but the tag becomes mandatory the moment the version is released. Reachability, not
+    what lets the cut wait for the release: the gate never blocks the commits between the bump
+    and the release run, which cuts the missing tags; the tag is mandatory once released. Reachability, not
     equality, because the six entries anchor at `v3.0.0` while the kernel is already further
     ahead — the anchor is the release that shipped the version.
   - The `-<variant>` segment is present **iff `module.json` declares `variant`**, and both rules
@@ -92,4 +91,4 @@ it first; this file covers the rest, for whoever works inside this repository.
   (it takes minutes): it renders a kernel-only child via copier into a scratch directory, runs
   `pnpm install`, and for each entry in topological order does a cumulative `module add` +
   scoped tests; at the end it runs `pnpm check && pnpm test` plus parity. It is the **pre-tag
-  gate**, documented here and triggered manually or in CI before cutting an entry tag.
+  gate**, documented here and triggered manually or in CI before the release that cuts the entry tags.

@@ -124,3 +124,38 @@ describe("LNT-01 — o endurecimento não vaza para código de produção", () =
     )
   })
 })
+
+describe("platform/no-raw-ui — alcance por caminho", () => {
+  const RULE = "platform/no-raw-ui"
+
+  it("resolve error em um .tsx de página do web", async () => {
+    const rules = await severities(
+      WEB_CONFIG,
+      "src/pages/example/example-page.tsx"
+    )
+    assert.equal(severityOf(rules, RULE), 2)
+  })
+
+  it("não resolve dentro de shared/ui", async () => {
+    const rules = await severities(
+      WEB_CONFIG,
+      "src/shared/ui/button/button.tsx"
+    )
+    assert.equal(severityOf(rules, RULE), undefined)
+  })
+
+  it("não resolve em arquivos de teste e spec", async () => {
+    const test = await severities(WEB_CONFIG, WEB_TEST_FILE)
+    const spec = await severities(
+      WEB_CONFIG,
+      "src/pages/example/example.spec.tsx"
+    )
+    assert.equal(severityOf(test, RULE), undefined)
+    assert.equal(severityOf(spec, RULE), undefined)
+  })
+
+  it("não alcança a api", async () => {
+    const rules = await severities(API_CONFIG, "src/modules/example/example.ts")
+    assert.equal(severityOf(rules, RULE), undefined)
+  })
+})

@@ -16,7 +16,7 @@ wave touches.
    grep -n "FAIL\|✕\|error" "$LOG" | head -30
    ```
    UI wave (tasks carry `Stories:`): the gate includes the coverage guard (`pnpm test`), and a
-   task without its listed stories, or an artboard with no matching AC, is a gap.
+   task without its listed stories, or a proposal story with no matching AC, is a gap.
    Non-zero → that is already a gap; finish the other checks anyway (one round-trip, full picture).
 
 2. **Delivery vs. plan — per task of the wave:**

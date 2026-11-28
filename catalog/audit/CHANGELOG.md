@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [3.1.1]
+
+### Changed
+
+- `kernelRange` removed from `module.json`; no functional change.
+
 ## [3.1.0]
 
 ### Changed

@@ -8,9 +8,7 @@ import { readManifest } from "../lib/manifest.mjs"
 import {
   AlreadyInstalledError,
   CyclicDependencyError,
-  KernelRangeError,
   MissingDepsError,
-  checkKernelRange,
   checkLock,
   planCopy,
   resolveDeps,
@@ -43,21 +41,6 @@ test("resolveDeps --with-deps resolve dependência que mora sob uma variante", (
     withDeps: true,
   })
   assert.ok(order.indexOf("identity") < order.indexOf("attachment"))
-})
-
-test("checkKernelRange não lança quando a versão do template satisfaz o range", () => {
-  assert.doesNotThrow(() => checkKernelRange(alphaManifest, "1.5.0"))
-})
-
-test("checkKernelRange lança KernelRangeError quando a versão do template não satisfaz o range", () => {
-  try {
-    checkKernelRange(alphaManifest, "2.0.0")
-    assert.fail("deveria ter lançado KernelRangeError")
-  } catch (err) {
-    assert.ok(err instanceof KernelRangeError)
-    assert.equal(err.requiredRange, alphaManifest.kernelRange)
-    assert.equal(err.templateVersion, "2.0.0")
-  }
 })
 
 test("checkLock não lança quando o módulo não está instalado", () => {

@@ -157,11 +157,7 @@ function realExec(command, args, options = {}) {
 function writeEntryManifest(entryDir, version) {
   writeFileSync(
     path.join(entryDir, "module.json"),
-    `${JSON.stringify(
-      { name: "widget", version, kernelRange: ">=1.0.0 <2.0.0" },
-      null,
-      2
-    )}\n`,
+    `${JSON.stringify({ name: "widget", version }, null, 2)}\n`,
     "utf8"
   )
 }

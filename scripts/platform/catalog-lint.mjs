@@ -4,10 +4,8 @@ import path from "node:path"
 import { isAdvisoryFilename, parseAdvisory } from "./lib/advisories.mjs"
 import { isMain } from "./lib/is-main.mjs"
 import {
-  ChangelogVersionMissingError,
   lintOpenChangelogSections,
   readChangelogHeadings,
-  readLatestChangelogVersion,
 } from "./lib/kernel-version.mjs"
 import {
   discoverEntries,
@@ -18,7 +16,6 @@ import {
   lintChangelogVersion,
   lintEntryBump,
   lintEntryTagCoverage,
-  lintKernelRange,
   lintManifest,
   lintProductionTestingImports,
   lintReadmeHeadings,
@@ -52,7 +49,7 @@ function readWebLayer(entryDir, layer) {
   }))
 }
 
-function lintEntry(entryDir, contractHeadings, kernelVersion) {
+function lintEntry(entryDir, contractHeadings) {
   const errors = []
   const manifestPath = path.join(entryDir, "module.json")
   let manifest
@@ -64,13 +61,6 @@ function lintEntry(entryDir, contractHeadings, kernelVersion) {
   errors.push(
     ...lintManifest(manifest).map((error) => `${manifestPath}: ${error}`)
   )
-  if (kernelVersion) {
-    errors.push(
-      ...lintKernelRange(manifest, kernelVersion).map(
-        (error) => `${manifestPath}: ${error}`
-      )
-    )
-  }
 
   const readmePath = path.join(entryDir, "README.md")
   if (!existsSync(readmePath)) {
@@ -263,18 +253,6 @@ function lintOpenChangelogSectionsRule({ changelogPath, repoRoot, exec }) {
   return result.ok ? [] : [`${changelogPath}: ${result.reason}`]
 }
 
-function readKernelVersion(changelogPath, errors) {
-  try {
-    return readLatestChangelogVersion(changelogPath)
-  } catch (err) {
-    if (!(err instanceof ChangelogVersionMissingError)) throw err
-    errors.push(
-      `${changelogPath}: ${err.message} — sem versão do kernel, o kernelRange das entradas não é conferido`
-    )
-    return undefined
-  }
-}
-
 export function runLint({
   catalogRoot = "catalog",
   contractPath = "docs/platform/README-contract.md",
@@ -290,13 +268,12 @@ export function runLint({
     ? extractContractHeadings(readFileSync(contractPath, "utf8"))
     : []
   const errors = []
-  const kernelVersion = readKernelVersion(changelogPath, errors)
   const entryDirs = discoverEntries(catalogRoot)
   const entryNames = entryDirs.map((entryDir) =>
     path.relative(catalogRoot, entryDir).split(path.sep).join("/")
   )
   for (const entryDir of entryDirs) {
-    errors.push(...lintEntry(entryDir, contractHeadings, kernelVersion))
+    errors.push(...lintEntry(entryDir, contractHeadings))
   }
   errors.push(...lintTestingImports(entryDirs))
   errors.push(...lintAdvisories(advisoriesDir, entryNames))

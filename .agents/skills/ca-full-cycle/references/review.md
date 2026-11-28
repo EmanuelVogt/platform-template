@@ -112,8 +112,8 @@ Not in this run: [Out of Scope, one line — resets expectations before they bec
 Reply "qa ok" to close, or the item numbers that failed + what you saw.
 ```
 
-UI run: the QA script lists each `Screens/<feature>/<Screen>` story to open in Storybook and
-the canvas link from the `Design:` line, one step per screen.
+UI run: the QA script lists each `Screens/<slice>/<Page>` story to open in Storybook, one step
+per screen.
 
 Rules: only steps that survive the agent-QA filter above become steps (machine-proved ones — `gate`, internal `test` — are
 already evidenced in `review.md`; do not ask a human to re-prove them). All ACs machine-proved,
@@ -159,9 +159,6 @@ hook blocks it.
 
 1. Any fix commit since the last full-suite run → ONE closing Final gate (log-on-disk); red →
    back to § 3, the finding is real.
-   UI run with a UI kit: then run `pnpm design:build` and publish the DS per the `design-loop`
-   skill (`references/publish.md`); a failed publish is degraded mode — say so, never block
-   the closeout. No UI kit → skip.
 2. `plan.md` header → `Status: Done`; `review.md` QA Log closed with the final round, every
    finding line carrying its § 3.5 marker.
 3. **Run report** — append one entry to `.ca-plans/RUNS.md` from what the run already recorded

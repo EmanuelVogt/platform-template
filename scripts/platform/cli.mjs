@@ -7,9 +7,7 @@ import { feedbackCommand } from "./lib/commands/feedback.mjs"
 import { listCommand } from "./lib/commands/list.mjs"
 import {
   RELEASE_USAGE,
-  releaseAbortCommand,
   releaseCommand,
-  releaseStatusCommand,
   unknownReleaseFlags,
 } from "./lib/commands/release.mjs"
 import { statusCommand } from "./lib/commands/status.mjs"
@@ -87,22 +85,18 @@ registerCommand("release", async ({ positionals, options, deps }) => {
     process.stdout.write(`${RELEASE_USAGE}\n`)
     return EXIT_CODES.OK
   }
-  // `parseArgs` consome o token seguinte como valor da flag, então em
-  // `release --push 2.3.0` a versão chega em `options.push`, não nos posicionais.
-  const flagVersion = ["push", "status", "abort"]
-    .map((flag) => options[flag])
-    .find((value) => typeof value === "string")
-  if ("status" in options) {
-    return releaseStatusCommand({ ...deps })
+  // A versão é sempre a última seção do changelog: um argumento solto seria
+  // ignorado em silêncio, então é recusado.
+  const stray = [...positionals, options.push].find(
+    (value) => typeof value === "string"
+  )
+  if (stray !== undefined) {
+    process.stderr.write(
+      `release não recebe versão ("${stray}"): ela vem da última seção do changelog\n${RELEASE_USAGE}\n`
+    )
+    return EXIT_CODES.USAGE_ERROR
   }
-  if ("abort" in options) {
-    return releaseAbortCommand({ force: "force" in options, ...deps })
-  }
-  return releaseCommand({
-    version: positionals[0] ?? flagVersion,
-    push: options.push !== undefined,
-    ...deps,
-  })
+  return releaseCommand({ push: "push" in options, ...deps })
 })
 
 registerCommand("feedback", async ({ positionals, options, deps }) =>
@@ -143,7 +137,7 @@ comandos:
   advisory detect <id>              roda o detector de um advisory
   feedback <rascunho.md> [--submit] valida e envia um relato de defeito ao upstream
   template migrate [--target <v>]   passos de migração entre versões do template
-  release <versão> [--push]         corta uma release (só no repositório do template)
+  release [--push]                  dispara a release da última seção do changelog (só no template)
 
   --help, -h                        mostra esta ajuda
 `

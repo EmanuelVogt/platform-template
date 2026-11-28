@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -891,25 +892,40 @@ test("status (texto) permanece byte-idêntico ao formato atual quando não há t
   )
 })
 
-test("pnpm platform release resolve para o handler registrado, passando positionals[0] como a versão", async () => {
+test("pnpm platform release resolve para o handler registrado e dispara o release.yml", async () => {
+  const cwd = mkdtempSync(path.join(tmpdir(), "cli-release-"))
+  mkdirSync(path.join(cwd, "catalog"))
+  mkdirSync(path.join(cwd, "docs/dev"), { recursive: true })
+  writeFileSync(
+    path.join(cwd, "docs/dev/template-changelog.md"),
+    "# Changelog\n\n## v1.2.3\n\nx\n"
+  )
   const calls = []
   const exec = (command, args) => {
-    calls.push({ command, args })
-    if (args[0] === "rev-parse") return { status: 0, stdout: "main\n" }
-    if (args[0] === "status") return { status: 0, stdout: "" }
-    return { status: 0, stdout: "" }
+    calls.push([command, ...args].join(" "))
+    if (args[0] === "rev-parse") {
+      return { status: 0, stdout: args[1] === "HEAD" ? "abc1234\n" : "main\n" }
+    }
+    return { status: 0, stdout: "", stderr: "" }
   }
-  const runPreflight = async () => EXIT_CODES.OK
-  const logs = []
-  const exitCode = await run(["release", "1.2.3"], {
+  const preflightVersions = []
+  const exitCode = await run(["release"], {
+    cwd,
     exec,
-    runPreflight,
-    log: (line) => logs.push(line),
+    runPreflight: async ({ version }) => {
+      preflightVersions.push(version)
+      return EXIT_CODES.OK
+    },
+    log: () => {},
   })
+  rmSync(cwd, { recursive: true, force: true })
 
   assert.equal(exitCode, EXIT_CODES.OK)
-  const commitCall = calls.find((c) => c.args[0] === "commit")
-  assert.match(commitCall.args.join(" "), /chore\(release\): v1\.2\.3/)
+  assert.deepEqual(preflightVersions, ["1.2.3"])
+  assert.ok(
+    calls.includes("gh workflow run release.yml --ref main -f sha=abc1234")
+  )
+  assert.ok(!calls.some((call) => call.startsWith("git commit")))
 })
 
 test("um comando de nível superior desconhecido continua retornando EXIT_CODES.USAGE_ERROR", async () => {

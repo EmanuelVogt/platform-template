@@ -16,64 +16,49 @@ function readWorkflow() {
   return parseYaml(readFileSync(RELEASE_WORKFLOW_PATH, "utf8"))
 }
 
-test("MARK-05: workflow_dispatch e seu input version não existem mais", () => {
+test("dispatch-only: release.yml dispara por workflow_dispatch com input sha opcional, nunca por push", () => {
   const doc = readWorkflow()
-  assert.equal(doc.on.workflow_dispatch, undefined)
-  assert.equal(doc.on.push?.branches?.[0], "main")
+  assert.equal(doc.on.push, undefined)
+  assert.equal(doc.on.workflow_dispatch.inputs.sha.required, false)
+  assert.equal(doc.on.workflow_dispatch.inputs.version, undefined)
 })
 
-test("MARK-05: nenhum step carrega o guard de ref não-main que foi deletado", () => {
+test("uma release por vez: concurrency release enfileira, nunca cancela", () => {
+  const { concurrency } = readWorkflow()
+  assert.equal(concurrency.group, "release")
+  assert.equal(concurrency["cancel-in-progress"], false)
+})
+
+test("resolve exige o commit em main e lê a versão do changelog nesse commit", () => {
   const { jobs } = readWorkflow()
-  for (const job of Object.values(jobs)) {
-    for (const step of job.steps) {
-      if (!step.run) continue
-      const carriesGuard =
-        /github\.ref/.test(step.run) &&
-        /refs\/heads\/main/.test(step.run) &&
-        /exit 1/.test(step.run)
-      assert.equal(
-        carriesGuard,
-        false,
-        `step "${step.name ?? step.run}" ainda carrega o guard deletado`
-      )
-    }
+  const run = jobs.resolve.steps.map((step) => step.run ?? "").join("\n")
+  assert.match(run, /git merge-base --is-ancestor "\$SHA" origin\/main/)
+  assert.match(run, /docs\/dev\/template-changelog\.md/)
+  assert.ok(jobs.resolve.outputs.sha && jobs.resolve.outputs.version)
+})
+
+test("todo job depois de resolve faz checkout do sha resolvido — o gate certifica o commit que vira tag", () => {
+  const { jobs } = readWorkflow()
+  for (const [name, job] of Object.entries(jobs)) {
+    if (name === "resolve") continue
+    const checkout = job.steps.find((step) =>
+      String(step.uses ?? "").startsWith("actions/checkout@")
+    )
+    assert.equal(
+      checkout?.with?.ref,
+      "${{ needs.resolve.outputs.sha }}",
+      `job ${name} não faz checkout do sha resolvido`
+    )
   }
 })
 
-test("MARK-04: jobs.marker.if existe e referencia head_commit.message — um push comum não sobe runner", () => {
+test("tag é cortada no sha resolvido e depende de todos os gates", () => {
   const { jobs } = readWorkflow()
-  assert.ok(jobs.marker, "job marker não existe")
-  assert.match(jobs.marker.if, /head_commit\.message/)
-})
-
-test("guarda de regressão: marker.if permanece frouxo — sem padrão de versão \\d/[0-9]", () => {
-  const { jobs } = readWorkflow()
-  assert.doesNotMatch(
-    jobs.marker.if,
-    /\\d|\[0-9\]/,
-    "marker.if não pode validar a gramática da versão — isso reintroduziria o skip silencioso que MARK-06 existe para evitar"
-  )
-})
-
-test("MARK-01: verify só roda quando needs.marker.outputs.release é true", () => {
-  const { jobs } = readWorkflow()
-  assert.equal(jobs.verify.needs, "marker")
-  assert.equal(jobs.verify.if, "needs.marker.outputs.release == 'true'")
-})
-
-test("MARK-01: catalog só roda quando needs.marker.outputs.release é true", () => {
-  const { jobs } = readWorkflow()
-  assert.equal(jobs.catalog.if, "needs.marker.outputs.release == 'true'")
-})
-
-// MARK-03: a AC pede `needs: [verify, catalog]`; `marker` entra porque um job
-// só lê outputs de quem está em `needs` diretamente. O conjunto é um
-// superconjunto estrito — a garantia da AC (nenhuma tag sem gates verdes)
-// continua de pé. Não trocar por igualdade.
-test("MARK-03: tag.needs é um superconjunto de [verify, catalog]", () => {
-  const { jobs } = readWorkflow()
-  assert.ok(jobs.tag.needs.includes("verify"))
-  assert.ok(jobs.tag.needs.includes("catalog"))
+  for (const gate of ["resolve", "verify", "catalog", "smoke", "coverage"]) {
+    assert.ok(jobs.tag.needs.includes(gate), `tag não depende de ${gate}`)
+  }
+  const run = jobs.tag.steps.map((step) => step.run ?? "").join("\n")
+  assert.match(run, /git tag -a "v\$VERSION" "\$SHA"/)
 })
 
 test("tag é o único job com permissions.contents write", () => {
@@ -123,17 +108,17 @@ test("o step do Release recebe GH_TOKEN — sem ele o gh falha só em runtime", 
   assert.ok(step.env?.GH_TOKEN, "GH_TOKEN não está no env do step")
 })
 
-test("verify roda o release-preflight (com a versão do marker) antes de qualquer passo de gate", () => {
+test("verify roda o release-preflight (com a versão resolvida) antes de qualquer passo de gate", () => {
   const { jobs } = readWorkflow()
   const runs = jobs.verify.steps.map((step) => step.run).filter(Boolean)
   const preflightIndex = runs.findIndex((run) =>
-    /release-preflight\.mjs "\$\{\{ needs\.marker\.outputs\.version \}\}"/.test(
+    /release-preflight\.mjs "\$\{\{ needs\.resolve\.outputs\.version \}\}"/.test(
       run
     )
   )
   assert.ok(
     preflightIndex >= 0,
-    "release-preflight.mjs não encontrado nos passos de verify, ou não usa needs.marker.outputs.version"
+    "release-preflight.mjs não encontrado nos passos de verify, ou não usa needs.resolve.outputs.version"
   )
   const gatePatterns = [
     // GT10: `pnpm check` deu lugar a `pnpm turbo lint typecheck` — o mesmo

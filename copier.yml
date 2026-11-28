@@ -52,6 +52,9 @@ _exclude:
   - apps/web-vite
   - apps/web-next
   - .claude/skills
+  # a skill de corte de versão só tem sentido onde `catalog/` e o release.yml
+  # existem — no filho, `pnpm platform release` se recusa a rodar
+  - .agents/skills/template-release
   # ferramental que só existe com `catalog/` presente — como o catálogo não é
   # copiado, nada disso roda no filho. Os hooks correspondentes moram em
   # `lefthook-local.yml`, também fora da cópia.
@@ -62,9 +65,6 @@ _exclude:
   - scripts/platform/catalog-stage.mjs
   - scripts/platform/catalog-eslint.mjs
   - scripts/platform/advisory-required.mjs
-  # não é ferramental de catalog/, mas o único consumidor é o comando
-  # `release-freeze` de lefthook-local.yml, acima — mesma razão de exclusão
-  - scripts/platform/release-freeze-guard.mjs
   - scripts/platform/lib/child.mjs
   - scripts/platform/lib/lint.mjs
   - scripts/platform/__tests__

@@ -7,6 +7,7 @@ import globals from "globals"
 import tseslint from "typescript-eslint"
 
 import { noExistenceOnlyAssert } from "./rules/no-existence-only-assert.js"
+import { noRawUi } from "./rules/no-raw-ui.js"
 import { srOnlyRequiresPositionedAncestor } from "./rules/sr-only-requires-positioned-ancestor.js"
 
 // Um único objeto de plugin para todo o pacote: o flat config recusa dois
@@ -14,6 +15,7 @@ import { srOnlyRequiresPositionedAncestor } from "./rules/sr-only-requires-posit
 export const platformPlugin = {
   rules: {
     "no-existence-only-assert": noExistenceOnlyAssert,
+    "no-raw-ui": noRawUi,
     "sr-only-requires-positioned-ancestor": srOnlyRequiresPositionedAncestor,
   },
 }

@@ -60,6 +60,14 @@ export const reactConfig = tseslint.config(
     },
   },
   {
+    files: ["**/src/**/*.tsx"],
+    ignores: ["**/src/shared/ui/**", "**/*.test.tsx", "**/*.spec.tsx"],
+    plugins: { platform: platformPlugin },
+    rules: {
+      "platform/no-raw-ui": "error",
+    },
+  },
+  {
     // Label é primitive que repassa htmlFor via props; a associação é garantida
     // no call-site, não na definição. A regra não enxerga forwarding e marca
     // false-positive no próprio primitive.

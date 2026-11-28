@@ -231,6 +231,15 @@ jobs:
           git tag -a "v$VERSION" "$SHA" -m "$MESSAGE"
           git push origin "v$VERSION"
 
+      # Mesmo sha da tag do kernel: toda versão de entrada entregue por este
+      # `vX.Y.Z` ganha sua `catalog/<entrada>[-<variant>]@<versão>` (AD-040). Só
+      # corta o que falta, então reexecutar o release não move tag existente.
+      - name: Cut the missing catalog entry tags
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+          LEFTHOOK: "0"
+        run: node scripts/platform/cut-entry-tags.mjs --sha "$SHA" --push
+
       # --verify-tag: sem ele `gh release create` cria a tag que faltar, o que
       # abriria um segundo caminho de tagueamento ao lado do step acima
       # (AD-034: a tag é ato único do job `tag`).

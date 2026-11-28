@@ -1,22 +1,21 @@
 export type DesignDocEntry = { path: string; text: string }
 
-export const designDocsEmptyText =
-  "Nenhum documento em docs/design ainda. Crie docs/design/README.md com o brand book do produto."
+export const EMPTY_DESIGN_DOCS =
+  "No design docs yet — add markdown under docs/design/."
 
-function isReadme(path: string) {
-  return /(^|\/)readme\.md$/i.test(path) && !path.includes("/patterns/")
-}
+const ROOT = "../../../docs/design/"
 
+const isReadme = (path: string) => path === "README.md"
+
+/** Maps the raw `docs/design/**.md` glob to entries: README first, then path order. */
 export function designDocEntries(
   docs: Record<string, string>
 ): DesignDocEntry[] {
-  const entries = Object.entries(docs)
-    .map(([path, text]) => ({ path, text }))
+  return Object.entries(docs)
+    .map(([key, text]) => ({ path: key.replace(ROOT, ""), text }))
     .sort((a, b) => {
-      const byReadme = Number(isReadme(b.path)) - Number(isReadme(a.path))
-      return byReadme || a.path.localeCompare(b.path)
+      if (isReadme(a.path) !== isReadme(b.path))
+        return isReadme(a.path) ? -1 : 1
+      return a.path.localeCompare(b.path)
     })
-  return entries.length > 0
-    ? entries
-    : [{ path: "", text: designDocsEmptyText }]
 }

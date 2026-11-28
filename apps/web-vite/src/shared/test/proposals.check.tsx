@@ -22,9 +22,10 @@ const stories = Object.entries(proposalModules).flatMap(([file, module]) =>
 describe("design proposals", () => {
   useMswServer()
 
-  it("loads the proposal stories", () => {
-    expect(stories.length).toBeGreaterThanOrEqual(0)
-  })
+  if (stories.length === 0) {
+    it.skip("has no proposals under .ca-plans/*/design")
+    return
+  }
 
   it.each(stories)("renders %s under the app preview", async (_name, Story) => {
     expect(await renderStory(Story)).not.toBeEmptyDOMElement()

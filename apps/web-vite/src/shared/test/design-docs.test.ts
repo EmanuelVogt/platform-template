@@ -2,44 +2,38 @@ import { describe, expect, it } from "vitest"
 
 import {
   designDocEntries,
-  designDocsEmptyText,
+  EMPTY_DESIGN_DOCS,
 } from "../../../.storybook/design-docs"
 
-const base = "../../../docs/design"
+const key = (path: string) => `../../../docs/design/${path}`
 
 describe("designDocEntries", () => {
-  it("puts README first, then the remaining files in path order", () => {
+  it("puts the README first, then the rest in path order", () => {
     const entries = designDocEntries({
-      [`${base}/patterns/forms.md`]: "forms",
-      [`${base}/catalog.md`]: "catalog",
-      [`${base}/README.md`]: "readme",
-      [`${base}/patterns/a-tables.md`]: "tables",
+      [key("tokens/colors.md")]: "colors",
+      [key("README.md")]: "readme",
+      [key("catalog.md")]: "catalog",
     })
 
     expect(entries.map((entry) => entry.path)).toEqual([
-      `${base}/README.md`,
-      `${base}/catalog.md`,
-      `${base}/patterns/a-tables.md`,
-      `${base}/patterns/forms.md`,
+      "README.md",
+      "catalog.md",
+      "tokens/colors.md",
     ])
   })
 
-  it("keeps the raw text of each file", () => {
-    expect(designDocEntries({ [`${base}/README.md`]: "# Brand" })).toEqual([
-      { path: `${base}/README.md`, text: "# Brand" },
+  it("keeps each file's raw text", () => {
+    expect(designDocEntries({ [key("README.md")]: "# DS" })).toEqual([
+      { path: "README.md", text: "# DS" },
     ])
   })
 
-  it("returns a single entry when only README exists", () => {
-    expect(designDocEntries({ [`${base}/README.md`]: "readme" })).toHaveLength(
-      1
-    )
+  it("yields one entry when only the README exists", () => {
+    expect(designDocEntries({ [key("README.md")]: "# DS" })).toHaveLength(1)
   })
 
-  it("returns the empty-state text, without throwing, when there are no docs", () => {
-    expect(designDocEntries({})).toEqual([
-      { path: "", text: designDocsEmptyText },
-    ])
-    expect(designDocsEmptyText.length).toBeGreaterThan(0)
+  it("yields no entries, without throwing, when there are no docs", () => {
+    expect(designDocEntries({})).toEqual([])
+    expect(EMPTY_DESIGN_DOCS).toMatch(/No design docs/)
   })
 })

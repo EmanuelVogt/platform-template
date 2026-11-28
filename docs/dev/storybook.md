@@ -26,7 +26,7 @@ menu vocabulary only; folders stay FSD.
   stories, found through the story file's path. Sections: when to use, when not, variants and
   states, content and a11y, do/don't.
 - Catalog: `pnpm design:catalog` writes `docs/design/catalog.md`, one line per `UI/`,
-  `Widgets/` and `Layouts/` entry. `pnpm test` fails when it is stale and names the command.
+  `Widgets/` and `Layouts/` entry. `pnpm test` fails when it is stale and names the command. <!-- audience-contract: docs/design/catalog.md — gerado pelo produto -->
 
 ## Write a story
 

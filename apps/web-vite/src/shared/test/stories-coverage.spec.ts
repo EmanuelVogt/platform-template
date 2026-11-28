@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 import { describe, expect, it } from "vitest"
 
 const IGNORED = [
@@ -263,5 +265,16 @@ describe("stories coverage of the real tree", () => {
 
   it("leaves no shared/ui or widgets component without a doc", () => {
     expect(missingDocs(files)).toEqual([])
+  })
+})
+
+describe("stories coverage glob wiring", () => {
+  it("globs shared/ui, widgets and pages, so product widgets reach the guard", () => {
+    const source = readFileSync(import.meta.filename, "utf8")
+    const globs = /import\.meta\.glob\(\[([^\]]*)\]\)/.exec(source)?.[1] ?? ""
+
+    expect(globs).toContain('"/src/shared/ui/**/*.{tsx,md}"')
+    expect(globs).toContain('"/src/widgets/**/*.{tsx,md}"')
+    expect(globs).toContain('"/src/pages/**/*.tsx"')
   })
 })

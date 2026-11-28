@@ -30,7 +30,7 @@ at the root.
 ## Bring up the infra
 
 ```bash
-docker compose up -d        # brings up postgres_dev (5432) and redis_dev (6379)
+docker compose up -d        # brings up postgres (5432) and redis (6379)
 docker compose ps           # checks the status (healthy)
 docker compose logs -f      # follows the logs
 ```
@@ -41,6 +41,24 @@ Credentials (match `apps/api/.env.example`):
 | -------- | ---- | ----------------------------------------------------- |
 | Postgres | 5432 | `postgres://devuser:devpassword@localhost:5432/devdb` |
 | Redis    | 6379 | `redis://:redis@localhost:6379`                       |
+
+### Two products on one machine
+
+The compose file pins no `container_name`: Compose prefixes containers, network and volumes
+with the project name (the directory name, or `COMPOSE_PROJECT_NAME`), so each product gets
+its own. Only the host ports collide. In the second product, create a `.env` at the repository
+root — Compose reads it for interpolation; git ignores it — and move the host ports:
+
+```bash
+POSTGRES_HOST_PORT=5433
+REDIS_HOST_PORT=6380
+API_HOST_PORT=3001          # only for the containerized api service
+```
+
+Then point `apps/api/.env` at the same ports (`localhost:5433` in `DATABASE_URL`,
+`localhost:6380` in `REDIS_URL`). To also run `pnpm dev` of both at once, change `PORT` in
+`apps/api/.env` and the web's API URL (`VITE_API_URL` / `NEXT_PUBLIC_API_URL`) together; the
+containerized api always listens on 3000 inside its container, whatever `PORT` says.
 
 ## Prepare the database
 

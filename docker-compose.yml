@@ -7,17 +7,22 @@
 # Logs:   docker compose logs -f
 # Parar:  docker compose down        (preserva os volumes/dados)
 # Zerar:  docker compose down -v     (apaga os dados)
+#
+# Sem `container_name`: o Compose prefixa containers, rede e volumes com o nome do
+# projeto (o diretório, ou COMPOSE_PROJECT_NAME), então dois produtos coexistem na
+# mesma máquina. Portas do host sobrescrevíveis por um `.env` na raiz (lido pelo
+# Compose, ignorado pelo git): POSTGRES_HOST_PORT, REDIS_HOST_PORT, API_HOST_PORT —
+# ver docs/dev/local-environment.md.
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: platform_postgres_dev
     restart: unless-stopped
     environment:
       POSTGRES_USER: devuser
       POSTGRES_PASSWORD: devpassword
       POSTGRES_DB: devdb
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -28,12 +33,11 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: platform_redis_dev
     restart: unless-stopped
     # Senha "redis" para casar com REDIS_URL=redis://:redis@localhost:6379 do .env.
     command: ["redis-server", "--requirepass", "redis"]
     ports:
-      - "6379:6379"
+      - "${REDIS_HOST_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -49,7 +53,6 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile.dev
-    container_name: platform_api_dev
     restart: unless-stopped
     depends_on:
       postgres:
@@ -63,11 +66,14 @@ services:
       # explícitos aqui em vez de depender só do apps/api/.env herdado.
       NODE_ENV: development
       DATABASE_SSL: disable
+      # O PORT do apps/api/.env vale para o `pnpm dev` no host e pode ter sido
+      # trocado; dentro do container a api escuta sempre a porta do mapeamento.
+      PORT: "3000"
       # Dentro da rede do compose o host é o nome do service, não localhost.
       DATABASE_URL: postgres://devuser:devpassword@postgres:5432/devdb
       REDIS_URL: redis://:redis@redis:6379
     ports:
-      - "3000:3000"
+      - "${API_HOST_PORT:-3000}:3000"
     volumes:
       - .:/app
       - /app/node_modules

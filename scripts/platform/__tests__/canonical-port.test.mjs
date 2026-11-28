@@ -71,7 +71,9 @@ test("env.ts default, apps/api/.env.example and local-environment.md agree on 30
 test("docker-compose.yml api service: host mapping and container port agree", () => {
   const compose = read("docker-compose.yml")
   const apiBlock = compose.slice(compose.indexOf("\n  api:"))
-  const match = apiBlock.match(/ports:\s*\n\s*- "(\d+):(\d+)"/)
+  const match = apiBlock.match(
+    /ports:\s*\n\s*- "\$\{API_HOST_PORT:-(\d+)\}:(\d+)"/
+  )
   assert.ok(match, "docker-compose.yml: api service port mapping not found")
   const [, hostPort, containerPort] = match
   assert.equal(
@@ -80,4 +82,9 @@ test("docker-compose.yml api service: host mapping and container port agree", ()
     "host and container ports disagree in the api service mapping"
   )
   assert.equal(hostPort, "3000")
+  assert.match(
+    apiBlock,
+    new RegExp(`^\\s+PORT: "${containerPort}"$`, "m"),
+    "docker-compose.yml: api service must pin PORT to the mapped container port"
+  )
 })

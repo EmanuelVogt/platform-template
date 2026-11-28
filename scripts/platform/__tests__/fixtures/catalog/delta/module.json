@@ -1,7 +1,6 @@
 {
   "name": "delta",
   "version": "1.0.0",
-  "kernelRange": ">=1.0.0 <2.0.0",
   "apiModule": {
     "export": "DeltaModule",
     "path": "modules/delta/delta.module"

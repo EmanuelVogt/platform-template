@@ -14,7 +14,6 @@ const VALID_MANIFEST = {
   variant: "single-tenant",
   version: "1.0.0",
   description: "identidade e sessão",
-  kernelRange: ">=1.0.0 <2.0.0",
   dependsOn: [{ name: "attachment", range: "^1.0.0" }],
   apiModule: {
     export: "IdentityModule",
@@ -38,8 +37,8 @@ test("validateManifest aceita um manifesto válido completo", () => {
   assert.deepEqual(validateManifest(VALID_MANIFEST), VALID_MANIFEST)
 })
 
-test("validateManifest rejeita manifesto sem name/version/kernelRange", () => {
-  const { name, version, kernelRange, ...rest } = VALID_MANIFEST
+test("validateManifest rejeita manifesto sem name/version", () => {
+  const { name, version, ...rest } = VALID_MANIFEST
   try {
     validateManifest(rest)
     assert.fail("deveria ter lançado ManifestValidationError")
@@ -47,7 +46,6 @@ test("validateManifest rejeita manifesto sem name/version/kernelRange", () => {
     assert.ok(err instanceof ManifestValidationError)
     assert.ok(err.errors.some((e) => e.includes("name")))
     assert.ok(err.errors.some((e) => e.includes("version")))
-    assert.ok(err.errors.some((e) => e.includes("kernelRange")))
   }
 })
 
@@ -56,8 +54,13 @@ test("validateManifest rejeita version com semver inválido", () => {
   assert.throws(() => validateManifest(manifest), ManifestValidationError)
 })
 
-test("validateManifest rejeita kernelRange com semver range inválido", () => {
-  const manifest = { ...VALID_MANIFEST, kernelRange: "not-a-range" }
+test("validateManifest aceita um manifesto sem kernelRange (AC-16)", () => {
+  assert.ok(!("kernelRange" in VALID_MANIFEST))
+  assert.doesNotThrow(() => validateManifest(VALID_MANIFEST))
+})
+
+test("validateManifest rejeita kernelRange como campo desconhecido", () => {
+  const manifest = { ...VALID_MANIFEST, kernelRange: ">=1.0.0 <2.0.0" }
   assert.throws(() => validateManifest(manifest), ManifestValidationError)
 })
 

@@ -380,7 +380,7 @@ test("module add --skip-tests não executa pnpm test", async () => {
   assert.ok(!calls.some((call) => call.args.includes("modules/alpha")))
 })
 
-test("module add retorna exit 8 quando kernelRange não é satisfeito", async () => {
+test("module add instala um manifesto sem kernelRange em qualquer versão do kernel (AC-16)", async () => {
   const child = makeChild()
   setTemplateVersion(child, "v3.0.0")
   const { run: stubRun } = makeStubRun()
@@ -390,8 +390,8 @@ test("module add retorna exit 8 quando kernelRange não é satisfeito", async ()
     { cwd: child, run: stubRun }
   )
 
-  assert.equal(exitCode, EXIT_CODES.KERNEL_RANGE_UNSATISFIED)
-  assert.equal(existsSync(path.join(child, ".platform-modules.lock")), false)
+  assert.equal(exitCode, EXIT_CODES.OK)
+  assert.ok(lockOf(child).modules.alpha)
 })
 
 test("module add retorna exit 9 quando drizzle-kit check falha, mantendo os arquivos", async () => {
@@ -621,6 +621,7 @@ test("status --json reporta advisory de kernel pendente sem quebrar o shape exis
   assert.deepEqual(Object.keys(status).sort(), [
     "advisories",
     "modules",
+    "staleEntries",
     "template",
   ])
 })

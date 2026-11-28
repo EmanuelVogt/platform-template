@@ -35,7 +35,6 @@ function makeBareOriginWithCatalog() {
     JSON.stringify({
       name: "alpha",
       version: "1.0.0",
-      kernelRange: ">=1.0.0 <2.0.0",
     }),
     "utf8"
   )

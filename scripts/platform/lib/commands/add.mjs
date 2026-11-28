@@ -37,9 +37,7 @@ import {
 import {
   AlreadyInstalledError,
   CyclicDependencyError,
-  KernelRangeError,
   MissingDepsError,
-  checkKernelRange,
   checkLock,
   planCopy,
   resolveDeps,
@@ -265,15 +263,6 @@ export async function addCommand({
       `catálogo inacessível ou módulo ausente: ${err.message}\n`
     )
     return EXIT_CODES.CATALOG_UNREACHABLE
-  }
-
-  const templateVersion = readTemplateVersion(cwd)
-  try {
-    checkKernelRange(manifest, templateVersion)
-  } catch (err) {
-    if (!(err instanceof KernelRangeError)) throw err
-    process.stderr.write(`${err.message}\n`)
-    return EXIT_CODES.KERNEL_RANGE_UNSATISFIED
   }
 
   let lock = readLock(lockPath)

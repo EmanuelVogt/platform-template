@@ -63,12 +63,11 @@ function withEntry(manifest, run, dirName = "widget") {
   }
 }
 
-const WIDGET = { name: "widget", version: "1.0.0", kernelRange: "^2.0.0" }
+const WIDGET = { name: "widget", version: "1.0.0" }
 const IDENTITY = {
   name: "identity",
   variant: "single-tenant",
   version: "3.0.0",
-  kernelRange: "^2.0.0",
 }
 
 test("entryTagSlug junta name e variant quando o manifest declara variant", () => {

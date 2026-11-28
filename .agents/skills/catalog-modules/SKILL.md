@@ -7,7 +7,7 @@ description: How to consume the platform's module catalog from a child repo — 
 
 ## The catalog
 
-Five entries at `catalog/<name>[/<variant>]/` in this template repo: `identity/single-tenant`, `attachment`, `audit`, `notification`, `tag`. Each has `module.json` (`name`, `version`, `kernelRange`, `dependsOn`, `apiModule`, `env`, `web`, `customMigrations` — schema at `catalog/schema/module.schema.json`, `additionalProperties: false`; there is **no `files` property** — installed files are discovered by directory convention, never listed in `module.json`), `README.md`, `CHANGELOG.md`, `api/`, optionally `web/`, `migrations/custom/`, `parity/`.
+Five entries at `catalog/<name>[/<variant>]/` in this template repo: `identity/single-tenant`, `attachment`, `audit`, `notification`, `tag`. Each has `module.json` (`name`, `version`, `dependsOn`, `apiModule`, `env`, `web`, `customMigrations` — schema at `catalog/schema/module.schema.json`, `additionalProperties: false`; there is **no `files` property** — installed files are discovered by directory convention, never listed in `module.json`), `README.md`, `CHANGELOG.md`, `api/`, optionally `web/`, `migrations/custom/`, `parity/`.
 
 Install convention: `api/**` → `apps/api/src/modules/<name>/**`; `web/core|react` → `<webRoot>/core|react`; `parity/*.parity.spec.ts` and `parity/contract.snapshot.json` → `apps/api/src/modules/<name>/__parity__/`.
 

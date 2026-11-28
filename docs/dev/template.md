@@ -123,9 +123,9 @@ the product has already modified — there the port is manual.
 the command), renders a kernel-only product in a throwaway directory, installs each entry
 in topological order and runs the tests; it is the catalog's pre-tag gate (minutes — it is
 not a commit hook). It simulates the kernel at the latest `## vX.Y.Z` of
-`docs/dev/template-changelog.md`, so every entry's `kernelRange` must accept that version —
-`pnpm catalog:lint` (pre-commit, CI on `main` and on every `v*` tag) checks the same rule in
-seconds (AD-033). Run the gate before the tag, not after: `v2.0.0` was cut without it and
+`docs/dev/template-changelog.md`; a product always reads the catalog at its own kernel tag,
+so this run is the proof every entry installs on that kernel (AD-033 superseded: no
+per-entry kernel range). Run the gate before the tag, not after: `v2.0.0` was cut without it and
 shipped entries no 2.x child could install (issue #9).
 
 ### Recipe: `/docs` protected by login

@@ -25,8 +25,7 @@ it first; this file covers the rest, for whoever works inside this repository.
 - **`pnpm catalog:lint`** (`scripts/platform/catalog-lint.mjs`), triggered by the lefthook
   **pre-commit** hook in `lefthook-local.yml` on `catalog/**`, `docs/advisories/**` and
   `docs/dev/template-changelog.md`, validates: `module.json` against the schema; that every
-  `kernelRange` accepts the latest `## vX.Y.Z` of the template changelog (the kernel the next
-  tag carries — issue #9); presence and order of the README sections per `README-contract.md`;
+  presence and order of the README sections per `README-contract.md`;
   the import allow-list in `web/**`; the existence of a version title in `CHANGELOG.md`
   matching `module.json.version`; and the advisories' frontmatter.
 - **entry-tag rules** (`lintEntryBump` and `lintEntryTagCoverage`, `scripts/platform/lib/lint.mjs`),

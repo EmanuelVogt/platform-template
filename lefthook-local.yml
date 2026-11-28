@@ -24,8 +24,7 @@ pre-push:
 pre-commit:
   commands:
     catalog-lint:
-      # o changelog entra porque o seu heading mais recente é a versão do kernel que
-      # toda entrada tem de aceitar no kernelRange (issue #9)
+      # o changelog entra porque a regra de seções abertas lê os seus headings
       glob: "{catalog/**,docs/advisories/**,docs/dev/template-changelog.md}"
       # PLATFORM_ENTRY_BUMP_STATE=staged: aqui `HEAD` é o *pai* do commit, então
       # a regra de bump (REL-04) tem de ler o índice — senão o conserto que está

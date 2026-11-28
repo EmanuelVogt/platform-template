@@ -71,12 +71,10 @@ function makeTemplateRepo({ entryTags = [] } = {}) {
     name: "beta",
     variant: "single-tenant",
     version: "1.0.0",
-    kernelRange: ">=1.0.0 <2.0.0",
   })
   writeEntry(path.join(dir, "catalog"), "gamma", {
     name: "gamma",
     version: "1.0.0",
-    kernelRange: ">=1.0.0 <2.0.0",
     dependsOn: [{ name: "alpha", range: ">=1.0.0" }],
   })
   git(dir, "add", "-A")

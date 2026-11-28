@@ -13,17 +13,6 @@ export class AlreadyInstalledError extends Error {
   }
 }
 
-export class KernelRangeError extends Error {
-  constructor(requiredRange, templateVersion) {
-    super(
-      `kernelRange não satisfeito: exige ${requiredRange}, template está em ${templateVersion}`
-    )
-    this.name = "KernelRangeError"
-    this.requiredRange = requiredRange
-    this.templateVersion = templateVersion
-  }
-}
-
 export class MissingDepsError extends Error {
   constructor(missing) {
     super(
@@ -31,12 +20,6 @@ export class MissingDepsError extends Error {
     )
     this.name = "MissingDepsError"
     this.missing = missing
-  }
-}
-
-export function checkKernelRange(manifest, templateVersion) {
-  if (!semver.satisfies(templateVersion, manifest.kernelRange)) {
-    throw new KernelRangeError(manifest.kernelRange, templateVersion)
   }
 }
 

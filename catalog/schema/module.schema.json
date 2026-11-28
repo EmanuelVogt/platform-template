@@ -4,13 +4,12 @@
   "title": "module.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "version", "kernelRange"],
+  "required": ["name", "version"],
   "properties": {
     "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
     "variant": { "type": "string" },
     "version": { "type": "string", "description": "semver exato" },
     "description": { "type": "string" },
-    "kernelRange": { "type": "string", "description": "semver range" },
     "dependsOn": {
       "type": "array",
       "items": {

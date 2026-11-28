@@ -5,7 +5,10 @@ import react from "@vitejs/plugin-react"
 import { defineConfig } from "vitest/config"
 
 const root = path.resolve(__dirname, "../..")
-const hasProposals =
+export const PROPOSALS_CHECK = "src/shared/test/proposals.check.tsx"
+export const proposalsInclude = (has: boolean) => (has ? [PROPOSALS_CHECK] : [])
+
+export const hasProposals =
   existsSync(path.join(root, ".ca-plans")) &&
   globSync(".ca-plans/*/design/*.stories.tsx", { cwd: root }).length > 0
 
@@ -26,7 +29,7 @@ export default defineConfig({
     name: "web-proposals",
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
-    include: hasProposals ? ["src/shared/test/proposals.check.tsx"] : [],
+    include: proposalsInclude(hasProposals),
     passWithNoTests: true,
     env: { NEXT_PUBLIC_API_URL: "http://localhost:3000" },
   },

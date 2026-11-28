@@ -8,5 +8,5 @@
     },
     "customConditions": ["development"]
   },
-  "include": ["src", "test", ".storybook/*.tsx"]
+  "include": ["src", "test", ".storybook/**/*"]
 }

@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import assert from "node:assert/strict"
 import { after, describe, it } from "node:test"
 
-import { RuleTester } from "eslint"
+import { Linter, RuleTester } from "eslint"
 
 import { noRawUi } from "./no-raw-ui.js"
 
@@ -117,4 +118,52 @@ ruleTester.run("no-raw-ui", noRawUi, {
       errors: literalColor,
     },
   ],
+})
+
+describe("no-raw-ui — default kit dir resolved from cwd", () => {
+  function lintFrom(cwd, code) {
+    const linter = new Linter({ cwd, configType: "flat" })
+    return linter.verify(
+      code,
+      [
+        {
+          files: ["**/*.tsx"],
+          languageOptions: {
+            parserOptions: { ecmaFeatures: { jsx: true } },
+          },
+          plugins: { local: { rules: { "no-raw-ui": noRawUi } } },
+          rules: { "local/no-raw-ui": "error" },
+        },
+      ],
+      { filename: path.join(cwd, "src/pages/home/home.tsx") }
+    )
+  }
+
+  it("flags a raw element when cwd/src/shared/ui holds a component", () => {
+    const cwd = kit(["src/shared/ui/button/button.tsx"])
+    const messages = lintFrom(cwd, "const a = <button>x</button>")
+    assert.deepEqual(
+      messages.map((m) => m.messageId),
+      ["rawElement"]
+    )
+  })
+
+  it("flags a literal color when cwd/src/shared/ui holds a component", () => {
+    const cwd = kit(["src/shared/ui/button/button.tsx"])
+    const messages = lintFrom(cwd, 'const c = "rgb(0, 0, 0)"')
+    assert.deepEqual(
+      messages.map((m) => m.messageId),
+      ["literalColor"]
+    )
+  })
+
+  it("does not flag when cwd/src/shared/ui holds no component", () => {
+    const cwd = kit(["src/shared/ui/button/button.stories.tsx"])
+    assert.deepEqual(lintFrom(cwd, "const a = <button>x</button>"), [])
+  })
+
+  it("does not flag when cwd has no src/shared/ui at all", () => {
+    const cwd = kit(["src/shared/kit/button/button.tsx"])
+    assert.deepEqual(lintFrom(cwd, "const a = <button>x</button>"), [])
+  })
 })

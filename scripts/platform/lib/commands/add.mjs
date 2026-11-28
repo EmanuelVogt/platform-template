@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import path from "node:path"
-import { parse as parseYaml } from "yaml"
 import {
   copyFiles,
   removeTemplateOnlyFiles,
@@ -42,7 +41,6 @@ import {
   planCopy,
   resolveDeps,
 } from "../plan.mjs"
-import { parseInstalledVersion } from "../template-version.mjs"
 
 function defaultRun(command, args, options) {
   const result = spawnSync(command, args, { encoding: "utf8", ...options })
@@ -51,14 +49,6 @@ function defaultRun(command, args, options) {
     stdout: result.stdout ?? "",
     stderr: result.stderr ?? "",
   }
-}
-
-export function readTemplateVersion(cwd) {
-  const answersPath = childLayout(cwd).copierAnswersPath
-  if (!existsSync(answersPath)) return undefined
-  const answers = parseYaml(readFileSync(answersPath, "utf8")) ?? {}
-  const parsed = parseInstalledVersion(answers._commit)
-  return parsed ? parsed.version.replace(/^v/, "") : undefined
 }
 
 // A proveniência que o lock guardava era `version` mais o ref do KERNEL — e esse

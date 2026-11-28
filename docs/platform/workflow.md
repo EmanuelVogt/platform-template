@@ -34,17 +34,12 @@ commits, is fixed with `git rebase main` inside it.
 for `catalog/`, which only the template has) — a product consumes versions with
 `copier update`, it does not publish them.
 
-In the template, the command composes the empty marker commit `chore(release): vX.Y.Z`
-and stops; the push is what cuts the tag. `--push` does both, and an agent may run it
-here on its own — the clause reserving tag and push to the owner was lifted on
-2026-08-25 (see the decisions log). That grant is template-only: in a product, push is
-deploy and stays the user's act. The tag itself is never local: `release.yml`
-cuts it after the full gate, so a tag that exists was green; the same job publishes the
-GitHub Release from the changelog section.
-
-Concurrent sessions serialize through the **release lease** —
-`<git common dir>/platform/release-lease.json`, acquired by `pnpm platform release` and
-self-cleared once the tag exists. From the marker commit until the tag, `main` is frozen
-for everyone but the holder (lefthook pre-push guard + Claude hook).
-`pnpm platform release --status` reports the window; `--abort` recovers a stranded one.
-Mechanics: [`release-coordination.md`](release-coordination.md); contract: AD-039.
+In the template, `pnpm platform release --push` runs the preflight for the changelog's
+top section, pushes `main` and dispatches `release.yml` for `HEAD`; an agent may run it
+here on its own (the owner's 2026-08-25 ruling, template-only — in a product, push is
+deploy and stays the user's act). The run gates that exact commit and tags it, then
+publishes the GitHub Release from the changelog section — so a tag that exists was green,
+and `main` keeps moving while the gate runs. Nothing is locked or frozen: the `release`
+concurrency group queues a second dispatch, whose preflight then finds the tag and stops.
+The tag is never local — the `release-guard` hook blocks a hand-made `vX.Y.Z` tag, a tag
+push and `gh release create`. Routine: the `template-release` skill; contract: AD-041.

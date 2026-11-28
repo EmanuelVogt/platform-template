@@ -137,10 +137,9 @@ test("GAT-05: lefthook-local.yml mantém catalog-typecheck no pre-push", () => {
 // comentário sobre `migrations`), não de AD-027 — AD-027 decide o gate de
 // cobertura (`pnpm test:coverage`, com Docker) e os pisos por glob; não decide
 // ordem de execução do pre-push.
-test("T38: pre-push roda mais barato primeiro — migrations/freeze-guard → typecheck → catalog-typecheck → test-coverage → harness → platform-scripts", () => {
+test("T38: pre-push roda mais barato primeiro — migrations → typecheck → catalog-typecheck → test-coverage → harness → platform-scripts", () => {
   const commands = mergedPrePushCommands()
   for (const name of [
-    "freeze-guard",
     "migrations",
     "typecheck",
     "catalog-typecheck",
@@ -154,13 +153,8 @@ test("T38: pre-push roda mais barato primeiro — migrations/freeze-guard → ty
       `${name} precisa de priority explícita — sem ela o lefthook 2.x ordena os comandos do pre-push alfabeticamente`
     )
   }
-  // freeze-guard empata com migrations em priority 1 porque lefthook.yml shipa
-  // e fixa 1/2/4 — não há valor abaixo de 1 (priority 0 = "sem prioridade" no
-  // lefthook, vai pro fim). A ordem DENTRO do empate não é contrato: ambos
-  // custam segundos; o contrato é o guard rodar antes de typecheck/coverage.
   assert.deepEqual(orderByPriority(commands), [
     "migrations",
-    "freeze-guard",
     "typecheck",
     "catalog-typecheck",
     "test-coverage",
@@ -296,9 +290,11 @@ test("CI-06: todo job que roda catalog:*, test:scripts ou template:smoke depende
   }
 })
 
-test("regressão AD-033: detect.if do ci.yml contém refs/heads/main", () => {
+// Sem commit marcador não há push a pular: detect roda em todo push, inclusive o
+// da tag `v*` (AD-033), e em todo pull request.
+test("detect do ci.yml roda sempre — sem if que pule algum push", () => {
   const { jobs } = readYaml(CI_WORKFLOW_PATH)
-  assert.ok(jobs.detect.if.includes("refs/heads/main"))
+  assert.equal(jobs.detect.if, undefined)
 })
 
 test("gates job mantém fetch-depth: 0 no checkout (lintEntryBump precisa da tag anterior)", () => {

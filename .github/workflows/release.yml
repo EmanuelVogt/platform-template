@@ -1,42 +1,62 @@
 name: Release
 
+# Dispatched by `pnpm platform release` (or "Run workflow" in the Actions tab): it
+# gates the given main commit and tags exactly that commit, so main never has to
+# stand still while the gate runs. The version is the changelog's top section at
+# that commit; the preflight in `verify` refuses an existing tag or an unbumped
+# catalog entry. One release at a time: the concurrency group queues the next.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit on main to release (empty = main's head)"
+        required: false
+        type: string
 
-concurrency: release
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  marker:
-    name: Marker
+  resolve:
+    name: Resolve
     runs-on: ubuntu-latest
-    if: >-
-      startsWith(github.event.head_commit.message, 'chore(release):')
-      || contains(join(github.event.commits.*.message, '|'), 'chore(release):')
     outputs:
-      release: ${{ steps.decide.outputs.release }}
-      version: ${{ steps.decide.outputs.version }}
+      sha: ${{ steps.resolve.outputs.sha }}
+      version: ${{ steps.resolve.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ inputs.sha || github.sha }}
           fetch-depth: 0
-      - name: Decide the release from the pushed commit range
-        id: decide
-        env:
-          MARKER_BEFORE_SHA: ${{ github.event.before }}
-        run: node scripts/platform/lib/release-marker.mjs --decide
+      - name: Resolve the commit and the version
+        id: resolve
+        run: |
+          SHA="$(git rev-parse HEAD)"
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::$SHA is not on main — only a commit already on main is released"
+            exit 1
+          fi
+          VERSION="$(sed -n 's/^## v\([0-9][0-9.]*\)$/\1/p' docs/dev/template-changelog.md | head -n 1)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::no ## vX.Y.Z section at the top of docs/dev/template-changelog.md"
+            exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "release v$VERSION from $SHA" >> "$GITHUB_STEP_SUMMARY"
 
   verify:
     name: Verify
-    needs: marker
-    if: needs.marker.outputs.release == 'true'
+    needs: resolve
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ needs.resolve.outputs.sha }}
           fetch-depth: 0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -44,7 +64,7 @@ jobs:
           node-version-file: ".nvmrc"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/platform/release-preflight.mjs "${{ needs.marker.outputs.version }}"
+      - run: node scripts/platform/release-preflight.mjs "${{ needs.resolve.outputs.version }}"
       # Os quatro steps abaixo são os do job `quality` do ci.yml, literalmente —
       # release-gate-parity.test.mjs compara o texto do comando, então `pnpm check`
       # (o alias de `turbo lint typecheck`) não serviria: o gate do release tem de
@@ -78,8 +98,7 @@ jobs:
 
   catalog:
     name: "catalog:check (${{ matrix.entry }} / ${{ matrix.web_stack }})"
-    needs: [marker, verify]
-    if: needs.marker.outputs.release == 'true'
+    needs: [resolve, verify]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -122,6 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ needs.resolve.outputs.sha }}
           fetch-depth: 0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -134,8 +154,7 @@ jobs:
 
   smoke:
     name: "template:smoke (${{ matrix.web_stack }})"
-    needs: [marker, verify]
-    if: needs.marker.outputs.release == 'true'
+    needs: [resolve, verify]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -143,6 +162,8 @@ jobs:
         web_stack: [vite, next]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -158,11 +179,12 @@ jobs:
 
   coverage:
     name: "Coverage gate (api int + e2e, testcontainers)"
-    needs: [marker, verify]
-    if: needs.marker.outputs.release == 'true'
+    needs: [resolve, verify]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -180,13 +202,14 @@ jobs:
 
   tag:
     name: Tag and push
-    needs: [marker, verify, catalog, smoke, coverage]
+    needs: [resolve, verify, catalog, smoke, coverage]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ needs.resolve.outputs.sha }}
           fetch-depth: 0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -196,12 +219,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Create and push the annotated tag
         env:
-          VERSION: ${{ needs.marker.outputs.version }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          SHA: ${{ needs.resolve.outputs.sha }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           MESSAGE="$(node scripts/platform/release-preflight.mjs --message "$VERSION")"
-          git tag -a "v$VERSION" -m "$MESSAGE"
+          git tag -a "v$VERSION" "$SHA" -m "$MESSAGE"
           git push origin "v$VERSION"
 
       # --verify-tag: sem ele `gh release create` cria a tag que faltar, o que
@@ -209,7 +233,7 @@ jobs:
       # (AD-034: a tag é ato único do job `tag`).
       - name: Publish the GitHub Release
         env:
-          VERSION: ${{ needs.marker.outputs.version }}
+          VERSION: ${{ needs.resolve.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           node scripts/platform/release-preflight.mjs --notes "$VERSION" \

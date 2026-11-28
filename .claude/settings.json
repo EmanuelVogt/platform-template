@@ -38,8 +38,8 @@
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/release-coordination.mjs\"",
-            "statusMessage": "Checking the release lease"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/release-guard.mjs\"",
+            "statusMessage": "Checking for a hand-cut release tag"
           },
           {
             "type": "command",

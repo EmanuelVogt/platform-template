@@ -18,20 +18,9 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
-  # This file ships to every product generated from the template (copier does not
-  # exclude it). A product that pushes a commit to main whose subject starts with
-  # "chore(release): " gets no CI run at all for that push — an owner-accepted
-  # risk (design.md § Risks & Concerns), not a bug. The github.ref clause below is
-  # load-bearing: without it, the v* tag pushed by release.yml — whose head commit
-  # IS the marker — would also skip, silently retiring AD-033's enforcement on
-  # every tag.
   detect:
     name: Detect
     runs-on: ubuntu-latest
-    if: >-
-      !(github.event_name == 'push'
-        && github.ref == 'refs/heads/main'
-        && startsWith(github.event.head_commit.message, 'chore(release): '))
     outputs:
       template: ${{ steps.detect.outputs.template }}
     steps:

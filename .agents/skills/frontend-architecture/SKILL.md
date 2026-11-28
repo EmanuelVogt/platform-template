@@ -226,7 +226,7 @@ leaks stack, SQL or paths; the `correlationId` is shown in support and toast sur
 24. Form fields come from `shared/ui/form/` (`Rhf*`), controlled, no `field.ref` in render; native date/time inputs are forbidden.
 25. A select shows a label, never an id; the kit's `Select` is closed over `items`; fallback text is pt-BR, never the identifier.
 26. `sr-only` requires a positioned ancestor (`isolate` does not count). Gate: lint rule `platform/sr-only-requires-positioned-ancestor`.
-27. Every `shared/ui` component and every page has a sibling `*.stories.tsx` (CSF3, autodocs). Gate: the `stories-coverage` guard in `pnpm test`; the `design-loop` skill holds the conventions.
+27. Every `shared/ui` component, every `widgets/<slice>/ui` component and every page has a sibling `*.stories.tsx` (CSF3, autodocs); each `shared/ui` and widget component also has a sibling `.md`; raw `button|input|select|textarea` and literal colors stay in `shared/ui`. Gate: the `stories-coverage` guard in `pnpm test`; lint rule `platform/no-raw-ui`; the `design-loop` skill holds the conventions.
 
 ## Stack (fixed majors)
 

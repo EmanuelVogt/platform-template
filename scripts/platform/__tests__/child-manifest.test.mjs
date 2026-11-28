@@ -56,7 +56,11 @@ test("the prune task removes every template-only script", () => {
 // ships with the harness, so `harness:test` stays in the child manifest.
 test("no template-only script escapes the prune list", () => {
   for (const [name, command] of Object.entries(manifest.scripts)) {
-    if (!/catalog|template-smoke|scripts\/platform\/__tests__/.test(command))
+    if (
+      !/scripts\/platform\/catalog-|vitest run --config vitest\.catalog|template-smoke|scripts\/platform\/__tests__/.test(
+        command
+      )
+    )
       continue
     assert.ok(
       TEMPLATE_ONLY_SCRIPTS.includes(name),

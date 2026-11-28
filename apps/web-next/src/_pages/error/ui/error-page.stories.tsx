@@ -1,4 +1,4 @@
-import { fn } from "storybook/test"
+import { expect, fn } from "storybook/test"
 
 import ErrorPage from "./error-page"
 
@@ -17,4 +17,11 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Default: Story = {}
+export const Default: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Tentar novamente" })
+    )
+    await expect(args.reset).toHaveBeenCalledTimes(1)
+  },
+}

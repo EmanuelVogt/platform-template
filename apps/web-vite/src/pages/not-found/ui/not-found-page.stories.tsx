@@ -1,3 +1,5 @@
+import { expect } from "storybook/test"
+
 import { NotFoundPage } from "./not-found-page"
 
 import type { Meta, StoryObj } from "@storybook/react-vite"
@@ -12,4 +14,10 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const Default: Story = {}
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "Voltar ao início" })
+    ).toHaveAttribute("href", "/")
+  },
+}

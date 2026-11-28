@@ -168,6 +168,10 @@ for (const [label, table] of [
   })
 }
 
+test("AC-11: the brand book carries no Design System URL line", () => {
+  assert.doesNotMatch(read("docs/design/README.md.jinja"), /Design System URL/)
+})
+
 const LOOP_FILES = Object.keys(AC08)
 
 test("AC-08: skill files stay within 80 lines", () => {

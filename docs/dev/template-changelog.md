@@ -4,6 +4,32 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v5.0.0
+
+The Design System now lives in the repo: Markdown brand book and one `.md` per component, rendered by Storybook, instead of a generated bundle on a designer's canvas. Every UI run shows its new screens as Storybook proposals at the brief gate, built from the product's real components. Products with a UI kit must add the component docs before `pnpm test` is green again.
+
+### Changes
+
+1. **Storybook renders the docs.** `Design System/Overview` shows `docs/design/**/*.md` (README first) and each `UI/` and `Widgets/` docs page shows its sibling `.md` above props and stories (`apps/web/.storybook/{component-docs-page,design-system-docs}.tsx`, both stacks).
+2. **Stricter coverage guard.** `stories-coverage.spec.ts` now requires a story for `widgets/<slice>/ui` components and a sibling `.md` for every `shared/ui` and widget component.
+3. **`pnpm design:catalog`** writes `docs/design/catalog.md` (one line per `UI/`, `Widgets/`, `Layouts/` entry); a spec fails `pnpm test` naming the command when it is stale. Not shipped: the product generates it.
+4. **Lint rule `platform/no-raw-ui`** flags raw `button|input|select|textarea` and literal colors outside `shared/ui`; inactive until `shared/ui` holds a component.
+5. **Proposals.** `.ca-plans/<slug>/design/*.stories.tsx` is listed under `Proposals/`; `pnpm design:proposals` fails when one throws. The `design-loop` skill and the `ca-full-cycle` hooks follow it; no canvas, no publish.
+6. **Removed:** `scripts/design/`, `pnpm design:build`, `.design-system/`, the DS URL line in `docs/design/README.md`.
+7. **`kernelRange` is gone from catalog manifests.** The schema, the manifest validation, `module add` and `catalog:lint` no longer read it; `dependsOn` ranges are unchanged. The six entries each took a patch bump with a CHANGELOG line ("kernelRange removed; no functional change"). Exit code `8` is retired and never reused.
+8. **`release.yml` cuts the catalog entry tags (#18, template-only).** After `vX.Y.Z`, the `tag` job runs `scripts/platform/cut-entry-tags.mjs --sha <sha> --push` and creates every missing `catalog/<entry>[-<variant>]@<version>` on the release commit; existing tags are skipped, so a re-run is harmless. No manual entry-tag step remains.
+9. **`pnpm platform status` lists stale entries (#18).** One `entries:` line names each installed entry whose lock is below the catalog at the product's kernel tag and points to the `port-module-update` skill; no line when none is behind. `template-update` step 3 starts from it.
+
+### Child migration steps (copier update from v4.3.0)
+
+1. Delete the local `.design-system/` folder.
+2. Remove the "Design System URL" line from `docs/design/README.md` and fill the new sections (concept, logos, color and type, voice, layout, golden rules); that file is yours, copier does not touch it.
+3. If the product has a UI kit, add a sibling `.md` to every `shared/ui` and `widgets/<slice>/ui` component (when to use, when not, variants and states, content and a11y, do/don't) and a story to every widget component.
+4. Run `pnpm design:catalog` and commit `docs/design/catalog.md`.
+5. If the product runs Tailwind v4, add `@source "../../../.ca-plans";` to the app stylesheet (path relative to it) so proposal classes render.
+6. Fix `pnpm lint` findings from `platform/no-raw-ui`: raw elements and literal colors move into `shared/ui` or tokens.
+7. Run `pnpm platform status` and port each entry on its `entries:` line through the `port-module-update` skill; entries need no `kernelRange` edit.
+
 ## v4.3.0
 
 Cutting a template version is one command and one CI run. The release no longer starts from a marker commit that froze `main` until the tag existed: `release.yml` is dispatched for one commit, gates it and tags that exact commit, so `main` keeps moving meanwhile. For a product nothing changes in how it updates; its harness loses the release-lease hook and its CI runs on every push.

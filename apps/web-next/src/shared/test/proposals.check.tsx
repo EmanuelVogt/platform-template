@@ -27,11 +27,6 @@ const proposals = Object.entries(proposalModules).flatMap(([file, mod]) =>
 describe("design proposals", () => {
   useMswServer()
 
-  if (proposals.length === 0) {
-    it.skip("has no proposals under .ca-plans/*/design")
-    return
-  }
-
   it.each(proposals)("renders %s", async (_name, Story) => {
     await renderStory(Story)
   })

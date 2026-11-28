@@ -17,6 +17,7 @@ describe("docs/design/catalog.md", () => {
       { encoding: "utf8" }
     )
 
-    expect(result.status, result.stderr || result.stdout).toBe(0)
+    expect(result.stderr).toBe("")
+    expect(result.status).toBe(0)
   })
 })

@@ -4,7 +4,7 @@ import {
   composeStory,
   setProjectAnnotations,
 } from "@storybook/react"
-import { render, screen, waitFor } from "@testing-library/react"
+import { screen } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { useEffect, useState } from "react"
 import { describe, expect, it } from "vitest"
@@ -12,16 +12,13 @@ import { describe, expect, it } from "vitest"
 import preview from "../../../.storybook/preview"
 
 import { mockRouter } from "./mock-router"
-import { server } from "./msw-server"
+import { renderStory } from "./render-story"
 import { useMswServer } from "./use-msw-server"
 
 import type { Meta, StoryFn } from "@storybook/react"
+import type { ComposedStory } from "./render-story"
 import type { RequestHandler } from "msw"
 import type { ComponentType } from "react"
-
-type ComposedStory = ComponentType & {
-  parameters: { msw?: RequestHandler[] | { handlers?: RequestHandler[] } }
-}
 
 setProjectAnnotations(preview)
 mockRouter()
@@ -39,21 +36,6 @@ const composedStories = Object.entries(storyModules).flatMap(
       ([name, Story]) => [`${file} ${name}`, Story as ComposedStory] as const
     )
 )
-
-function mswHandlers(Story: ComposedStory): RequestHandler[] {
-  const { msw } = Story.parameters
-  return Array.isArray(msw) ? msw : (msw?.handlers ?? [])
-}
-
-/** Renders a composed story under the app preview, serving its `parameters.msw`. */
-async function renderStory(Story: ComposedStory) {
-  server.use(...mswHandlers(Story))
-  const view = render(<Story />)
-  await waitFor(() => {
-    expect(view.container.textContent).not.toBe("")
-  })
-  return view
-}
 
 function fixture(
   component: ComponentType,

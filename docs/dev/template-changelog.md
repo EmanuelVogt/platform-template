@@ -4,6 +4,23 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v4.3.0
+
+Cutting a template version is one command and one CI run. The release no longer starts from a marker commit that froze `main` until the tag existed: `release.yml` is dispatched for one commit, gates it and tags that exact commit, so `main` keeps moving meanwhile. For a product nothing changes in how it updates; its harness loses the release-lease hook and its CI runs on every push.
+
+### Changes
+
+1. **`release.yml` runs on `workflow_dispatch` (template-only).** Optional `sha` input (empty = `main`'s head); a new `resolve` job refuses a commit not on `origin/main` and reads the version from the changelog's top section at that commit; every gate job checks out that sha and `tag` cuts `vX.Y.Z` on it. One release at a time through `concurrency: release`; a duplicate dispatch stops at the preflight's tag-exists check.
+2. **`pnpm platform release [--push]` dispatches instead of committing a marker.** No version argument (the changelog decides), no `--status`/`--abort`/`--force`: it checks template + `main` + clean tree, fetches, runs the preflight, pushes `main` only with `--push`, then `gh workflow run release.yml -f sha=<HEAD>`. Exit `12` is now `DISPATCH_FAILED`; exit `13` (`RELEASE_LOCKED`) is gone.
+3. **The release lease, the freeze and the marker are deleted** — `scripts/platform/lib/release-lease.mjs`, `lib/release-marker.mjs`, `release-freeze-guard.mjs` (and its `lefthook-local` pre-push entry), `.claude/hooks/release-coordination.mjs`, `docs/platform/release-coordination.md` (AD-041 supersedes AD-039).
+4. **New `PreToolUse` hook `release-guard`.** In the template only (silent without `catalog/`), blocks a hand-made `vX.Y.Z` tag, a tag push and `gh release create`; catalog entry tags are untouched. `PLATFORM_RELEASE_GUARD_OFF=1` disables it.
+5. **`ci.yml` runs on every push.** The `detect` job lost the `if` that skipped a `chore(release):` push to `main`.
+6. **New `template-release` skill (template-only)** — semver choice, the changelog section format, dispatch, watching the run, recovery from a red run.
+
+### Child migration steps (copier update from v4.2.0)
+
+None — copier update is enough.
+
 ## v4.2.0
 
 Agents file what they find. A bug or improvement an agent confirms while working, outside the task at hand — in the code or in the workflow itself — becomes an issue on its own, with no approval: the product's tracker for product code, the template repository for platform code. The kernel takes four fixes reported from a product (#12, #13, #14, #15). It also gains a design loop: Storybook in the web app, stories as tests, a Design System generated from them and a `design-loop` skill that ties the designer's canvas to the `ca-full-cycle` run; the catalog does not move.

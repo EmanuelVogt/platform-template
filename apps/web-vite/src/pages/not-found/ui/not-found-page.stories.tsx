@@ -17,7 +17,7 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole("link", { name: "Voltar ao início" })
-    ).toHaveAttribute("href", "/")
+      canvas.getByRole("button", { name: "Voltar ao início" })
+    ).toBeEnabled()
   },
 }

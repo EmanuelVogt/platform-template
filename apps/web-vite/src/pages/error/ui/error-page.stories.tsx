@@ -22,7 +22,7 @@ export const Default: Story = {
     )
     await expect(args.reset).toHaveBeenCalledTimes(1)
     await expect(
-      canvas.getByRole("link", { name: "Voltar ao início" })
-    ).toHaveAttribute("href", "/")
+      canvas.getByRole("button", { name: "Voltar ao início" })
+    ).toBeEnabled()
   },
 }

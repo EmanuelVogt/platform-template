@@ -50,7 +50,7 @@ test("the ownership table names the three web guard/provider/route seams from T2
   )
 })
 
-test("the ownership table lists the Storybook preview seam and the Design System README as product-owned", () => {
+test("the ownership table lists the Storybook preview seam and the Design System brand book as product-owned", () => {
   assert.match(
     table,
     /Storybook preview seam[^|]*\|[^|]*product[^|]*\|[^|]*`apps\/web\/\.storybook\/preview\.product\.tsx`[^|]*\|/,
@@ -58,7 +58,7 @@ test("the ownership table lists the Storybook preview seam and the Design System
   )
   assert.match(
     table,
-    /Design System README[^|]*\|[^|]*product[^|]*\|[^|]*`docs\/design\/README\.md`[^|]*\|/,
+    /Design System brand book[^|]*\|[^|]*product[^|]*\|[^|]*`docs\/design\/README\.md`[^|]*\|/,
     "docs/design/README.md must appear as product-owned"
   )
 })

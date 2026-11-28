@@ -681,11 +681,16 @@ describe("ApplicationPool (integração)", () => {
       const client = await victim.connect()
       const ended = nextEvent(client, "end")
       const pid = await backendPid(client)
-      const pending = client.query("SELECT pg_sleep(30)")
+      // O handler entra antes do kill: a query pode rejeitar enquanto o
+      // `terminate` ainda espera a resposta, e sem handler isso vira
+      // unhandled rejection no vitest.
+      const outcome = client
+        .query("SELECT pg_sleep(30)")
+        .catch((err: unknown) => err)
 
       await terminate(pid)
 
-      await expect(pending).rejects.toMatchObject({ code: "57P01" })
+      expect(await outcome).toMatchObject({ code: "57P01" })
       await ended
       client.release()
       expect(victim.totalCount).toBe(0)

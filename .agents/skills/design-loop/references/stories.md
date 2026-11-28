@@ -5,8 +5,9 @@ CSF3, `tags: ["autodocs"]`, a sibling file `<name>.stories.tsx` next to the comp
 ## Titles
 
 - `UI/<Comp>` for every file under `shared/ui`.
+- `Widgets/<Widget>` for `widgets/<slice>/ui`; `Layouts/<Layout>` for the app shell layout.
 - `Screens/<slice folder>/<ExportedComponent>` for every page, e.g. `Screens/not-found/NotFoundPage`.
-- Every story sets a literal `title` (`pnpm design:build` fails on a `shared/ui` story without one).
+- Every story sets a literal `title`: the catalog generator reads it.
 
 ## What to cover
 
@@ -24,8 +25,9 @@ CSF3, `tags: ["autodocs"]`, a sibling file `<name>.stories.tsx` next to the comp
 ## Why they must exist
 
 - The smoke test renders every story in jsdom; a story that throws fails `pnpm test`.
-- The coverage guard fails `pnpm test` for any `shared/ui` file or page without a sibling story.
+- The coverage guard fails `pnpm test` for any `shared/ui` file, `widgets/<slice>/ui` file or
+  page without a sibling story, and for any `shared/ui` or widget file without a sibling `.md`.
   It ignores index files, tests, stories, `use-*` hooks and declaration files.
 - Stories are excluded from coverage; the components they render are not.
-- `pnpm design:build` turns each `UI/<Comp>` story into a DS preview, so a missing or blank
-  story is a missing or blank DS card.
+- `pnpm design:catalog` turns the `UI/`, `Widgets/` and `Layouts/` stories into
+  `docs/design/catalog.md`; `pnpm test` fails when it is stale, naming the command.

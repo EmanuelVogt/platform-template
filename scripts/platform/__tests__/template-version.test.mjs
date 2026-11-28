@@ -120,7 +120,7 @@ test("buildTemplateBehindReport keeps the behind message alone when there is no 
   assert.equal(
     report,
     "template behind: installed v2.0.0, latest v2.1.0 — 1 tag(s): v2.1.0\n" +
-      "run the template-update skill (pnpm platform status for the full picture)"
+      'propose the update before other work: dispatch Agent(subagent_type: "template-updater", model: "sonnet") — it runs the template-update skill in a worktree and returns the report; merge its branch on DONE (pnpm platform status for the full picture)'
   )
 })
 

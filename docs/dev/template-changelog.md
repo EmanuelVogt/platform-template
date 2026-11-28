@@ -25,6 +25,7 @@ Agents file what they find. A bug or improvement an agent confirms while working
 13. **`pnpm design:build`.** Generates `.design-system/` (component bundle, `.d.ts`, one preview per `UI/<Comp>` story, tokens, README, `hashes.json`) from the stories and the app's styles; git-ignored, never committed.
 14. **`design-loop` skill and `ca-full-cycle` hooks.** A UI brief gets a canvas and a `Design:` line, tasks get `Design ref:` and `Stories:`, the gates run the guard, and the closeout builds and publishes the Design System. `frontend-architecture` gains the Golden Rule that every `shared/ui` component and page has a story. Router row in `AGENTS.md`.
 15. **CI builds Storybook.** `quality` builds the Vite app's Storybook, `smoke` the Next one; `template:smoke` builds it in the generated child.
+16. **Template updates run in a `template-updater` agent.** New `.claude/agents/template-updater.md` executes the whole `template-update` skill in its own worktree and discarded context and returns a verdict (`DONE`/`UP-TO-DATE`/`NOT-A-CHILD`/`BLOCKED`) plus a compact report; the caller merges. The `template-behind` hook now tells the main window to dispatch it before other work; `subagent-model-required` requires its `model` (sonnet, opus only with `escalation:`) and lets it nest only `repo-scout`/`shell-runner`.
 
 ### Child migration steps (copier update from v4.1.0)
 

@@ -2,11 +2,11 @@
 // PreToolUse(Agent): the model tier of a subagent in this repo is chosen by
 // whoever dispatches, on every dispatch — never the frontmatter. The `model:`
 // in the agent file is only the fallback for when this hook is off; here, a
-// call to repo-scout, shell-runner, spec-worker or spec-verifier without an
+// call to repo-scout, shell-runner, spec-worker, spec-verifier or template-updater without an
 // explicit `model` is blocked with that agent's tier guide, and the call comes
 // back with the chosen tier. It applies on the main thread and inside subagents
 // that nest (spec-worker → repo-scout). Rationale in .agents/skills/agent-harness/SKILL.md.
-// It also holds the nesting shape: a spec-worker or spec-verifier dispatches
+// It also holds the nesting shape: a spec-worker, spec-verifier or template-updater dispatches
 // only repo-scout and shell-runner; repo-scout and shell-runner never dispatch.
 // Measured 2026-08-20 on a sibling harness: 24 of 24 `fork` agents spawned
 // by spec-workers were `Agent(subagent_type: "fork", prompt: "noop")`
@@ -18,7 +18,11 @@
 import { readFileSync } from "node:fs"
 
 const MODELS = new Set(["haiku", "sonnet", "opus", "fable"])
-const NESTING_AGENTS = new Set(["spec-worker", "spec-verifier"])
+const NESTING_AGENTS = new Set([
+  "spec-worker",
+  "spec-verifier",
+  "template-updater",
+])
 const LEAF_AGENTS = new Set(["repo-scout", "shell-runner"])
 
 const GUIDE = {
@@ -36,6 +40,10 @@ const GUIDE = {
     "sonnet — first dispatch for EVERY cluster, including domain entities/transitions, tx/outbox/ALS, migrations, AD-governed rules (measured 08-21→31 on a sibling harness: opus $9.44/commit vs sonnet $1.53, never-edit 27% vs 11%).",
     "haiku  — mechanical cluster only: rename, move a file, fix an import, fixture, snapshot, contract regen — payload must forbid reformatting.",
     "opus   — escalation only, never by category: the same cluster failed at sonnet (verifier FAIL, stall, DONE-with-gaps) or the plan marks it P0 — state the trigger after `escalation:` in the dispatch description.",
+  ],
+  "template-updater": [
+    "sonnet — every first dispatch, whatever the number of tags behind.",
+    "opus   — escalation only: a major bump whose `--pretend --diff` shows kernel conflicts, or a cycle that already returned BLOCKED at sonnet — state it as `escalation: <reason>` in the dispatch description.",
   ],
   "spec-verifier": [
     "sonnet — every feature, whatever the size, including domain-heavy ones.",
@@ -69,7 +77,7 @@ if (LEAF_AGENTS.has(data.agent_type)) {
 }
 if (NESTING_AGENTS.has(data.agent_type) && !LEAF_AGENTS.has(type)) {
   block(
-    `\`${type}\` cannot be dispatched from a ${data.agent_type}: workers and the Verifier nest only \`repo-scout\` and \`shell-runner\`.
+    `\`${type}\` cannot be dispatched from a ${data.agent_type}: workers, the Verifier and the template-updater nest only \`repo-scout\` and \`shell-runner\`.
 A \`fork\` inherits your whole context (every placeholder re-serves it); a 'noop' agent to wait for a notification is never needed — a dispatched scout/runner re-invokes you when it finishes: end your turn with nothing else pending, its result arrives as a notification.
 `
   )

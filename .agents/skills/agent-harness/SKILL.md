@@ -141,14 +141,21 @@ The 1M window is why: nothing ever forced a break.
   is off. Waves and clusters are authored in the Tasks phase from `Depends on` /
   `Touches` / `Exclusive`. Parallel workers share the checkout, so they commit
   pathspec-limited (`git commit -m … -- <files>`) and never `stash`/`add -A`. Model and
-  mechanics: `.agents/skills/ca-full-cycle/references/implement.md` § *Sub-Agent
-  Delegation*; workers, wave verifiers and the Reviewer dispatch as
+  mechanics: `.agents/skills/ca-full-cycle/references/implement.md` § _Sub-Agent
+  Delegation_; workers, wave verifiers and the Reviewer dispatch as
   `Agent(subagent_type: "general-purpose", model: <tier>)` with the card path in the
   payload — there is no per-role agent definition file.
   **Fragility to know:** nested `Agent` calls inside subagents are not documented by
   Anthropic; if a Claude Code update removes them, an enforced worker can neither
   navigate nor delegate — the fix is to drop `spec-worker`/`spec-verifier` from
   `ENFORCED_AGENTS` until nesting is back.
+- **The template update runs in `template-updater`.** The `template-behind` hook tells the
+  main window to dispatch `.claude/agents/template-updater.md` (sonnet; opus only with
+  `escalation:`) instead of running the `template-update` skill inline: a multi-tag update
+  is copier output, conflict diffs and several full gates — all of it absorbed in a
+  discarded context. The agent stops at a green branch in its own worktree and returns a
+  verdict (`DONE`/`UP-TO-DATE`/`NOT-A-CHILD`/`BLOCKED`); the caller merges, so the author
+  of the update never merges it.
 - **The main window's gates go to `shell-runner`.** Test, typecheck, lint and build are
   blocked in the main thread by the same hook and delegated to `.claude/agents/shell-runner.md`
   (haiku on almost every dispatch, `Bash` + `Read`). It saves the whole log to a file and returns exit code
@@ -281,12 +288,12 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
   main thread's quota and byte budget each user turn. Quotas, budget and the enforced list
   are the constants at the top of the file. Rule in [Token economy](#token-economy).
 - `.claude/hooks/subagent-model-required.mjs` — `PreToolUse(Agent)`: blocks a dispatch of
-  `repo-scout`, `shell-runner`, `spec-worker` or `spec-verifier` whose `model` is missing or outside
+  `repo-scout`, `shell-runner`, `spec-worker`, `spec-verifier` or `template-updater` whose `model` is missing or outside
   `haiku|sonnet|opus|fable`, and prints that agent's tier guide (the `GUIDE` map at the top
   of the file); every other dispatch, worker/wave-verifier/Reviewer included, is only
   tagged with its `model` (or `inherit`) and passed through. Fires in the main thread and
-  inside nesting subagents alike. Also holds the nesting shape: a `spec-worker`/`spec-verifier`
-  (`NESTING_AGENTS`) dispatches only `repo-scout`/`shell-runner`, never a `fork`, and those
+  inside nesting subagents alike. Also holds the nesting shape: a `spec-worker`/`spec-verifier`/
+  `template-updater` (`NESTING_AGENTS`) dispatches only `repo-scout`/`shell-runner`, never a `fork`, and those
   two (`LEAF_AGENTS`) never dispatch further; opus for a nesting agent needs
   `escalation: <reason>` in the dispatch. The
   `shell-runner` guide names its two callers — the orchestrator's Build gate and the
@@ -317,7 +324,7 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
   is re-issuing the wave in one message). Measured 2026-08-20: 16 of 17 declared
   multi-cluster waves were dispatched one worker at a time, 26–60 min apart. Per-session
   state in the tmpdir (`platform-wave-<session>.json`). Rule in
-  [Token economy](#token-economy) and `ca-full-cycle` implement.md § *Dispatch the wave*.
+  [Token economy](#token-economy) and `ca-full-cycle` implement.md § _Dispatch the wave_.
 - `.claude/hooks/wave-plan-check.mjs` — `PostToolUse(Edit|Write|MultiEdit)` on
   `.ca-plans/*/plan*.md` and `.specs/**/tasks.md`: re-runs three rules of the Wave/Cluster
   Cross-Check after every write of a task plan — sibling clusters of one wave share no path
@@ -326,8 +333,8 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
   table's files column is the fallback when a task has no parsed `Touches`). One stderr line
   per violation, exit 2; a missing section exits 0. Measured 2026-08-20: 3 of 4
   `blocked-by-ownership` stops were unlisted files (the Touches audit in `ca-full-cycle`
-  plan.md § *Touches audit* is the fix for those), the fourth a planned sibling overlap — what this hook
-  catches. Rule in `ca-full-cycle` plan.md § *Cross-check*.
+  plan.md § _Touches audit_ is the fix for those), the fourth a planned sibling overlap — what this hook
+  catches. Rule in `ca-full-cycle` plan.md § _Cross-check_.
 - `.claude/hooks/no-huge-reads.mjs` — blocks reading a file over 100k chars whole, via
   `Read` or via `cat`/`less`/`rtk read`. By **size**, not by a list, so it also catches the
   lockfile, a new drizzle snapshot and an engine fixture. A ranged read (`limit` ≤ 400) or

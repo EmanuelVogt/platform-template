@@ -24,6 +24,28 @@ skill runs them in order and stops at the same place every time:
 Push, release and deploy are the user's acts (`.agents/skills/dev-workflow/SKILL.md`); this routine
 ends at a local branch that passes the gates.
 
+## Who runs it
+
+The main window does not run this routine inline — it dispatches the
+`template-updater` agent (`.claude/agents/template-updater.md`), which reads this skill
+and executes Preconditions and Steps 1–5 in its own discarded context:
+
+```
+Agent(subagent_type: "template-updater", model: "sonnet", prompt: "update the template[ to <target>]")
+```
+
+- **Verdict `DONE`** → the caller merges the update branch into local `main` and closes the
+  worktree (`.agents/skills/dev-workflow/SKILL.md`), then writes the pt-BR report (see
+  [Report](#report)) from the agent's return. The author of the update never merges it.
+- **`UP-TO-DATE` / `NOT-A-CHILD`** → one line to the user, nothing else.
+- **`BLOCKED`** → relay the blocker; a cycle that failed at sonnet is re-dispatched once at
+  `opus` with `escalation: <the blocker>` in the description, resuming the same worktree.
+- Sonnet for every first dispatch; opus up front only for a major bump whose
+  `--pretend --diff` shows kernel conflicts.
+
+Run inline only when the harness has no `Agent` tool (Cursor, Codex): then this window
+follows the steps below itself.
+
 ## Preconditions
 
 1. `.copier-answers.yml` exists at the root (otherwise this is not a generated product —
@@ -73,8 +95,9 @@ ends at a local branch that passes the gates.
    per advisory.
 5. **Final gate** — `pnpm check` and `pnpm test` on the whole branch; `pnpm test:coverage`
    is the pre-push gate (needs Docker) — run it once so the user is not surprised at push.
-6. **Report** (pt-BR to the user, see below) and close the worktree per
-   `.agents/skills/dev-workflow/SKILL.md` — local merge into `main`; the push is theirs.
+6. **Report** — the agent returns the compact report in its card's format and stops at
+   the green branch; the caller writes the pt-BR report (see below), merges locally into
+   `main` and closes the worktree per `.agents/skills/dev-workflow/SKILL.md`; the push is the user's.
 
 ## Conflict rules
 

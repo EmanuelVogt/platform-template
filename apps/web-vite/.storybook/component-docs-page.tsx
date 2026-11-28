@@ -19,7 +19,7 @@ const docs = import.meta.glob<string>("../src/**/*.md", {
 
 export function ComponentDocsPage() {
   const { preparedMeta } = useOf("meta", ["meta"])
-  const fileName = preparedMeta.parameters?.fileName
+  const { fileName } = preparedMeta.parameters as { fileName?: unknown }
   const text =
     typeof fileName === "string" ? componentDocFor(fileName, docs) : undefined
 

@@ -23,7 +23,7 @@ describe("design proposals", () => {
   useMswServer()
 
   if (stories.length === 0) {
-    it.skip("has no proposals under .ca-plans/*/design")
+    it.todo("has no proposals under .ca-plans/*/design")
     return
   }
 

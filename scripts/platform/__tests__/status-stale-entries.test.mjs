@@ -52,7 +52,7 @@ test("lista a entrada cujo lock está abaixo do catálogo e nomeia port-module-u
   const { root, product } = makeProduct({
     lock: {
       audit: { version: "1.0.0" },
-      identity: { version: "2.0.0", variant: "single-tenant" },
+      identity: { version: "1.0.0", variant: "single-tenant" },
     },
     catalog: {
       audit: { name: "audit", version: "1.1.0" },
@@ -62,12 +62,17 @@ test("lista a entrada cujo lock está abaixo do catálogo e nomeia port-module-u
   try {
     assert.deepEqual(collect(product).staleEntries, [
       { name: "audit", installed: "1.0.0", available: "1.1.0" },
+      {
+        name: "identity/single-tenant",
+        installed: "1.0.0",
+        available: "2.0.0",
+      },
     ])
     const out = await printed(product)
     const line = out.split("\n").find((l) => l.startsWith("entries:"))
     assert.match(line, /audit 1\.0\.0 -> 1\.1\.0/)
     assert.match(line, /port-module-update/)
-    assert.doesNotMatch(line, /identity/)
+    assert.match(line, /identity\/single-tenant 1\.0\.0 -> 2\.0\.0/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

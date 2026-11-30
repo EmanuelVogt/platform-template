@@ -170,7 +170,7 @@ describe("resolveBaseRef", () => {
     (remoteRefs: readonly string[], head: string | null = null) =>
     (args: readonly string[]): string | null => {
       if (args[0] === "symbolic-ref") return head
-      const ref = args[args.length - 1]
+      const ref = args.at(-1) ?? ""
       return remoteRefs.includes(ref) ? "sha" : null
     }
 

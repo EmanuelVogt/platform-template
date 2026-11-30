@@ -18,7 +18,7 @@ named section; `coding-principles.md` -> whole.
 3. **Minimum implementation**, surgical: no adjacent "improvements", no refactor, no scope creep;
    match surrounding style. Never weaken, delete or skip a test.
 4. **Scoped gate, run it yourself**: quick/full per `tasks.md`, scoped to the files you touched,
-   with the log on disk — `LOG=$(mktemp -t ca-run).log; <cmd> > "$LOG" 2>&1; echo exit=$?`,
+   with the log on disk — `LOG=$(mktemp "${TMPDIR:-/tmp}/ca-run.XXXXXX"); <cmd> > "$LOG" 2>&1; echo exit=$?`,
    then `grep -n` the failures or `tail -n 80 "$LOG"`; never cat a whole log into your context.
    Non-zero -> fix, re-run; 3 failed attempts on one task -> STOP `gate-failed`.
 5. **Adequacy review** (hard gate; on failure rewrite/remove, re-gate, re-review). **A**: each

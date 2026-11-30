@@ -4,6 +4,34 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v5.1.0
+
+Fixes for the defects products reported against v5.0.0, plus two web shell seams. A product gets its own app shell and home screen without editing platform files, and local `.env*` files no longer turn the web tests red.
+
+### Changes
+
+1. **Web shell seams (#22).** `registerAppLayout(component)` and `registerHomePage(component)` in `apps/web/src/app/router/shell.tsx` (Vite), registered before `createAppRouter` like `registerAppGuard`. The layout wraps `/inicio` and every `productRoutes` entry. The Next stack keeps its `ProductShell` layout slot; its home page has no seam yet.
+2. **Web tests ignore local env files (#25, #33).** The web Vitest config sets `envDir: false`, so a `VITE_APP_NAME` in `apps/web/.env.local` no longer fails the shell tests or the pre-push `test:coverage`.
+3. **`router.test.tsx` asserts kernel invariants only (#23).** Kernel route ids by containment and a valid `staticData.access` on every route; product routes no longer break it.
+4. **Web images get the app name and locale (#26).** Both web Dockerfiles forward `VITE_APP_NAME` / `VITE_LOCALE` (Next: `NEXT_PUBLIC_APP_NAME` / `NEXT_PUBLIC_LOCALE`). A Vite plugin fills an unset or empty value in `index.html` from `shared/config/app-defaults.ts`, so no image serves a raw `%VITE_…%`. `docs/dev/deploy.md` lists both args.
+5. **Stylesheet resets are layered (#21).** The hand-written resets in `src/app/styles.css` sit in `@layer base`, so Tailwind v4 margin utilities apply. `styles.test.ts` fails on an unlayered universal-selector rule or an `@source` that does not resolve.
+6. **`.ca-plans` `@source` depth (#20).** The docs now give `@source "../../../../.ca-plans";` (repo root, from `src/app/styles.css`); v5.0.0 gave one level short.
+7. **Proposal titles read as names (#24).** `Proposals/<Run label>/AC-<nn> · <screen> · <state>`, with the label from a `Label:` line in the brief. `Design:` and `Design ref:` cite `.ca-plans/<slug>/design/proposal.stories.tsx` (`#AC-<nn>`).
+8. **Catalog entry tags are lightweight (#19).** `cut-entry-tags.mjs` no longer annotates them, so `git describe --tags` (what copier records as `_commit`) yields the annotated `vX.Y.Z` on a shared commit. `pnpm platform status` warns on a `_commit` that is not a version tag; `template-update` and `template-updater` check `_commit` after each cycle.
+9. **`advisory detect` ignores comments (#29).** A pattern that matches only inside a TS/JS comment no longer reports "affected".
+10. **`module add` works in a worktree (#30).** The contract step gets placeholder env for any missing variable; nothing is written to disk.
+11. **`identity/single-tenant` 3.1.3, tests only (#28, #32).** Specs cover the master bootstrap seed's idempotence (one master row, a changed password survives a second run) and the reset-password outcome (old password 401, new 200). No behavior change.
+12. **Harness text.** `platform-feedback` has no per-task filing cap; findings with one root cause are one issue (#31). The `testing` skill homes module-specific api e2e specs in `apps/api/src/modules/<name>/__e2e__/` (#27).
+
+### Child migration steps (copier update from v5.0.0)
+
+1. If `.copier-answers.yml` records `_commit: catalog/<entry>@x.y.z`, rewrite it to the `vX.Y.Z` you updated to (#19).
+2. If the app stylesheet has `@source "../../../.ca-plans";`, make it `@source "../../../../.ca-plans";`.
+3. Move any unlayered resets the product added to `src/app/styles.css` into `@layer base`.
+4. Open UI runs: add a `Label:` line to the brief and retitle the proposal stories to `Proposals/<Run label>/…`.
+5. If the product edited `router.test.tsx` to admit its routes, take the template version.
+6. A product that wrapped its screens in a pathless layout inside `productRoutes` may move that shell to `registerAppLayout`.
+
 ## v5.0.0
 
 The Design System now lives in the repo: Markdown brand book and one `.md` per component, rendered by Storybook, instead of a generated bundle on a designer's canvas. Every UI run shows its new screens as Storybook proposals at the brief gate, built from the product's real components. Products with a UI kit must add the component docs before `pnpm test` is green again.

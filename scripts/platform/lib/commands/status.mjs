@@ -6,7 +6,7 @@ import { fetchRemoteAdvisories } from "../advisory-feed.mjs"
 import { computePending, loadAdvisories, readLedger } from "../advisories.mjs"
 import { advisoryIdDate, ageDays, isOverdue } from "../cadence.mjs"
 import { EXIT_CODES } from "../exit-codes.mjs"
-import { readLock } from "../lock.mjs"
+import { hasVendoredEntries, readLock } from "../lock.mjs"
 import {
   computeTemplateStatus,
   formatTemplateStatus,
@@ -135,7 +135,8 @@ export function collectStatus({
       { templateVersion }
     )
     advisories = {
-      noLock,
+      // The adopt nudge only makes sense when a vendored entry exists to be registered.
+      noLock: noLock && hasVendoredEntries(cwd),
       pending: pending.map((a) => toStatusAdvisory(a, now)),
     }
   } catch (err) {

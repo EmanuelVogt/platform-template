@@ -11,7 +11,10 @@ import {
   loadAdvisories,
   readLedger,
 } from "../../scripts/platform/lib/advisories.mjs"
-import { readLock } from "../../scripts/platform/lib/lock.mjs"
+import {
+  hasVendoredEntries,
+  readLock,
+} from "../../scripts/platform/lib/lock.mjs"
 import {
   parseInstalledVersion,
   readTemplateOrigin,
@@ -36,6 +39,7 @@ try {
   // child; without this file the project cannot be the child ADV-02 talks about.
   const isChild = existsSync(copierAnswersPath)
   const lockPath = join(projectDir, ".platform-modules.lock")
+  // A child with no vendored entry has nothing to adopt, so the nudge would be unsatisfiable.
   // `readLock` normalizes a missing file to the same `{ modules: {} }` shape as a lock that
   // is present but genuinely empty — the two are indistinguishable once parsed, so the
   // distinction has to be made here, against the filesystem, before that normalization.
@@ -60,7 +64,7 @@ try {
     .filter((advisory) => advisory.module === "kernel")
     .map(formatAdvisory)
   const entryLines =
-    isChild && noLock && lockFileMissing
+    isChild && noLock && lockFileMissing && hasVendoredEntries(projectDir)
       ? ["no .platform-modules.lock — run platform module adopt"]
       : pending
           .filter((advisory) => advisory.module !== "kernel")

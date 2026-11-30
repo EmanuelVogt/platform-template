@@ -607,6 +607,9 @@ test("status --json reporta advisory de kernel pendente sem quebrar o shape exis
     "utf8"
   )
   writeKernelAdvisory(cwd)
+  mkdirSync(path.join(cwd, "apps", "api", "src", "modules", "alpha"), {
+    recursive: true,
+  })
 
   const { result: exitCode, output } = await captureOutput("stdout", () =>
     run(["status", "--json"], {
@@ -767,6 +770,10 @@ test("status --json surfaces the feed error and still prints template/modules/ad
     "utf8"
   )
 
+  mkdirSync(path.join(cwd, "apps", "api", "src", "modules", "alpha"), {
+    recursive: true,
+  })
+
   const { output } = await captureOutput("stdout", () =>
     run(["status", "--json"], {
       cwd,
@@ -781,6 +788,28 @@ test("status --json surfaces the feed error and still prints template/modules/ad
   assert.match(status.template.feedError, /offline/)
   assert.deepEqual(status.template.behind, ["v2.1.0"])
   assert.deepEqual(status.advisories, { noLock: true, pending: [] })
+})
+
+test("status sem lock e sem entry vendorizada não manda rodar module adopt", async () => {
+  const cwd = mkdtempSync(path.join(tmpdir(), "cli-status-"))
+  writeFileSync(
+    path.join(cwd, ".copier-answers.yml"),
+    "_src_path: gh:EmanuelVogt/platform-template\n_commit: v2.0.0\n",
+    "utf8"
+  )
+
+  const { output } = await captureOutput("stdout", () =>
+    run(["status"], { cwd, fetchTags: () => ["v2.0.0"] })
+  )
+  assert.doesNotMatch(output, /module adopt/)
+
+  mkdirSync(path.join(cwd, "apps", "api", "src", "modules", "alpha"), {
+    recursive: true,
+  })
+  const withEntry = await captureOutput("stdout", () =>
+    run(["status"], { cwd, fetchTags: () => ["v2.0.0"] })
+  )
+  assert.match(withEntry.output, /module adopt/)
 })
 
 test("status (texto) mostra a falha do feed sem derrubar o resto da saída (spec edge case)", async () => {

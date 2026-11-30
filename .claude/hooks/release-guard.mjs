@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // PreToolUse(Bash), template repository only: a `vX.Y.Z` tag is cut by
-// `release.yml` after the full gate, never by hand — so "the tag exists" keeps
+// `template-release.yml` after the full gate, never by hand — so "the tag exists" keeps
 // meaning "the gate was green". Blocks creating such a tag, pushing one
 // (`--tags`, `--follow-tags`, `refs/tags/`, a `vX.Y.Z` refspec) and
 // `gh release create`, pointing at the `template-release` skill. Listing,
@@ -95,11 +95,11 @@ const found = segments(command).map(violation).find(Boolean)
 if (!found) process.exit(0)
 
 process.stderr.write(
-  `${found} blocked — in the template a vX.Y.Z tag and its GitHub Release are cut only by release.yml, after the full gate.
+  `${found} blocked — in the template a vX.Y.Z tag and its GitHub Release are cut only by template-release.yml, after the full gate.
 
 Release instead (skill \`template-release\`):
-  pnpm platform release --push    # preflight, push main, dispatch release.yml for HEAD
-  gh run list --workflow=release.yml
+  pnpm platform release --push    # preflight, push main, dispatch template-release.yml for HEAD
+  gh run list --workflow=template-release.yml
 `
 )
 process.exit(2)

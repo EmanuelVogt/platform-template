@@ -19,4 +19,4 @@ Rules specific to this repository:
   `dependsOn` (`module-boundaries.spec.ts`, RULE C).
 - A fix in `catalog/**` without a matching advisory is not accepted (commit-msg hook).
 - A change the product should receive = semver tag, cut through the `template-release` skill
-  (`pnpm platform release --push`; the tag itself is only ever cut by `release.yml`).
+  (`pnpm platform release --push`; the tag itself is only ever cut by `template-release.yml`).

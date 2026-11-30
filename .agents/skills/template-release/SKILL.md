@@ -1,13 +1,13 @@
 ---
 name: template-release
-description: Cut a new platform-template version — decide the semver, write the changelog section products read on `copier update`, then `pnpm platform release --push`, which dispatches `release.yml` to gate and tag that exact commit. Template repository only. Use when the user asks to release, cut, tag or publish a template version ("lança uma release", "nova tag", "publica a versão", "release do template"), or when a change products should receive has landed on main untagged.
+description: Cut a new platform-template version — decide the semver, write the changelog section products read on `copier update`, then `pnpm platform release --push`, which dispatches `template-release.yml` to gate and tag that exact commit. Template repository only. Use when the user asks to release, cut, tag or publish a template version ("lança uma release", "nova tag", "publica a versão", "release do template"), or when a change products should receive has landed on main untagged.
 ---
 
 # Template Release
 
 A version is one changelog section plus one CI run. Nothing is frozen, nothing is
 leased: the run gates the commit it was given and tags **that** commit, so `main` keeps
-moving while it runs. The tag and the GitHub Release are cut only by `release.yml` —
+moving while it runs. The tag and the GitHub Release are cut only by `template-release.yml` —
 the `release-guard` hook blocks a hand-made `vX.Y.Z` tag, a tag push and
 `gh release create`.
 
@@ -16,7 +16,7 @@ the `release-guard` hook blocks a hand-made `vX.Y.Z` tag, a tag push and
 Every change a product should receive becomes a semver tag. A change reaches the product
 when it touches a path **outside** `copier.yml`'s `_exclude` (kernel, `.claude/`,
 `.agents/`, `docs/dev/`, root configs, `ci.yml`…). A change confined to `catalog/`,
-`docs/platform/`, `scripts/platform/__tests__/`, `release.yml` or other excluded paths
+`docs/platform/`, `scripts/platform/__tests__/`, `template-release.yml` or other excluded paths
 ships nothing to products — no version for it alone.
 
 ## Steps
@@ -53,9 +53,9 @@ ships nothing to products — no version for it alone.
 
 4. **Dispatch:** `pnpm platform release --push`. It refuses off `main`, on a dirty tree,
    when the tag already exists or the preflight fails; then pushes `main` (only with
-   `--push`) and runs `gh workflow run release.yml -f sha=<HEAD>`. No argument: the
+   `--push`) and runs `gh workflow run template-release.yml -f sha=<HEAD>`. No argument: the
    version is always the changelog's top section.
-5. **Watch:** `gh run list --workflow=release.yml --limit 1`, then `gh run watch <id>`
+5. **Watch:** `gh run list --workflow=template-release.yml --limit 1`, then `gh run watch <id>`
    (or a `shell-runner`). Green ends with the tag and the Release on origin —
    `git ls-remote --tags origin vX.Y.Z` is the proof.
 6. **Report** to the user: version, tagged commit, run URL and its job count, the Release
@@ -76,6 +76,6 @@ ships nothing to products — no version for it alone.
 - Running the workflow from the Actions tab with an empty `sha` releases `main`'s head —
   the same gate and the same preflight apply.
 - Catalog entry tags (`catalog/<name>[-<variant>]@x.y.z`, AD-040) need no manual step: the
-  `tag` job of `release.yml` cuts every missing one on the release commit, right after
+  `tag` job of `template-release.yml` cuts every missing one on the release commit, right after
   `vX.Y.Z` (`scripts/platform/cut-entry-tags.mjs`); a re-run skips those that exist.
 - A product never runs this: `pnpm platform release` refuses without `catalog/`.

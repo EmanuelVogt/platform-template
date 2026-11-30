@@ -6,12 +6,12 @@ import { fileURLToPath } from "node:url"
 import { parse as parseYaml } from "yaml"
 
 // GT10 — a v2.4.0 saiu com um defeito que só afetava `web_stack=next` enquanto a
-// própria corrida de release reportava 8/8 verde: o release.yml nunca rodava
+// própria corrida de release reportava 8/8 verde: o template-release.yml nunca rodava
 // `template:smoke` e o `catalog:check` dele não tinha a dimensão `web_stack`,
 // embora o ci.yml tivesse as duas coisas.
 //
 // O guard é a invariante, não a lista que ele avalia hoje: todo comando que o
-// ci.yml roda num `push: main` tem de ser rodado por um job do release.yml que
+// ci.yml roda num `push: main` tem de ser rodado por um job do template-release.yml que
 // **gateia a tag** — e toda dimensão de matriz que o ci.yml declara tem de existir
 // no job homônimo do release. Assim um check acrescentado ao CI amanhã não some
 // do release em silêncio.
@@ -20,7 +20,7 @@ import { parse as parseYaml } from "yaml"
 //
 //  1. Só se exigem comandos `pnpm`/`pipx`. O que o ci.yml roda como shell cru é
 //     encanamento do próprio workflow (o job `detect` decide se o checkout é o
-//     template ou um filho); o release.yml responde a mesma pergunta pelo job
+//     template ou um filho); o template-release.yml responde a mesma pergunta pelo job
 //     `marker`. Exigir aquele texto seria exigir que os dois workflows fossem o
 //     mesmo arquivo, não que certificassem o mesmo.
 //
@@ -32,7 +32,10 @@ import { parse as parseYaml } from "yaml"
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.join(TESTS_DIR, "../../..")
 const CI_PATH = path.join(ROOT_DIR, ".github/workflows/ci.yml")
-const RELEASE_PATH = path.join(ROOT_DIR, ".github/workflows/release.yml")
+const RELEASE_PATH = path.join(
+  ROOT_DIR,
+  ".github/workflows/template-release.yml"
+)
 
 const RELEASE_TERMINAL_JOB = "tag"
 const PULL_REQUEST_ONLY_PATTERN = /github\.event_name\s*==\s*'pull_request'/
@@ -106,7 +109,7 @@ function matrixDimensions(jobs, jobName) {
   return matrix ? Object.keys(matrix).sort() : null
 }
 
-// Para todo job do ci.yml que declara matriz, o job homônimo do release.yml
+// Para todo job do ci.yml que declara matriz, o job homônimo do template-release.yml
 // (`catalog`/`smoke` nomeiam a mesma coisa nos dois arquivos) tem de declarar ao
 // menos as mesmas dimensões — e tem de gatear a tag.
 function findMissingMatrixDimensions(ciJobs, releaseJobs) {
@@ -128,7 +131,7 @@ function findMissingMatrixDimensions(ciJobs, releaseJobs) {
 const ci = readWorkflow(CI_PATH)
 const release = readWorkflow(RELEASE_PATH)
 
-test("GT10: a premissa do guard continua válida — há job de matriz com web_stack no ci.yml e `tag` gateia jobs no release.yml", () => {
+test("GT10: a premissa do guard continua válida — há job de matriz com web_stack no ci.yml e `tag` gateia jobs no template-release.yml", () => {
   const withWebStack = Object.keys(ci.jobs).filter((name) =>
     matrixDimensions(ci.jobs, name)?.includes("web_stack")
   )
@@ -140,7 +143,7 @@ test("GT10: a premissa do guard continua válida — há job de matriz com web_s
   const gating = jobsGatingTag(release.jobs)
   assert.ok(
     gating.has(RELEASE_TERMINAL_JOB),
-    `release.yml não tem job "${RELEASE_TERMINAL_JOB}" — o job terminal foi renomeado?`
+    `template-release.yml não tem job "${RELEASE_TERMINAL_JOB}" — o job terminal foi renomeado?`
   )
   assert.ok(
     gating.size > 1,
@@ -153,7 +156,7 @@ test("GT10: a premissa do guard continua válida — há job de matriz com web_s
   )
 })
 
-test("GT10: todo comando que o ci.yml roda em push:main também é rodado por um job do release.yml que gateia a tag", () => {
+test("GT10: todo comando que o ci.yml roda em push:main também é rodado por um job do template-release.yml que gateia a tag", () => {
   const missing = findMissingCommands(ci.jobs, release.jobs)
   assert.deepEqual(
     missing,
@@ -162,19 +165,19 @@ test("GT10: todo comando que o ci.yml roda em push:main também é rodado por um
   )
 })
 
-test("GT10: toda dimensão de matriz declarada no ci.yml existe no job homônimo do release.yml", () => {
+test("GT10: toda dimensão de matriz declarada no ci.yml existe no job homônimo do template-release.yml", () => {
   const missing = findMissingMatrixDimensions(ci.jobs, release.jobs)
   assert.deepEqual(
     missing,
     [],
-    `release.yml não declara dimensão(ões) de matriz que o job homônimo do ci.yml declara: ${missing.join(", ")}`
+    `template-release.yml não declara dimensão(ões) de matriz que o job homônimo do ci.yml declara: ${missing.join(", ")}`
   )
 })
 
 // --- prova vermelha: o guard detecta de fato as três formas de o release ficar
 // para trás, em vez de passar por construção sobre os arquivos de hoje.
 
-test("GT10 prova vermelha: remover um comando exigido de um job do release.yml é pego", () => {
+test("GT10 prova vermelha: remover um comando exigido de um job do template-release.yml é pego", () => {
   const required = [...requiredCommands(ci.jobs)]
   assert.ok(required.length > 0, "nenhum comando exigido para a prova")
   const commandToDrop = required[0]
@@ -188,11 +191,11 @@ test("GT10 prova vermelha: remover um comando exigido de um job do release.yml �
 
   assert.ok(
     findMissingCommands(ci.jobs, mutated).includes(commandToDrop),
-    `remover "${commandToDrop}" de todo job do release.yml não deixou a paridade de comandos vermelha`
+    `remover "${commandToDrop}" de todo job do template-release.yml não deixou a paridade de comandos vermelha`
   )
 })
 
-test("GT10 prova vermelha: remover uma dimensão de matriz de um job do release.yml é pego", () => {
+test("GT10 prova vermelha: remover uma dimensão de matriz de um job do template-release.yml é pego", () => {
   const [jobName, dimension] = (() => {
     for (const name of Object.keys(ci.jobs)) {
       const dims = matrixDimensions(ci.jobs, name)
@@ -203,7 +206,7 @@ test("GT10 prova vermelha: remover uma dimensão de matriz de um job do release.
   assert.ok(jobName, "nenhum job com matriz para a prova")
   assert.ok(
     release.jobs[jobName]?.strategy?.matrix?.[dimension],
-    `o job "${jobName}" do release.yml não tem a dimensão "${dimension}" — a correção está no lugar?`
+    `o job "${jobName}" do template-release.yml não tem a dimensão "${dimension}" — a correção está no lugar?`
   )
 
   const mutated = structuredClone(release.jobs)

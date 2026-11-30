@@ -14,9 +14,9 @@ export const RELEASE_USAGE = [
   "",
   "  --push   empurra main para a origin antes de disparar",
   "",
-  "Roda o preflight da última seção do changelog e dispara o release.yml para o",
+  "Roda o preflight da última seção do changelog e dispara o template-release.yml para o",
   "HEAD de main (`gh workflow run`). A CI roda o gate completo e corta a tag",
-  "nesse commit — nunca aqui. Acompanhe com `gh run list --workflow=release.yml`.",
+  "nesse commit — nunca aqui. Acompanhe com `gh run list --workflow=template-release.yml`.",
 ].join("\n")
 
 export function unknownReleaseFlags(options = {}) {
@@ -113,18 +113,26 @@ export async function releaseCommand({
 
   const dispatched = exec(
     "gh",
-    ["workflow", "run", "release.yml", "--ref", "main", "-f", `sha=${sha}`],
+    [
+      "workflow",
+      "run",
+      "template-release.yml",
+      "--ref",
+      "main",
+      "-f",
+      `sha=${sha}`,
+    ],
     { cwd }
   )
   if (dispatched.status !== 0) {
     log(
-      `release — \`gh workflow run release.yml\` falhou (exit ${dispatched.status}); nada foi disparado\n${dispatched.stderr.trim()}`
+      `release — \`gh workflow run template-release.yml\` falhou (exit ${dispatched.status}); nada foi disparado\n${dispatched.stderr.trim()}`
     )
     return EXIT_CODES.DISPATCH_FAILED
   }
 
   log(
-    `release — v${version} disparada para ${sha.slice(0, 7)}; a CI corta a tag quando o gate passar — acompanhe com \`gh run list --workflow=release.yml\``
+    `release — v${version} disparada para ${sha.slice(0, 7)}; a CI corta a tag quando o gate passar — acompanhe com \`gh run list --workflow=template-release.yml\``
   )
   return EXIT_CODES.OK
 }

@@ -933,7 +933,7 @@ test("status (texto) permanece byte-idêntico ao formato atual quando não há t
   )
 })
 
-test("pnpm platform release resolve para o handler registrado e dispara o release.yml", async () => {
+test("pnpm platform release resolve para o handler registrado e dispara o template-release.yml", async () => {
   const cwd = mkdtempSync(path.join(tmpdir(), "cli-release-"))
   mkdirSync(path.join(cwd, "catalog"))
   mkdirSync(path.join(cwd, "docs/dev"), { recursive: true })
@@ -964,7 +964,9 @@ test("pnpm platform release resolve para o handler registrado e dispara o releas
   assert.equal(exitCode, EXIT_CODES.OK)
   assert.deepEqual(preflightVersions, ["1.2.3"])
   assert.ok(
-    calls.includes("gh workflow run release.yml --ref main -f sha=abc1234")
+    calls.includes(
+      "gh workflow run template-release.yml --ref main -f sha=abc1234"
+    )
   )
   assert.ok(!calls.some((call) => call.startsWith("git commit")))
 })

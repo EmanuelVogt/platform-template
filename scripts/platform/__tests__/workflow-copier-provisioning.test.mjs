@@ -9,7 +9,7 @@ const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.join(TESTS_DIR, "../../..")
 const WORKFLOW_PATHS = [
   path.join(ROOT_DIR, ".github/workflows/ci.yml"),
-  path.join(ROOT_DIR, ".github/workflows/release.yml"),
+  path.join(ROOT_DIR, ".github/workflows/template-release.yml"),
 ]
 
 // Versão que TOOL-13 validou empiricamente (scripts/platform/__tests__/copier-questions.test.mjs:78,

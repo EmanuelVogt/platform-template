@@ -169,8 +169,8 @@ test("os stems de workflow excluídos são derivados do copier.yml", () => {
   const stems = excludedWorkflowStems()
   assert.deepEqual(
     [...stems].sort(),
-    ["format", "release"],
-    "hoje o `_exclude` remove release.yml e format.yml; a lista é derivada, nunca escrita à mão"
+    ["format", "template-release"],
+    "hoje o `_exclude` remove template-release.yml e format.yml; a lista é derivada, nunca escrita à mão"
   )
   assert.ok(
     !stems.has("ci"),

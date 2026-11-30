@@ -28,8 +28,8 @@ copier copy --trust gh:EmanuelVogt/platform-template ./my-product
 
 Every change products should receive becomes a semver tag. Write the version's section at
 the top of `docs/dev/template-changelog.md`, then run `pnpm platform release --push`: it runs
-the preflight, pushes `main` and dispatches `release.yml` for that commit. The tag is cut by
-`release.yml` after the full gate — never locally — and the same job publishes the GitHub
+the preflight, pushes `main` and dispatches `template-release.yml` for that commit. The tag is cut by
+`template-release.yml` after the full gate — never locally — and the same job publishes the GitHub
 Release, taking that version's changelog section as its notes. The product updates with
 `copier update` (see `docs/dev/template.md`).
 

@@ -179,13 +179,13 @@ export async function runPreflight({
   return EXIT_CODES.OK
 }
 
-// Usado por `release.yml` para a mensagem da tag anotada (`git tag -a -m`).
+// Usado por `template-release.yml` para a mensagem da tag anotada (`git tag -a -m`).
 export function preflightMessage({ version, repoRoot = process.cwd() } = {}) {
   const section = readChangelogSection(changelogPathFor(repoRoot), version)
   return sectionFirstParagraph(section)
 }
 
-// Usado por `release.yml` para as notas do GitHub Release. Não é um duplicado
+// Usado por `template-release.yml` para as notas do GitHub Release. Não é um duplicado
 // de `preflightMessage`: a tag anotada leva só o primeiro parágrafo, o Release
 // leva a seção inteira — inclusive "### Child migration steps".
 export function releaseNotes({ version, repoRoot = process.cwd() } = {}) {

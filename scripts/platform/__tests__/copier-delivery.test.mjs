@@ -21,17 +21,17 @@ const ROOT = path.resolve(
 const excludes = () =>
   parseYaml(readFileSync(path.join(ROOT, "copier.yml"), "utf8"))._exclude ?? []
 
-test("release.yml is excluded — template-only, tags this repo, never ships to the child", () => {
+test("template-release.yml is excluded — template-only, tags this repo, never ships to the child", () => {
   assert.ok(
-    excludes().includes(".github/workflows/release.yml"),
-    "copier.yml must exclude .github/workflows/release.yml next to catalog.yml — it only makes sense in the template repo"
+    excludes().includes(".github/workflows/template-release.yml"),
+    "copier.yml must exclude .github/workflows/template-release.yml next to catalog.yml — it only makes sense in the template repo"
   )
 })
 
 test("format.yml is excluded — template-only format gate, never ships to the child", () => {
   assert.ok(
     excludes().includes(".github/workflows/format.yml"),
-    "copier.yml must exclude .github/workflows/format.yml next to release.yml — the child inherits a working .prettierrc, not a gate"
+    "copier.yml must exclude .github/workflows/format.yml next to template-release.yml — the child inherits a working .prettierrc, not a gate"
   )
 })
 

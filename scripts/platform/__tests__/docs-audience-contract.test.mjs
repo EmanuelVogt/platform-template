@@ -150,7 +150,7 @@ test("AUD-04: nenhum arquivo rastreado fora de .specs/ cita o caminho antigo de 
 // convenção `.worktrees/<slug>` e o lock `branch-only-in-worktree.mjs` ficaram do lado do
 // filho de propósito — o que saiu foi a REGRA do checkout compartilhado.
 const TEMPLATE_ONLY_MECHANICS = [
-  "release.yml",
+  "template-release.yml",
   "shared between agents",
   "pull request",
   "origin/main",

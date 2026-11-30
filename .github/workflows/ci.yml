@@ -52,6 +52,101 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
+  images:
+    name: Images (api + web)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: [detect, unit]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/develop' &&
+      needs.detect.outputs.template != 'true'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: names
+        env:
+          APP_NAME: ${{ vars.APP_NAME }}
+          APP_LOCALE: ${{ vars.APP_LOCALE }}
+        run: |
+          echo "repo=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          {
+            echo "web_args<<EOF"
+            if [ -n "$APP_NAME" ]; then
+              echo "VITE_APP_NAME=$APP_NAME"
+              echo "NEXT_PUBLIC_APP_NAME=$APP_NAME"
+            fi
+            if [ -n "$APP_LOCALE" ]; then
+              echo "VITE_LOCALE=$APP_LOCALE"
+              echo "NEXT_PUBLIC_LOCALE=$APP_LOCALE"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: |
+            ghcr.io/${{ steps.names.outputs.repo }}-api:sha-${{ github.sha }}
+            ghcr.io/${{ steps.names.outputs.repo }}-api:staging
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
+          build-args: ${{ steps.names.outputs.web_args }}
+          tags: |
+            ghcr.io/${{ steps.names.outputs.repo }}-web:sha-${{ github.sha }}
+            ghcr.io/${{ steps.names.outputs.repo }}-web:staging
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  deploy-staging:
+    name: Deploy staging
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: images
+    steps:
+      - name: Redeploy staging
+        env:
+          DEPLOY_WEBHOOK: ${{ secrets.STAGING_DEPLOY_WEBHOOK }}
+        run: |
+          if [ -z "$DEPLOY_WEBHOOK" ]; then
+            echo "::notice::STAGING_DEPLOY_WEBHOOK is not set; skipping the deploy"
+            exit 0
+          fi
+          curl -fsS -X POST "$DEPLOY_WEBHOOK"
+      - name: Wait for staging to report this commit
+        env:
+          HEALTH_URL: ${{ vars.STAGING_HEALTH_URL }}
+        run: |
+          if [ -z "$HEALTH_URL" ]; then
+            echo "::notice::STAGING_HEALTH_URL is not set; skipping the health check"
+            exit 0
+          fi
+          for attempt in $(seq 1 30); do
+            reported="$(curl -fsS "$HEALTH_URL" | jq -r '.version // empty' || true)"
+            if [ "$reported" = "$GITHUB_SHA" ]; then
+              echo "staging reports $GITHUB_SHA"
+              exit 0
+            fi
+            echo "staging reports '${reported}', waiting for ${GITHUB_SHA} ($attempt/30)"
+            sleep 10
+          done
+          echo "::error::staging did not report ${GITHUB_SHA} in time"
+          exit 1
+
   gates:
     name: Gates
     runs-on: ubuntu-latest

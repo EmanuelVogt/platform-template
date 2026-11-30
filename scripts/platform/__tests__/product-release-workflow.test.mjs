@@ -83,6 +83,18 @@ test("publish waits (bounded) for both sha images before tagging", () => {
   )
 })
 
+test("GHCR image names are lowercased wherever the publish builds them", () => {
+  for (const name of [
+    "Wait for the images built from the release commit",
+    "Retag the images from the same digest",
+  ]) {
+    const run = stepNamed(publish, name).run
+    assert.match(run, /repo="\$\{GITHUB_REPOSITORY,,\}"/, name)
+    assert.ok(!run.includes("${GITHUB_REPOSITORY}"), name)
+    assert.match(run, /ghcr\.io\/\$\{repo\}-/, name)
+  }
+})
+
 test("tag is pushed only when absent", () => {
   const run = stepNamed(publish, "Tag").run
   assert.match(run, /rev-parse -q --verify "refs\/tags\/\$\{VERSION\}"/)

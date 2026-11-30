@@ -1,0 +1,203 @@
+name: Release
+
+# Promoção develop -> production (`pnpm release` empurra `production`). Gate completo, tag,
+# retag das imagens já construídas pelo ci.yml, deploy de produção, GitHub Release e
+# CHANGELOG.md em develop. No template (`catalog/` presente) o preflight vira no-op.
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    outputs:
+      active: ${{ steps.gate.outputs.active }}
+      version: ${{ steps.version.outputs.version }}
+      image_sha: ${{ steps.version.outputs.image_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - id: gate
+        run: |
+          if [ -d catalog ]; then
+            echo "::notice::catalog/ present: this is the template repository, release is a no-op here"
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: HEAD must be on develop
+        if: steps.gate.outputs.active == 'true'
+        run: |
+          git fetch origin develop
+          if ! git merge-base --is-ancestor HEAD origin/develop; then
+            echo "::error::HEAD is not an ancestor of origin/develop; promote with pnpm release"
+            exit 1
+          fi
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        if: steps.gate.outputs.active == 'true'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.gate.outputs.active == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.gate.outputs.active == 'true'
+      - id: version
+        if: steps.gate.outputs.active == 'true'
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          version="$(git tag --points-at HEAD --list 'v*' | sort -V | tail -1)"
+          if [ -z "$version" ]; then
+            version="$(pnpm exec git-cliff --bumped-version --bump "$BUMP")"
+          fi
+          image_sha="$(git log -1 --format=%H HEAD -- . ':(exclude)CHANGELOG.md')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "image_sha=$image_sha" >> "$GITHUB_OUTPUT"
+          echo "::notice::releasing $version from image commit $image_sha"
+
+  suite:
+    name: Full suite
+    needs: preflight
+    if: needs.preflight.outputs.active == 'true'
+    uses: ./.github/workflows/full-suite.yml
+
+  publish:
+    name: Publish
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: [preflight, suite]
+    if: needs.preflight.outputs.active == 'true'
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+      IMAGE_SHA: ${{ needs.preflight.outputs.image_sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Wait for the images built from the release commit
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          for service in api web; do
+            image="ghcr.io/${repo}-${service}:sha-${IMAGE_SHA}"
+            for attempt in $(seq 1 60); do
+              if docker buildx imagetools inspect "$image" > /dev/null 2>&1; then
+                echo "found $image"
+                continue 2
+              fi
+              echo "waiting for $image ($attempt/60)"
+              sleep 30
+            done
+            echo "::error::$image was not published; ci.yml must finish the develop build first"
+            exit 1
+          done
+      - name: Tag
+        run: |
+          if git rev-parse -q --verify "refs/tags/${VERSION}" > /dev/null; then
+            echo "tag ${VERSION} already exists"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$VERSION" -m "$VERSION"
+            git push origin "refs/tags/${VERSION}"
+          fi
+      - name: Retag the images from the same digest
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          for service in api web; do
+            docker buildx imagetools create \
+              --tag "ghcr.io/${repo}-${service}:${VERSION}" \
+              --tag "ghcr.io/${repo}-${service}:production" \
+              "ghcr.io/${repo}-${service}:sha-${IMAGE_SHA}"
+          done
+      - name: Redeploy production
+        env:
+          DEPLOY_WEBHOOK: ${{ secrets.PRODUCTION_DEPLOY_WEBHOOK }}
+        run: |
+          if [ -z "$DEPLOY_WEBHOOK" ]; then
+            echo "::notice::PRODUCTION_DEPLOY_WEBHOOK is not set; skipping the deploy"
+            exit 0
+          fi
+          curl -fsS -X POST "$DEPLOY_WEBHOOK"
+      - name: Wait for production to report the release commit
+        env:
+          HEALTH_URL: ${{ vars.PRODUCTION_HEALTH_URL }}
+        run: |
+          if [ -z "$HEALTH_URL" ]; then
+            echo "::notice::PRODUCTION_HEALTH_URL is not set; skipping the health check"
+            exit 0
+          fi
+          for attempt in $(seq 1 30); do
+            reported="$(curl -fsS "$HEALTH_URL" | jq -r '.version // empty' || true)"
+            if [ "$reported" = "$IMAGE_SHA" ]; then
+              echo "production reports $IMAGE_SHA"
+              exit 0
+            fi
+            echo "production reports '${reported}', waiting for ${IMAGE_SHA} ($attempt/30)"
+            sleep 10
+          done
+          echo "::error::production did not report ${IMAGE_SHA} in time"
+          exit 1
+      - name: GitHub Release
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "release ${VERSION} already exists"
+            exit 0
+          fi
+          pnpm exec git-cliff --latest --strip header > "$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+      - name: Commit CHANGELOG.md to develop
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin develop
+          git checkout -B develop origin/develop
+          pnpm exec git-cliff --tag "$VERSION" --output CHANGELOG.md
+          if git diff --quiet -- CHANGELOG.md && [ -z "$(git ls-files --others --exclude-standard CHANGELOG.md)" ]; then
+            echo "CHANGELOG.md is up to date"
+            exit 0
+          fi
+          git add CHANGELOG.md
+          git commit -m "chore(release): ${VERSION}"
+          for _ in 1 2 3; do
+            if git push origin develop; then
+              exit 0
+            fi
+            git pull --rebase origin develop
+          done
+          echo "::error::could not push CHANGELOG.md to develop"
+          exit 1

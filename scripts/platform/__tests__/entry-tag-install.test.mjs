@@ -394,3 +394,33 @@ test("falha ao consultar o origin instala sem gravar campo nenhum", async () => 
   // Ausente, não `null`: não perguntamos, então não temos o que afirmar.
   assert.ok(!("entryTag" in lockOf(child).modules.alpha))
 })
+
+test("o passo contract recebe placeholders de env sem sobrescrever o ambiente nem escrever .env", async () => {
+  const origin = makeTemplateRepo({ entryTags: ["catalog/alpha@1.0.0"] })
+  const saved = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    REDIS_URL: process.env.REDIS_URL,
+  }
+  const kept = "postgresql://real:real@db.internal:5432/real"
+  delete process.env.REDIS_URL
+  process.env.DATABASE_URL = kept
+  try {
+    const { code, child, calls } = await install({
+      origin,
+      gitRef: KERNEL_TAG,
+      name: "alpha",
+    })
+    assert.equal(code, EXIT_CODES.OK)
+    const contract = calls.find(
+      ({ command, args }) => command === "pnpm" && args[0] === "contract"
+    )
+    assert.equal(contract.options.env.DATABASE_URL, kept)
+    assert.match(contract.options.env.REDIS_URL, /^redis:\/\//)
+    assert.ok(contract.options.env.NODE_ENV)
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+})

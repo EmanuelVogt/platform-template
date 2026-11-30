@@ -323,6 +323,9 @@ test("collectStatus flags an _commit that is not a vX.Y.Z tag", () => {
 
 test("collectStatus survives an unreachable remote and a missing lock", () => {
   const cwd = childFixture()
+  mkdirSync(path.join(cwd, "apps", "api", "src", "modules", "alpha"), {
+    recursive: true,
+  })
   const status = collectStatus({
     cwd,
     fetchTags: () => {

@@ -113,6 +113,12 @@ function makeKernelProjectDir({ commit, withLock = false }) {
 // Copia um fixture estático para um diretório temporário e grava `.copier-answers.yml` ali —
 // nunca commitado, pela mesma razão do comentário acima de `makeKernelProjectDir`:
 // `copier-answers-leak.test.mjs` reprova qualquer `.copier-answers.yml` rastreado no git.
+function vendorEntry(dir, name = "attachment") {
+  mkdirSync(path.join(dir, "apps", "api", "src", "modules", name), {
+    recursive: true,
+  })
+}
+
 function makeChildDir(fixtureName, { commit = "v2.0.0" } = {}) {
   const dir = mkdtempSync(
     path.join(tmpdir(), `pending-advisories-${fixtureName}-child-`)
@@ -126,7 +132,9 @@ function makeChildDir(fixtureName, { commit = "v2.0.0" } = {}) {
 }
 
 test("child real (com .copier-answers.yml) sem .platform-modules.lock: emite a linha de no-lock alinhada ao spec.md ADV-02 (sem prefixo pnpm)", () => {
-  const result = runHook({ projectDir: makeChildDir("no-lock") })
+  const dir = makeChildDir("no-lock")
+  vendorEntry(dir)
+  const result = runHook({ projectDir: dir })
   assert.equal(result.status, 0)
   const payload = JSON.parse(result.stdout)
   assert.equal(payload.hookSpecificOutput.hookEventName, "SessionStart")
@@ -134,6 +142,12 @@ test("child real (com .copier-answers.yml) sem .platform-modules.lock: emite a l
     payload.hookSpecificOutput.additionalContext,
     "no .platform-modules.lock — run platform module adopt"
   )
+})
+
+test("child real sem lock e sem nenhuma entry vendorizada: fica silencioso — não há o que adotar", () => {
+  const result = runHook({ projectDir: makeChildDir("no-lock") })
+  assert.equal(result.status, 0)
+  assert.equal(result.stdout, "")
 })
 
 test("repositório template (sem .copier-answers.yml) sem .platform-modules.lock: fica silencioso — a linha de adopt é só para um filho real", () => {
@@ -166,6 +180,7 @@ test("child real com lock ausente e nenhum advisory em disco: ainda assim emite 
     path.join(dir, "docs", "advisories", "APPLIED.md"),
     "# Advisories aplicados\n"
   )
+  vendorEntry(dir)
   const result = runHook({ projectDir: dir })
   assert.equal(result.status, 0)
   const payload = JSON.parse(result.stdout)
@@ -193,6 +208,7 @@ test("lock presente com advisory pendente: emite uma linha `ADV-… <kind> <seve
 
 test("kernel sem lock: a linha de kernel aparece mesmo sem .platform-modules.lock, antes do aviso de no-lock", () => {
   const projectDir = makeKernelProjectDir({ commit: "v2.0.0", withLock: false })
+  vendorEntry(projectDir)
   const result = runHook({ projectDir })
   assert.equal(result.status, 0)
   const payload = JSON.parse(result.stdout)

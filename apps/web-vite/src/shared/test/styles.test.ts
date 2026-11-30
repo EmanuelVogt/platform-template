@@ -47,15 +47,21 @@ describe("app stylesheet", () => {
       (match) => match[1] ?? ""
     )
 
-    for (const source of sources) {
-      const target = path.resolve(path.dirname(stylesheet), source)
-      // `.ca-plans` only exists once a run has started: a product without it
-      // stays green, but the path must still be the repo-root one.
-      if (path.basename(target) === ".ca-plans") {
-        expect(target).toBe(path.join(repoRoot, ".ca-plans"))
-      } else {
-        expect(existsSync(target), `${source} -> ${target}`).toBe(true)
-      }
-    }
+    const targets = sources.map((source) =>
+      path.resolve(path.dirname(stylesheet), source)
+    )
+    const isCaPlans = (target: string) => path.basename(target) === ".ca-plans"
+    // `.ca-plans` only exists once a run has started: a product without it
+    // stays green, but the path must still be the repo-root one.
+    const wrongCaPlans = targets.filter(
+      (target) =>
+        isCaPlans(target) && target !== path.join(repoRoot, ".ca-plans")
+    )
+    const missing = targets.filter(
+      (target) => !isCaPlans(target) && !existsSync(target)
+    )
+
+    expect(wrongCaPlans).toEqual([])
+    expect(missing).toEqual([])
   })
 })

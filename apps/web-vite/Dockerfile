@@ -2,7 +2,8 @@
 # Contexto de build = raiz do monorepo (Docker Context Path = .)
 #
 # Build estático Vite servido por nginx-unprivileged (non-root, porta 8080).
-# VITE_API_URL é cozido no build (Vite injeta em build-time) -> passar como build-arg.
+# VITE_API_URL, VITE_APP_NAME e VITE_LOCALE são cozidos no build (Vite injeta em
+# build-time) -> passar como build-arg. APP_NAME/LOCALE sem valor usam os defaults do app.
 
 FROM node:22-slim AS base
 ENV PNPM_HOME=/pnpm \
@@ -22,7 +23,11 @@ FROM base AS builder
 # que o BuildKit invalide o cache da layer quando a URL mudar (ARG solto, sem
 # referência, pode dar cache-hit e cozinhar bundle sem a env).
 ARG VITE_API_URL
-ENV VITE_API_URL=$VITE_API_URL
+ARG VITE_APP_NAME
+ARG VITE_LOCALE
+ENV VITE_API_URL=$VITE_API_URL \
+    VITE_APP_NAME=$VITE_APP_NAME \
+    VITE_LOCALE=$VITE_LOCALE
 COPY --from=pruner /app/out/json/ .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --store-dir=/pnpm/store

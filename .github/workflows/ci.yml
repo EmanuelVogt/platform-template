@@ -163,6 +163,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pipx install 'copier==9.17.2'
+      # advisory `detect` commands may call `rg`; the runner image does not ship it
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
       - run: pnpm test:scripts
       - run: pnpm catalog:lint
       - run: pnpm catalog:typecheck

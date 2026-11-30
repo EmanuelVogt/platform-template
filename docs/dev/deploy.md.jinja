@@ -134,7 +134,7 @@ staging or production.
 
 **Migrations can be silently skipped on a long-lived database.** Drizzle's migrator only
 runs entries whose timestamp is greater than the last applied one. If a migration lands on
-`main` with a timestamp earlier than what the environment has already applied — which
+`develop` with a timestamp earlier than what the environment has already applied — which
 happens when parallel branches create migrations with the same number and get merged out
 of order — it is ignored on every boot, forever, and a redeploy does not fix it.
 

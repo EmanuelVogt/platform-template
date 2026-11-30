@@ -265,6 +265,26 @@ describe("resolveMainBranch — the default branch is detected, never assumed", 
     )
     assert.equal(resolveMainBranch({ originHead: null }), "main")
   })
+
+  test("origin/develop without origin/HEAD resolves to develop, even beside main", () => {
+    assert.equal(
+      resolveMainBranch({
+        originHead: null,
+        hasRemote: (name) => name === "develop" || name === "main",
+      }),
+      "develop"
+    )
+  })
+
+  test("a template with only main on origin resolves to main", () => {
+    assert.equal(
+      resolveMainBranch({
+        originHead: null,
+        hasRemote: (name) => name === "main",
+      }),
+      "main"
+    )
+  })
 })
 
 describe("a repo whose default branch is master", () => {

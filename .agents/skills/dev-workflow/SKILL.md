@@ -1,14 +1,14 @@
 ---
 name: dev-workflow
-description: How a change gets from idea to main in this repo — sizing a task, branches and worktrees, commit scope, where specs live, and gates. Use when creating a branch, sizing a task, opening a worktree, committing, or writing a spec.
+description: How a change gets from idea to the default branch in this repo — sizing a task, branches and worktrees, commit scope, where specs live, and gates. Use when creating a branch, sizing a task, opening a worktree, committing, or writing a spec.
 ---
 
 # Workflow: branches, worktrees, commits, specs
 
-How a change gets from idea to `main` in this repo. Code rules live in
+How a change gets from idea to the default branch in this repo. Code rules live in
 `.agents/skills/code-quality/SKILL.md`; this file is only about the mechanics around
-them. `main` here means the repo's default branch — `main` or `master`; the hooks resolve
-it (`PLATFORM_MAIN_BRANCH`, then `origin/HEAD`, then whichever of the two exists).
+them. The default branch is `develop` in a product, `main` in the template (or `master`);
+the hooks resolve it (`PLATFORM_MAIN_BRANCH`, then `origin/HEAD`, then whichever candidate exists).
 
 ## Commands (from the repo root)
 
@@ -39,7 +39,7 @@ diff any reviewer — human or agent — has to read.
 
 ## Sizing a task
 
-**Small — commit straight to `main`, no worktree.** Requires **all** of: ≤ ~5 files; one
+**Small — commit straight to the default branch, no worktree.** Requires **all** of: ≤ ~5 files; one
 area only (one `api` module **or** one `web` slice, never crossing apps); one atomic
 commit; no migration; no contract (Zod/OpenAPI) or DB schema change; trivially
 reversible.
@@ -59,24 +59,24 @@ the **versioned** `.gitignore`, so it holds on any machine for any agent. Not
 inherits) and not a sibling directory. Cursor and Claude Code use the same place.
 
 ```bash
-git worktree add .worktrees/<slug> -b <branch> main
+git worktree add .worktrees/<slug> -b <branch> <default-branch>
 git worktree move <src> <dst>     # moving an existing one
 ```
 
-**Closing a worktree:** merge locally into `main`; the run's own closeout — `.ca-plans/<feature>/`
+**Closing a worktree:** merge locally into the default branch; the run's own closeout — `.ca-plans/<feature>/`
 stays where it is, `plan.md`'s header flips to `Status: Done`, and `.ca-plans/RUNS.md` gains the
 closing entry — happens in place. **Never** move or rename the run's folder: nothing moves,
 nothing renames — a finished run is found by its `Status:` line, not by which directory it sits in.
 
-## Run artifacts live in `.ca-plans/`, on `main`
+## Run artifacts live in `.ca-plans/`, on the default branch
 
 Every run lives at `.ca-plans/<feature>/{research,plan,review}.md` (segmented runs: `plan-NN.md`)
 from Research through Done — completion is a `Status: Done` line plus a closing entry in
 `.ca-plans/RUNS.md`, never a move. Project decisions in `.ca-plans/DECISIONS.md`.
 
-**Every run artifact is born in the main checkout's `.ca-plans/` and committed to `main`
+**Every run artifact is born in the main checkout's `.ca-plans/` and committed to the default branch
 as soon as it is written** — plain docs clear the small-task bar, and untracked files on
-`main` have already been lost to another session's checkout. Never in a worktree's
+it have already been lost to another session's checkout. Never in a worktree's
 `.ca-plans/`, where they stay invisible to other sessions until the merge; the worktree
 carries code only.
 

@@ -107,6 +107,10 @@ leaks stack, SQL or paths; the `correlationId` is shown in support and toast sur
   routes (root, index redirect, authenticated pathless layout, home), `product-routes.tsx` is
   the product's extension point, `router.tsx` assembles them with default pending, not-found
   and error components. File-based routing is acceptable; `react-router-dom` is not.
+- Seams in `shell.tsx`, registered before `createAppRouter`, never by editing the file:
+  `registerAppGuard` (session guard), `registerAppLayout(component)` (shell around every
+  authenticated screen, home and `productRoutes` included; renders `<Outlet />`) and
+  `registerHomePage(component)` (replaces the `/inicio` stub, path unchanged).
 - Paths come from `shared/config/routes.ts` (`ROUTES`), never raw strings; keys are English,
   URLs pt-BR. Protected paths form an allowlist; every untrusted destination (stored intent,
   last location) is validated against it — anti open-redirect.

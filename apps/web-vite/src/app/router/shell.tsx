@@ -16,6 +16,7 @@ import { ROUTES } from "@/shared/config/routes"
 import { AppLayout } from "./app-layout"
 
 import type { QueryClient } from "@tanstack/react-query"
+import type { ComponentType } from "react"
 
 type RouterContext = { queryClient: QueryClient }
 
@@ -79,8 +80,25 @@ export const appLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "authenticated",
   staticData: { access: { kind: "authenticated" } },
-  component: AppLayout,
+  component: AppLayoutSlot,
 })
+
+let appLayout: ComponentType = AppLayout
+
+function AppLayoutSlot() {
+  const Layout = appLayout
+  return <Layout />
+}
+
+/**
+ * Ponto de extensão: o produto registra aqui a casca (menu, cabeçalho) que
+ * envolve toda tela da área logada — inclusive o início e as `productRoutes`.
+ * O componente renderiza `<Outlet />`. Registre antes de `createAppRouter`
+ * (como `registerAppGuard`); sem registro vale o `AppLayout` do template.
+ */
+export function registerAppLayout(component: ComponentType): void {
+  appLayout = component
+}
 
 export type AppGuard = (ctx: {
   queryClient: QueryClient
@@ -136,12 +154,28 @@ export function isUnauthorizedExempt(ctx: UnauthorizedContext): boolean {
   return unauthorizedExemption?.(ctx) ?? false
 }
 
+let homePage: ComponentType = HomePage
+
+function HomePageSlot() {
+  const Page = homePage
+  return <Page />
+}
+
+/**
+ * Ponto de extensão: o produto substitui aqui a tela de início (`/inicio`,
+ * `VITE_ROUTE_INICIO`), que segue dentro do layout registrado. Registre antes
+ * de `createAppRouter`; sem registro vale o `HomePage` do template.
+ */
+export function registerHomePage(component: ComponentType): void {
+  homePage = component
+}
+
 export const inicioRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: ROUTES.INICIO,
   staticData: { access: { kind: "authenticated" } },
   head: () => ({ meta: [{ title: pageTitle("Início") }] }),
-  component: HomePage,
+  component: HomePageSlot,
 })
 
 export { ErrorPage, NotFoundPage }

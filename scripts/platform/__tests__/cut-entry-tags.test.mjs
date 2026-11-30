@@ -44,7 +44,7 @@ function makeRepo() {
 const entryTags = (root) =>
   git(root, "tag", "--list", "catalog/*").split("\n").filter(Boolean).sort()
 
-test("cria a tag anotada de cada entrada, com variant no slug, no sha dado", () => {
+test("cria a tag leve de cada entrada, com variant no slug, no sha dado", () => {
   const root = makeRepo()
   try {
     const sha = git(root, "rev-parse", "HEAD")
@@ -56,9 +56,21 @@ test("cria a tag anotada de cada entrada, com variant no slug, no sha dado", () 
     assert.deepEqual(created.sort(), expected)
     assert.deepEqual(entryTags(root), expected)
     for (const tag of expected) {
-      assert.equal(git(root, "cat-file", "-t", tag), "tag")
+      assert.equal(git(root, "cat-file", "-t", tag), "commit")
       assert.equal(git(root, "rev-parse", `${tag}^{commit}`), sha)
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("git describe --tags devolve a tag vX.Y.Z do release, não a tag de entrada no mesmo commit", () => {
+  const root = makeRepo()
+  try {
+    const sha = git(root, "rev-parse", "HEAD")
+    git(root, "tag", "-a", "v1.0.0", sha, "-m", "v1.0.0")
+    cutEntryTags({ repoRoot: root, sha })
+    assert.equal(git(root, "describe", "--tags", sha), "v1.0.0")
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

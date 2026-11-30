@@ -37,6 +37,9 @@ function manifestsAt({ repoRoot, exec, sha }) {
 
 // Corta `catalog/<entrada>[-<variant>]@<versão>` em `sha` para cada entrada cuja
 // tag ainda não existe; nunca move nem reescreve uma existente — idempotente.
+// A tag da entrada é leve de propósito: `copier` grava o que `git describe --tags`
+// devolve, e no mesmo commit o `describe` prefere a tag anotada (`vX.Y.Z`) à leve.
+// Anotada, a tag de entrada (cortada depois) ganharia pela data e viraria `_commit`.
 export function cutEntryTags({
   repoRoot,
   sha,
@@ -57,7 +60,7 @@ export function cutEntryTags({
       skipped.push(tag)
       continue
     }
-    git(exec, repoRoot, ["tag", "-a", tag, sha, "-m", tag])
+    git(exec, repoRoot, ["tag", tag, sha])
     created.push(tag)
   }
   if (push && created.length > 0) {

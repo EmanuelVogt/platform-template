@@ -70,7 +70,7 @@ jobs:
           if [ -z "$version" ]; then
             version="$(pnpm exec git-cliff --bumped-version --bump "$BUMP")"
           fi
-          image_sha="$(git log -1 --format=%H HEAD -- . ':(exclude)CHANGELOG.md')"
+          image_sha="$(git log -1 --first-parent --format=%H HEAD -- . ':(exclude)CHANGELOG.md')"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "image_sha=$image_sha" >> "$GITHUB_OUTPUT"
           echo "::notice::releasing $version from image commit $image_sha"

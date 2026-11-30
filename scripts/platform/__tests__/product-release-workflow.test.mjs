@@ -60,7 +60,7 @@ test("image commit ignores the CHANGELOG.md commit pushed with GITHUB_TOKEN", ()
   const step = preflight.steps.find((entry) => entry.id === "version")
   assert.ok(
     step.run.includes(
-      "git log -1 --format=%H HEAD -- . ':(exclude)CHANGELOG.md'"
+      "git log -1 --first-parent --format=%H HEAD -- . ':(exclude)CHANGELOG.md'"
     )
   )
 })

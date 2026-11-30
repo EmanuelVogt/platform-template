@@ -4,11 +4,22 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
-## v5.1.0
+## v6.0.0
 
-Fixes for the defects products reported against v5.0.0, plus two web shell seams. A product gets its own app shell and home screen without editing platform files, and local `.env*` files no longer turn the web tests red.
+Breaking: products get a release model (issue #34). Work lands on `develop`, a push there builds the images and redeploys staging, and `pnpm release` promotes `develop` to `production`, which tags, retags the same images and redeploys production. The web image no longer bakes the API URL: it is read at container start, so the same image moves across environments. A product that deploys from `main` or sets the API URL as a build arg must follow the steps below.
 
 ### Changes
+
+1. **Branch model.** `develop` is the default branch, `production` is fast-forwarded by `pnpm release` (`scripts/promote.mjs`: previews commits and the bumped version, `--dry-run` prints only). `pnpm changelog:preview` shows the unreleased notes. The hooks and skills resolve `develop` as a default branch candidate.
+2. **Workflows.** The template's own tag workflow is now `template-release.yml` (not shipped). Products get `ci.yml` (`unit` on PR and push; on push `develop`: images `ghcr.io/<owner>/<repo>-{api,web}:sha-<commit>` + `:staging`, then the staging redeploy), `full-suite.yml` and `release.yml` (full suite, git-cliff tag `vX.Y.Z`, `:vX.Y.Z` + `:production` from the same digest, production redeploy, GitHub Release, `CHANGELOG.md` commit on `develop`). `cliff.toml` and the `git-cliff` devDependency ship with the kernel.
+3. **Web runtime env (both stacks).** `public/env.js` defines `window.__ENV__`; the container start writes it from `VITE_API_URL` (Vite) or `NEXT_PUBLIC_API_URL` (Next) and exits non-zero when it is unset. The API URL build arg is removed; `APP_NAME` / `APP_LOCALE` stay build args.
+4. **api image reports its commit.** `GIT_SHA` build arg becomes `SERVICE_VERSION`, so `/health` returns the image's commit; the deploy steps poll it.
+5. **pre-push** runs migrations → typecheck → lint → harness. `test:coverage` runs in the release full suite.
+6. **Docs.** `docs/dev/deploy.md` § Deploy flow has the stage table, variables and secrets; dev-workflow § Gates follows.
+
+### Also in this release
+
+Fixes for the defects products reported against v5.0.0, plus two web shell seams. A product gets its own app shell and home screen without editing platform files, and local `.env*` files no longer turn the web tests red.
 
 1. **Web shell seams (#22).** `registerAppLayout(component)` and `registerHomePage(component)` in `apps/web/src/app/router/shell.tsx` (Vite), registered before `createAppRouter` like `registerAppGuard`. The layout wraps `/inicio` and every `productRoutes` entry. The Next stack keeps its `ProductShell` layout slot; its home page has no seam yet.
 2. **Web tests ignore local env files (#25, #33).** The web Vitest config sets `envDir: false`, so a `VITE_APP_NAME` in `apps/web/.env.local` no longer fails the shell tests or the pre-push `test:coverage`.
@@ -26,12 +37,19 @@ Fixes for the defects products reported against v5.0.0, plus two web shell seams
 
 ### Child migration steps (copier update from v5.0.0)
 
-1. If `.copier-answers.yml` records `_commit: catalog/<entry>@x.y.z`, rewrite it to the `vX.Y.Z` you updated to (#19).
-2. If the app stylesheet has `@source "../../../.ca-plans";`, make it `@source "../../../../.ca-plans";`.
-3. Move any unlayered resets the product added to `src/app/styles.css` into `@layer base`.
-4. Open UI runs: add a `Label:` line to the brief and retitle the proposal stories to `Proposals/<Run label>/…`.
-5. If the product edited `router.test.tsx` to admit its routes, take the template version.
-6. A product that wrapped its screens in a pathless layout inside `productRoutes` may move that shell to `registerAppLayout`.
+1. Create `develop` from `main` and `production` from `develop`; set `develop` as the repository's default branch.
+2. Repository variables (all optional): `CI_RUNNER`, `IMAGE_PLATFORMS`, `APP_NAME`, `APP_LOCALE`, `STAGING_HEALTH_URL`, `PRODUCTION_HEALTH_URL`. Repository secrets: `STAGING_DEPLOY_WEBHOOK`, `PRODUCTION_DEPLOY_WEBHOOK`.
+3. Allow the repository's workflows to write packages on GHCR (Settings → Actions → Workflow permissions, and the `-api` / `-web` package access).
+4. Point the staging and production deploy at `:staging` and `:production` of the GHCR images; drop any build of `main` from the host orchestrator.
+5. Give the web container the API URL at runtime (`VITE_API_URL` or `NEXT_PUBLIC_API_URL`) and stop passing it as a build arg.
+6. Tag the current production commit `v0.1.0` (or your last version) so git-cliff computes the next bump from it.
+7. If a local `lefthook-local.yml` or script relied on `test-coverage` in the pre-push, run `pnpm test:coverage` on its own.
+8. If `.copier-answers.yml` records `_commit: catalog/<entry>@x.y.z`, rewrite it to the `vX.Y.Z` you updated to (#19).
+9. If the app stylesheet has `@source "../../../.ca-plans";`, make it `@source "../../../../.ca-plans";`.
+10. Move any unlayered resets the product added to `src/app/styles.css` into `@layer base`.
+11. Open UI runs: add a `Label:` line to the brief and retitle the proposal stories to `Proposals/<Run label>/…`.
+12. If the product edited `router.test.tsx` to admit its routes, take the template version.
+13. A product that wrapped its screens in a pathless layout inside `productRoutes` may move that shell to `registerAppLayout`.
 
 ## v5.0.0
 

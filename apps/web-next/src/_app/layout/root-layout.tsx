@@ -1,3 +1,5 @@
+import Script from "next/script"
+
 import { AppProviders } from "@/_app/providers/app-providers"
 
 import { AccessGuard } from "./access-slot"
@@ -35,6 +37,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang={resolveLocale()}>
       <body>
+        {/* URL da API vem do runtime (env.js escrito no start do container). */}
+        <Script src="/env.js" strategy="beforeInteractive" />
         <AppProviders>
           <ProductShell>
             <AccessGuard>

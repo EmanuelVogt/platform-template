@@ -1,12 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ZodError } from "zod"
 
+type RuntimeEnvWindow = { __ENV__?: Record<string, string> }
+
 describe("env", () => {
   const originalValue = process.env.NEXT_PUBLIC_API_URL
 
   afterEach(() => {
     process.env.NEXT_PUBLIC_API_URL = originalValue
+    delete (window as RuntimeEnvWindow).__ENV__
     vi.resetModules()
+  })
+
+  it("window.__ENV__ (runtime) vence o NEXT_PUBLIC_API_URL de build-time", async () => {
+    ;(window as RuntimeEnvWindow).__ENV__ = {
+      NEXT_PUBLIC_API_URL: "https://api.runtime.test",
+    }
+    const { env } = await import("./env")
+    expect(env.apiUrl).toBe("https://api.runtime.test")
   })
 
   it("expõe apiUrl a partir de NEXT_PUBLIC_API_URL no boot do vitest", async () => {

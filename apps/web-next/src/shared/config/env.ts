@@ -11,21 +11,34 @@ type RuntimeEnvWindow = {
 
 const API_URL_KEY = "NEXT_PUBLIC_API_URL"
 
+// O Turbopack propaga constantes e dobra `process.env[CHAVE_CONSTANTE]` no valor
+// do build (o placeholder do Dockerfile). Chave montada em runtime e `globalThis`
+// o impedem: o servidor lê o env do container.
+const runtimeProcessEnv = (
+  globalThis as { process: { env: Record<string, string | undefined> } }
+).process.env
+const serverKey = () => ["NEXT_PUBLIC", "API", "URL"].join("_")
+
 /**
  * Cliente: `window.__ENV__` (runtime) vence o build-time. A leitura literal é a
- * única que o Next injeta no bundle (dev via `.env`). Servidor: chave dinâmica,
- * que o Next NÃO injeta, para ler o `process.env` do container em vez do build.
+ * única que o Next injeta no bundle (dev via `.env`). Servidor: lê o env do
+ * container a cada acesso, nunca o placeholder do build.
  */
-function readApiUrl(): string | undefined {
-  if (typeof window === "undefined") return process.env[API_URL_KEY]
-  const runtime = (window as RuntimeEnvWindow).__ENV__?.[API_URL_KEY]
-  return runtime === undefined || runtime === ""
-    ? process.env.NEXT_PUBLIC_API_URL
-    : runtime
+function readApiUrl(): string {
+  const raw =
+    typeof window === "undefined"
+      ? runtimeProcessEnv[serverKey()]
+      : ((window as RuntimeEnvWindow).__ENV__?.[API_URL_KEY] ??
+        process.env.NEXT_PUBLIC_API_URL)
+  return envSchema.parse({ [API_URL_KEY]: raw === "" ? undefined : raw })
+    .NEXT_PUBLIC_API_URL
 }
 
-const parsed = envSchema.parse({ [API_URL_KEY]: readApiUrl() })
+// Falha cedo no boot; `apiUrl` relê a cada acesso (não congela no módulo).
+readApiUrl()
 
 export const env = {
-  apiUrl: parsed.NEXT_PUBLIC_API_URL,
+  get apiUrl() {
+    return readApiUrl()
+  },
 }

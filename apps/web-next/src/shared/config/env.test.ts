@@ -12,6 +12,12 @@ describe("env", () => {
     vi.resetModules()
   })
 
+  it("apiUrl relê o process.env a cada acesso no cliente sem window.__ENV__", async () => {
+    const { env } = await import("./env")
+    process.env.NEXT_PUBLIC_API_URL = "https://api.later.test"
+    expect(env.apiUrl).toBe("https://api.later.test")
+  })
+
   it("window.__ENV__ (runtime) vence o NEXT_PUBLIC_API_URL de build-time", async () => {
     ;(window as RuntimeEnvWindow).__ENV__ = {
       NEXT_PUBLIC_API_URL: "https://api.runtime.test",

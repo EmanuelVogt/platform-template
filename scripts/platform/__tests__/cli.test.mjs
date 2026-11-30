@@ -458,6 +458,17 @@ test("module add --rollback remove arquivos, lock e não afeta outros módulos",
   assert.equal(lockOf(child).modules.alpha, undefined)
 })
 
+for (const sub of ["add", "adopt", "update"]) {
+  test(`module ${sub} sem <nome> imprime o uso e sai com USAGE_ERROR, não com catálogo inacessível`, async () => {
+    const child = makeChild()
+    const { result: exitCode, output } = await captureOutput("stderr", () =>
+      run(["module", sub, "--catalog-ref", CATALOG_ROOT], { cwd: child })
+    )
+    assert.equal(exitCode, EXIT_CODES.USAGE_ERROR)
+    assert.match(output, new RegExp(`uso: pnpm platform module ${sub} <nome>`))
+  })
+}
+
 test("module adopt grava o lock sem copiar arquivos", async () => {
   const child = makeChild()
   const sentinel =

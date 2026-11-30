@@ -52,6 +52,12 @@ function updateCommand(name) {
 
 registerCommand("module", async ({ positionals, options, deps }) => {
   const [sub, name] = positionals
+  if (["add", "adopt", "update"].includes(sub) && !name) {
+    process.stderr.write(
+      `module ${sub} exige <nome>\nuso: pnpm platform module ${sub} <nome>\n`
+    )
+    return EXIT_CODES.USAGE_ERROR
+  }
   switch (sub) {
     case "add":
       return addCommand({ name, options, ...deps })

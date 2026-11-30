@@ -4,6 +4,16 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [3.1.3]
+
+### Changed
+
+- Só testes, sem mudança de comportamento: `seeds/bootstrap.int-spec.ts` cobre a idempotência do
+  bootstrap do master (duas rodadas, uma linha, senha trocada preservada).
+- Só testes, sem mudança de comportamento: `__e2e__/auth-reset-password.e2e-spec.ts` prova o
+  desfecho do reset (senha antiga 401, nova 200) e o unit do `ResetPasswordUseCase` passa a
+  conferir o hash gravado.
+
 ## [3.1.2]
 
 ### Changed

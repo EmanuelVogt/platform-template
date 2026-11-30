@@ -121,6 +121,10 @@ describe("ResetPasswordUseCase", () => {
     const t = makeDeps()
     await t.uc.execute({ token: "tok", password: "nova-senha-forte-1" })
     expect(t.users.update).toHaveBeenCalledTimes(1)
+    expect(t.hasher.hash).toHaveBeenCalledWith("nova-senha-forte-1")
+    expect(t.users.update.mock.calls[0]?.[0].props.passwordHash).toBe(
+      "argon2-new"
+    )
     expect(t.sessions.deleteAllForUser).toHaveBeenCalledWith("u-1")
     expect(t.verificationTokens.invalidateAllForUser).toHaveBeenCalledWith(
       "u-1",

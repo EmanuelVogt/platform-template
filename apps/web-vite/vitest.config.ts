@@ -5,6 +5,9 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   plugins: [react()],
+  // Nenhum `.env*` local entra nos testes: o gate não pode divergir do CI por
+  // causa do `.env.local` de quem roda (ex.: `VITE_APP_NAME` do produto).
+  envDir: false,
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

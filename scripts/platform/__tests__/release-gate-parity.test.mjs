@@ -32,6 +32,7 @@ import { parse as parseYaml } from "yaml"
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.join(TESTS_DIR, "../../..")
 const CI_PATH = path.join(ROOT_DIR, ".github/workflows/ci.yml")
+const FULL_SUITE_PATH = path.join(ROOT_DIR, ".github/workflows/full-suite.yml")
 const RELEASE_PATH = path.join(
   ROOT_DIR,
   ".github/workflows/template-release.yml"
@@ -128,7 +129,13 @@ function findMissingMatrixDimensions(ciJobs, releaseJobs) {
   return missing
 }
 
-const ci = readWorkflow(CI_PATH)
+// Os jobs da suíte completa moraram no ci.yml; hoje vêm do workflow reutilizável que o
+// ci.yml chama — a paridade cobre os dois arquivos.
+const ciWorkflow = readWorkflow(CI_PATH)
+const ci = {
+  ...ciWorkflow,
+  jobs: { ...readWorkflow(FULL_SUITE_PATH).jobs, ...ciWorkflow.jobs },
+}
 const release = readWorkflow(RELEASE_PATH)
 
 test("GT10: a premissa do guard continua válida — há job de matriz com web_stack no ci.yml e `tag` gateia jobs no template-release.yml", () => {

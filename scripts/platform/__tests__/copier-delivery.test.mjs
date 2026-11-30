@@ -35,6 +35,13 @@ test("format.yml is excluded — template-only format gate, never ships to the c
   )
 })
 
+test("full-suite.yml ships to the child (not excluded)", () => {
+  assert.ok(
+    !excludes().includes(".github/workflows/full-suite.yml"),
+    "copier.yml must NOT exclude .github/workflows/full-suite.yml — the product release calls it"
+  )
+})
+
 test("ci.yml ships to the child (not excluded)", () => {
   assert.ok(
     !excludes().includes(".github/workflows/ci.yml"),

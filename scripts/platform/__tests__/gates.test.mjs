@@ -19,6 +19,7 @@ const API_PACKAGE_JSON_PATH = path.join(ROOT_DIR, "apps/api/package.json")
 const LEFTHOOK_PATH = path.join(ROOT_DIR, "lefthook.yml")
 const LEFTHOOK_LOCAL_PATH = path.join(ROOT_DIR, "lefthook-local.yml")
 const CI_WORKFLOW_PATH = path.join(ROOT_DIR, ".github/workflows/ci.yml")
+const FULL_SUITE_PATH = path.join(ROOT_DIR, ".github/workflows/full-suite.yml")
 const CATALOG_WORKFLOW_PATH = path.join(
   ROOT_DIR,
   ".github/workflows/catalog.yml"
@@ -194,20 +195,24 @@ test("AD-027: test-coverage é o único comando do pre-push ligado a Docker", ()
   assert.deepEqual(dockerBound, ["test-coverage"])
 })
 
-test("GAT-06: ci.yml test-unit e test-coverage rodam após detect e quality", () => {
-  const { jobs } = readYaml(CI_WORKFLOW_PATH)
+test("GAT-06: full-suite.yml test-unit e test-coverage rodam após quality, e o ci.yml só o chama depois de detect", () => {
+  const { jobs } = readYaml(FULL_SUITE_PATH)
+  const caller = readYaml(CI_WORKFLOW_PATH).jobs.suite
+  assert.equal(caller.uses, "./.github/workflows/full-suite.yml")
+  assert.equal(caller.needs, "detect")
+  assert.equal(caller.if, "needs.detect.outputs.template == 'true'")
   const testUnitRuns = jobs["test-unit"].steps
     .map((step) => step.run)
     .filter(Boolean)
   const testCoverageRuns = jobs["test-coverage"].steps
     .map((step) => step.run)
     .filter(Boolean)
-  assert.deepEqual(jobs["test-unit"].needs, ["detect", "quality"])
+  assert.equal(jobs["test-unit"].needs, "quality")
   assert.deepEqual(testUnitRuns, [
     "pnpm install --frozen-lockfile",
     "pnpm test",
   ])
-  assert.deepEqual(jobs["test-coverage"].needs, ["detect", "quality"])
+  assert.equal(jobs["test-coverage"].needs, "quality")
   assert.ok(testCoverageRuns.includes("pnpm test:coverage"))
 })
 
@@ -215,19 +220,26 @@ test("CI-01: .github/workflows/catalog.yml não existe mais", () => {
   assert.equal(existsSync(CATALOG_WORKFLOW_PATH), false)
 })
 
-test("CI-02: turbo lint typecheck e pnpm test aparecem exatamente uma vez em todo ci.yml", () => {
-  const { jobs } = readYaml(CI_WORKFLOW_PATH)
-  const runs = allRunSteps(jobs)
+test("CI-02: turbo lint typecheck e pnpm test aparecem exatamente uma vez em full-suite.yml, e pnpm test uma vez no job unit do ci.yml", () => {
+  const suiteRuns = allRunSteps(readYaml(FULL_SUITE_PATH).jobs)
+  const ciRuns = allRunSteps(readYaml(CI_WORKFLOW_PATH).jobs)
   assert.equal(
-    runs.filter((run) => run === "pnpm turbo lint typecheck").length,
+    suiteRuns.filter((run) => run === "pnpm turbo lint typecheck").length,
     1
   )
-  assert.equal(runs.filter((run) => run === "pnpm test").length, 1)
+  assert.equal(suiteRuns.filter((run) => run === "pnpm test").length, 1)
+  assert.equal(
+    ciRuns.filter((run) => run === "pnpm turbo lint typecheck").length,
+    0
+  )
+  assert.equal(ciRuns.filter((run) => run === "pnpm test").length, 1)
 })
 
-test("CI-03: ci.yml pede todos os comandos que os dois workflows originais rodavam, e nenhum a mais", () => {
-  const { jobs } = readYaml(CI_WORKFLOW_PATH)
-  const runs = allRunSteps(jobs)
+test("CI-03: ci.yml e full-suite.yml pedem todos os comandos que os dois workflows originais rodavam, e nenhum a mais", () => {
+  const runs = [
+    ...allRunSteps(readYaml(CI_WORKFLOW_PATH).jobs),
+    ...allRunSteps(readYaml(FULL_SUITE_PATH).jobs),
+  ]
   const expectedCommands = [
     "pnpm turbo lint typecheck",
     "pnpm --filter api build:emit",
@@ -254,9 +266,11 @@ test("CI-03: ci.yml pede todos os comandos que os dois workflows originais rodav
   )
 })
 
-test("CI-04: ci.yml on.push.tags contém v*", () => {
+test("CI-04: ci.yml dispara em push main/develop e pull_request, nunca em tag", () => {
   const { on } = readYaml(CI_WORKFLOW_PATH)
-  assert.ok(on.push.tags.includes("v*"))
+  assert.deepEqual(on.push.branches, ["main", "develop"])
+  assert.equal(on.push.tags, undefined)
+  assert.ok("pull_request" in on)
 })
 
 test("CI-05: só o step ADV-04 carrega if de pull_request", () => {
@@ -291,7 +305,7 @@ test("CI-06: todo job que roda catalog:*, test:scripts ou template:smoke depende
 })
 
 // Sem commit marcador não há push a pular: detect roda em todo push, inclusive o
-// da tag `v*` (AD-033), e em todo pull request.
+// de `develop` (D-7), e em todo pull request.
 test("detect do ci.yml roda sempre — sem if que pule algum push", () => {
   const { jobs } = readYaml(CI_WORKFLOW_PATH)
   assert.equal(jobs.detect.if, undefined)

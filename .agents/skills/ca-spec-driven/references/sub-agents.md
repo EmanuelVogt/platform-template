@@ -83,7 +83,7 @@ user can correct the habit, not just the outcome.
 dispatching a runner, re-reading its answer and re-dispatching it at a higher tier (measured in the
 origin project: 73 of 196 worker→runner dispatches had to escalate a tier just to slice a red log).
 So the worker and the Verifier **run their own gates directly, with the log on disk** —
-`LOG=$(mktemp -t ca-run).log; <cmd> > "$LOG" 2>&1; echo exit=$?`, then `grep -n`/`tail -n 80`
+`LOG=$(mktemp "${TMPDIR:-/tmp}/ca-run.XXXXXX"); <cmd> > "$LOG" 2>&1; echo exit=$?`, then `grep -n`/`tail -n 80`
 on the log, never the whole log into context. The hop stays where the log is genuinely too big for
 the caller: the orchestrator's Build gate and the Verifier's Final gate. Navigation still goes to a
 scout when the question is open; a scoped `grep -n` inside a worker never needed one. Scout and
@@ -366,7 +366,7 @@ Verifier — cards first (`cards/worker.md`, `cards/verifier.md`), then ranged s
    scoped gate run by the worker itself → adequacy review → atomic commit → next task. A failing gate is
    fixed, never bypassed; a wrong test is reported, never silently changed.
 5. **Scoped gates only, run by you, logged to a file.**
-   `LOG=$(mktemp -t ca-run).log; <cmd> > "$LOG" 2>&1; echo exit=$?`, then `grep -n` the
+   `LOG=$(mktemp "${TMPDIR:-/tmp}/ca-run.XXXXXX"); <cmd> > "$LOG" 2>&1; echo exit=$?`, then `grep -n` the
    failing lines or `tail -n 80 "$LOG"` — never cat a whole log into your context. Quick/Full as
    `tasks.md` says, scoped to the files you touched — the
    test runner only compiles what your tests import, so a sibling's half-written file cannot fail

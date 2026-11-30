@@ -15,7 +15,7 @@ you pays for every character you return, on every turn until the end of their se
    a worktree at `.worktrees/<slug>` or the repo root when nothing is specified —, capturing the exit
    code in the same invocation, redirected straight to a log file:
    ```
-   LOG=$(mktemp -t platform-run).log
+   LOG=$(mktemp "${TMPDIR:-/tmp}/platform-run.XXXXXX") || exit 1
    set -o pipefail; <command> > "$LOG" 2>&1; EXIT=$?; echo "exit=$EXIT"
    ```
    If the command already comes with an env prefix (`DOCKER_HOST=...`), keep it. **Never** pipe

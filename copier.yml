@@ -80,6 +80,7 @@ _skip_if_exists:
   # seams de UI do produto: tema/providers do Storybook e o README do Design System
   # (URL do DS, nomenclatura do canvas) — um update não pisa na customização
   - apps/web/.storybook/preview.product.tsx
+  - apps/web/.storybook/manager.product.ts
   - docs/design/README.md
 
 _tasks:

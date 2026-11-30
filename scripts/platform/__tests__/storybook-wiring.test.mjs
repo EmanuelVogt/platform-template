@@ -41,8 +41,38 @@ test("AC-04: next — vitest.config.ts exclui stories e mantém piso 90", () => 
 test("AC-23: copier.yml mantém os seams de UI em _skip_if_exists", () => {
   const { _skip_if_exists: skipIfExists } = parseYaml(read("copier.yml"))
   assert.ok(skipIfExists.includes("apps/web/.storybook/preview.product.tsx"))
+  assert.ok(skipIfExists.includes("apps/web/.storybook/manager.product.ts"))
   assert.ok(skipIfExists.includes("docs/design/README.md"))
 })
+
+for (const stack of ["web-vite", "web-next"]) {
+  const dir = `apps/${stack}/.storybook`
+
+  test(`${stack}: preview.tsx deep-merges productParameters and tolerates a decorators-only seam`, () => {
+    const preview = read(`${dir}/preview.tsx`)
+    assert.match(preview, /mergePreviewParameters\(/)
+    assert.match(preview, /productParameters\s*=\s*\{\}/)
+    assert.match(
+      preview,
+      /import \* as productSeam from "\.\/preview\.product"/
+    )
+    assert.match(preview, /\.\.\.productDecorators/)
+    assert.match(
+      read(`${dir}/preview.product.tsx`),
+      /export const productParameters/
+    )
+  })
+
+  test(`${stack}: manager.ts applies the manager.product.ts seam`, () => {
+    const manager = read(`${dir}/manager.ts`)
+    assert.match(manager, /from "\.\/manager\.product"/)
+    assert.match(manager, /addons\.setConfig\(productManagerConfig\)/)
+    assert.match(
+      read(`${dir}/manager.product.ts`),
+      /export const productManagerConfig/
+    )
+  })
+}
 
 test("AC-23: a tabela de ownership atribui os dois seams ao produto", () => {
   const table = read("docs/dev/template.md")

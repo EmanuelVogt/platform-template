@@ -99,7 +99,7 @@ The sensor provides the empirical guarantee that the tests can actually detect r
    - Change a return value (return a wrong status code, wrong field, zero instead of a computed value)
    - Off-by-one (shift a loop bound, change a slice index)
    - Remove a required side effect (delete a method call that the spec requires)
-3. **Run the tests** that cover the mutated code — only those, using the scoped Quick or Full gate command from tasks.md, run directly with the log on disk (`LOG=$(mktemp -t ca-run).log; <cmd> > "$LOG" 2>&1; echo exit=$?`, then `grep -n`/`tail -n 80`). Never run the complete e2e/integration suite per mutation.
+3. **Run the tests** that cover the mutated code — only those, using the scoped Quick or Full gate command from tasks.md, run directly with the log on disk (`LOG=$(mktemp "${TMPDIR:-/tmp}/ca-run.XXXXXX"); <cmd> > "$LOG" 2>&1; echo exit=$?`, then `grep -n`/`tail -n 80`). Never run the complete e2e/integration suite per mutation.
 4. **Confirm the mutant is killed** (tests FAIL). Then **restore the file from HEAD**: `git checkout -- <file>`, and confirm `git status --short -- <file>` prints nothing before the next mutation.
 5. **If a mutant survives** (tests still pass after the fault), the tests are not discriminating for that behavior — add a fix task to strengthen the assertion.
 

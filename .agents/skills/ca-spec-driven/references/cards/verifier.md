@@ -33,7 +33,7 @@ the feature is P0 and whether it ran in Light Execute.
    off-by-one, drop a required side effect.
    Per mutant: **inject once → run the scoped gate once yourself → restore with
    `git checkout -- <file>`**, then confirm `git status --short -- <file>` prints nothing. Run it
-   with the log on disk — `LOG=$(mktemp -t ca-run).log; <cmd> > "$LOG" 2>&1; echo exit=$?`,
+   with the log on disk — `LOG=$(mktemp "${TMPDIR:-/tmp}/ca-run.XXXXXX"); <cmd> > "$LOG" 2>&1; echo exit=$?`,
    then `grep -n`/`tail -n 80 "$LOG"`; never cat a whole log. Exit code
    lost → read the log; never re-inject, never re-run the suite. A surviving mutant is
    a weak test → fix task. Never `stash`, never a branch or worktree operation.

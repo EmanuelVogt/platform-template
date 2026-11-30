@@ -52,7 +52,7 @@ by section, with `Read` offset/limit, never whole:
 - **You run your own gates.** Test, typecheck and lint of the files you touched go straight into
   your `Bash`, with the log on disk so it never lands whole in your context:
   ```bash
-  LOG=$(mktemp -t platform-run).log; cd <checkout> && <command> > "$LOG" 2>&1; echo exit=$?
+  LOG=$(mktemp "${TMPDIR:-/tmp}/platform-run.XXXXXX") || exit 1; cd <checkout> && <command> > "$LOG" 2>&1; echo exit=$?
   ```
   then `grep -n` the failing lines or `tail -n 80 "$LOG"`. Never cat a whole log. The
   `shell-runner` is for the orchestrator's Build gate and the Verifier's Final gate, not for yours

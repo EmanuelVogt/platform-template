@@ -35,7 +35,7 @@ only by section, with `Read` offset/limit:
 - **Every other run you do yourself** — the sensor's scoped gates, a spec-declared `probe` — with
   the log on disk:
   ```bash
-  LOG=$(mktemp -t platform-run).log; cd <checkout> && <command> > "$LOG" 2>&1; echo exit=$?
+  LOG=$(mktemp "${TMPDIR:-/tmp}/platform-run.XXXXXX") || exit 1; cd <checkout> && <command> > "$LOG" 2>&1; echo exit=$?
   ```
   then `grep -n`/`tail -n 80 "$LOG"`. Never cat a whole log.
 - Navigation is not counted here and neither are your own runs. What is budgeted is how many

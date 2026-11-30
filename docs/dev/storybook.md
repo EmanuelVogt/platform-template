@@ -63,6 +63,12 @@ proposal story and fails when one throws; with none it exits 0. Tailwind v4 does
 
 ## Product seams
 
-The product customizes Storybook through `preview.product.tsx` in the app's `.storybook/`
-folder (providers, decorators, theme), which ships as a no-op and is never overwritten by
-`copier update`. It never edits `preview.tsx` or `main.ts`.
+The product customizes Storybook through two files in the app's `.storybook/` folder, both
+no-ops, never overwritten by `copier update`. It never edits `preview.tsx`, `manager.ts` or
+`main.ts`.
+
+- `preview.product.tsx`: `productDecorators` (providers, fonts) and `productParameters`,
+  deep-merged over the template's so `docs.page` stays. Set `docs.theme` for the docs pages,
+  or `backgrounds`, `viewport`, `layout`. A seam exporting only `productDecorators` still works.
+- `manager.product.ts`: `productManagerConfig`, passed to `addons.setConfig` by `manager.ts`.
+  Set `theme` for the sidebar and toolbar.

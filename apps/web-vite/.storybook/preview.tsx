@@ -1,16 +1,28 @@
 import { mswLoader } from "msw-storybook-addon/csf3"
 
 import { ComponentDocsPage } from "./component-docs-page"
-import { productDecorators } from "./preview.product"
+import { mergePreviewParameters } from "./preview-parameters"
+import * as productSeam from "./preview.product"
 import { StoryQueryClient } from "./story-query-client"
 import { StoryRouter } from "./story-router"
 import "../src/app/styles.css"
 
-import type { Preview } from "@storybook/react-vite"
+import type { Parameters, Preview } from "@storybook/react-vite"
+
+// A seam written before `productParameters` existed exports decorators only.
+const { productDecorators, productParameters = {} } = productSeam as Omit<
+  typeof productSeam,
+  "productParameters"
+> & {
+  productParameters?: Parameters
+}
 
 const preview: Preview = {
   tags: ["autodocs"],
-  parameters: { docs: { page: ComponentDocsPage } },
+  parameters: mergePreviewParameters(
+    { docs: { page: ComponentDocsPage } },
+    productParameters
+  ),
   loaders: [mswLoader()],
   decorators: [
     (Story, { parameters }) => (

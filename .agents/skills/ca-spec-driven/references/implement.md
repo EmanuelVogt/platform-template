@@ -135,7 +135,7 @@ Follow [coding-principles.md](coding-principles.md):
 Run the gate check command from the task definition **yourself, with the log on disk** — the log never enters your context, only the lines you ask for. This is MANDATORY — not "if applicable."
 
 ```bash
-LOG=$(mktemp -t ca-run).log; cd <checkout> && <gate command> > "$LOG" 2>&1; echo exit=$?
+LOG=$(mktemp "${TMPDIR:-/tmp}/ca-run.XXXXXX"); cd <checkout> && <gate command> > "$LOG" 2>&1; echo exit=$?
 grep -n "FAIL\|✕\|error TS" "$LOG"   # or: tail -n 80 "$LOG"
 ```
 

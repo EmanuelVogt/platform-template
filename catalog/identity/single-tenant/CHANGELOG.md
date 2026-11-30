@@ -4,6 +4,13 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [3.1.3]
+
+### Changed
+
+- Só testes, sem mudança de comportamento: `seeds/bootstrap.int-spec.ts` cobre a idempotência do
+  bootstrap do master (duas rodadas, uma linha, senha trocada preservada).
+
 ## [3.1.2]
 
 ### Changed

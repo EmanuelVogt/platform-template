@@ -14,7 +14,11 @@ const REGEN_COMMAND = "pnpm design:catalog"
 const CATALOG_PATH = "docs/design/catalog.md"
 const GROUPS = ["UI", "Widgets", "Layouts"]
 const TITLE_PATTERN = /\btitle:\s*(["'`])((?:UI|Widgets|Layouts)\/[^"'`$\n]+)\1/
-const JSDOC_BEFORE_EXPORT = /\/\*\*([\s\S]*?)\*\/\s*export\b/
+// A JSDoc body may not contain `*/`, so a match never spans two comments. The tail
+// is either `export` or a bare declaration, captured by name for the export-list check.
+const JSDOC_BEFORE_DECLARATION =
+  /\/\*\*((?:(?!\*\/)[\s\S])*?)\*\/\s*(export\b|(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*))/g
+const EXPORT_LIST = /^export\s*\{([^}]*)\}/gm
 
 function listStoryFiles(dir) {
   return readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -48,7 +52,23 @@ function storyExports(source) {
 
 function summaryOf(componentFile) {
   if (!existsSync(componentFile)) return ""
-  const match = JSDOC_BEFORE_EXPORT.exec(readFileSync(componentFile, "utf8"))
+  const source = readFileSync(componentFile, "utf8")
+  const listed = new Set(
+    [...source.matchAll(EXPORT_LIST)].flatMap((list) =>
+      list[1]
+        .split(",")
+        .map((item) =>
+          item
+            .trim()
+            .split(/\s+as\s+/)[0]
+            .trim()
+        )
+        .filter(Boolean)
+    )
+  )
+  const match = [...source.matchAll(JSDOC_BEFORE_DECLARATION)].find(
+    (candidate) => candidate[3] === undefined || listed.has(candidate[3])
+  )
   if (!match) return ""
   const firstLine = match[1]
     .split("\n")

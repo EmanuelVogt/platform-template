@@ -189,3 +189,58 @@ test("the CLI exits 1 and names the command when --check finds entries without a
   assert.equal(result.status, 1)
   assert.match(result.stderr, /pnpm design:catalog/)
 })
+
+function summaryLine(root, title) {
+  run(root, ["--app", APP])
+  const catalog = readFileSync(path.join(root, CATALOG), "utf8")
+  return catalog.split("\n").find((line) => line.includes(`**${title}**`))
+}
+
+test("a JSDoc on a non-exported declaration never leaks into the summary of a later exported one", () => {
+  const root = fixtureRepo({
+    [`${APP}/src/shared/ui/tooltip/tooltip.stories.tsx`]: `export default { title: "UI/Tooltip" }\nexport const Default = {}\n`,
+    [`${APP}/src/shared/ui/tooltip/tooltip.tsx`]: `/** Internal helper. */
+function helper() {}
+
+/** Other. */
+export function TooltipContent() {}
+`,
+  })
+
+  const line = summaryLine(root, "UI/Tooltip")
+
+  assert.match(line, / · Other\. · /)
+  assert.doesNotMatch(line, /Internal helper/)
+})
+
+test("a JSDoc on a declaration exported through an export list becomes the summary", () => {
+  const root = fixtureRepo({
+    [`${APP}/src/shared/ui/tooltip/tooltip.stories.tsx`]: `export default { title: "UI/Tooltip" }\nexport const Default = {}\n`,
+    [`${APP}/src/shared/ui/tooltip/tooltip.tsx`]: `/** Hover hint. */
+function Tooltip() {}
+
+function Other() {}
+
+export { Tooltip, Other as Alias }
+`,
+  })
+
+  const line = summaryLine(root, "UI/Tooltip")
+
+  assert.match(line, / · Hover hint\. · stories:/)
+})
+
+test("a JSDoc on a declaration absent from every export list yields no summary", () => {
+  const root = fixtureRepo({
+    [`${APP}/src/shared/ui/tooltip/tooltip.stories.tsx`]: `export default { title: "UI/Tooltip" }\nexport const Default = {}\n`,
+    [`${APP}/src/shared/ui/tooltip/tooltip.tsx`]: `/** Private. */
+function helper() {}
+
+export { Tooltip }
+`,
+  })
+
+  const line = summaryLine(root, "UI/Tooltip")
+
+  assert.doesNotMatch(line, /Private/)
+})

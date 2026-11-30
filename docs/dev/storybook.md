@@ -57,8 +57,9 @@ Rule `platform/no-raw-ui` flags raw `button`, `input`, `select`, `textarea` and 
 A UI run drafts its screens in `.ca-plans/<slug>/design/proposal.stories.tsx`, listed under
 `Proposals/` (no `.ca-plans`, no entries, no error). `pnpm design:proposals` renders every
 proposal story and fails when one throws; with none it exits 0. Tailwind v4 does not scan
-`.ca-plans`: add `@source "../../../.ca-plans";` to the app's stylesheet, with the path
-relative to it, or proposal classes are missing.
+`.ca-plans`: add `@source "../../../../.ca-plans";` (the repo-root folder, from
+`src/app/styles.css`) to the app's stylesheet, or proposal classes are missing.
+`src/shared/test/styles.test.ts` fails on a wrong path.
 
 ## Product seams
 

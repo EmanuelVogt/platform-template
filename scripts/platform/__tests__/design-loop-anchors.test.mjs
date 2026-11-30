@@ -46,7 +46,7 @@ const AC08 = {
     "`platform/no-raw-ui`",
     "`pnpm design:proposals`",
     "## Foundation run",
-    '`@source "../../../.ca-plans"`',
+    '`@source "../../../../.ca-plans"`',
   ],
   [`${LOOP}/references/proposal.md`]: [
     "`Proposals/<slug>/AC-<nn> · <screen> · <state>`",
@@ -145,7 +145,7 @@ const AC11 = {
     "`pnpm design:catalog`",
     "`pnpm design:proposals`",
     "`Proposals/<slug>/AC-<nn> · <screen> · <state>`",
-    '`@source "../../../.ca-plans";`',
+    '`@source "../../../../.ca-plans";`',
     "carries a `play`",
     "Interactions panel",
   ],

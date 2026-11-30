@@ -53,4 +53,4 @@ Until then a proposal may use raw HTML/CSS.
 
 A product customizes Storybook only through `.storybook/preview.product.tsx` and the brand
 book, never by editing platform files. Tailwind v4 needs
-`@source "../../../.ca-plans"` for proposal classes: [storybook.md](../../../docs/dev/storybook.md).
+`@source "../../../../.ca-plans"` for proposal classes: [storybook.md](../../../docs/dev/storybook.md).

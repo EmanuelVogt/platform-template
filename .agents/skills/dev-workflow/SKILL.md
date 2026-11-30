@@ -126,16 +126,19 @@ and fails on the first failing step. Coverage runs in the release full suite, no
 Self-installs on `pnpm install` (`prepare` script). Emergency escape: `git push --no-verify`
 (the prod build still typechecks).
 
-**CI.** `.github/workflows/ci.yml` — a single workflow that runs: `quality` (lint + typecheck +
-builds) / `test-unit` (api + web) / `test-coverage` (api integration + e2e, testcontainers) for
-every push and PR, plus `detect` (checks if `catalog/` exists) <!-- audience-contract: catalog/ — names what the CI `detect` job checks for; absent by design in a generated product -->
+**CI.** `.github/workflows/ci.yml` runs `unit` (`pnpm test`) on every PR and push; on push to
+`develop` it then builds both images (`:sha-<commit>`, `:staging`) and redeploys staging.
+The full suite lives in `.github/workflows/full-suite.yml`: `quality` (lint + typecheck +
+builds) / `test-unit` (api + web) / `test-coverage` (api integration + e2e, testcontainers).
+`release.yml` runs it before tagging; in the template `ci.yml` calls it. `ci.yml` also has
+`detect` (checks if `catalog/` exists) <!-- audience-contract: catalog/ — names what the CI `detect` job checks for; absent by design in a generated product -->
 and the four template-only catalog jobs (`catalog:lint`, `catalog:typecheck`, `catalog:eslint`,
-`catalog:check` matrix) which are inert in a generated product. The full `build` lives in
-`quality`.
+`catalog:check` matrix), inert in a generated product.
 
 A **local commit triggers neither gate.** Run `pnpm check` before asking for review.
 
-**Deploy.** A push to `main` fires whatever hook the product's environment configures —
-push = deploy (`docs/dev/deploy.md#deploy-flow`, operational access in
-`.agents/skills/infra/SKILL.md`). An agent never pushes `main` on its own and never moves a deploy
-branch — those are the user's acts; the agent stops at the local commit and says so.
+**Deploy.** In a product, a push to `develop` = staging; `pnpm release` fast-forwards
+`production` to `develop` = full suite, tag, production
+(`docs/dev/deploy.md#deploy-flow`, operational access in `.agents/skills/infra/SKILL.md`).
+An agent never pushes the default branch on its own, never runs `pnpm release` and never
+moves a deploy branch — those are the user's acts; the agent stops at the local commit and says so.

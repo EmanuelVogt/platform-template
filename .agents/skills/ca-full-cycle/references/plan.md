@@ -45,7 +45,7 @@ Rollback: [Exclusive tasks only — the undo (down-migration, regen from the pre
 lockfile revert); when the 3-strike bound trips, the escalation hands the user this, not just the failure]
 ```
 
-**UI hook.** A task that implements a screen from the proposal adds `Design ref: Proposals/<slug>/AC-<nn>`
+**UI hook.** A task that implements a screen from the proposal adds `Design ref: .ca-plans/<slug>/design/proposal.stories.tsx#AC-<nn>`
 and `Stories: <ids>` (`UI/<Comp>`, `Widgets/<Widget>`, `Screens/<slice>/<Page>`), and its `Done
 when` lists those stories. The wave and final gates keep the coverage guard (`pnpm test`); a UI
 plan checks proposal parity: every AC with UI has a proposal story. Non-UI tasks add neither

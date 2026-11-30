@@ -16,7 +16,7 @@ conventions for agents live in the `design-loop` skill.
 
 `Design System/Overview` (one section per `docs/design/**/*.md`, README first), `UI/<Comp>`
 (`shared/ui`), `Widgets/<Widget>`, `Layouts/<Layout>` (the app shell),
-`Screens/<slice>/<Page>`, `Proposals/<slug>/AC-<nn> · <screen> · <state>`. Atomic Design is
+`Screens/<slice>/<Page>`, `Proposals/<Run label>/AC-<nn> · <screen> · <state>`. Atomic Design is
 menu vocabulary only; folders stay FSD.
 
 ## Docs model

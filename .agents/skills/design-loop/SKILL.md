@@ -33,8 +33,9 @@ Non-UI runs never read this skill.
 3. **Snapshot.** Capture one PNG per proposal story with the harness's browser tool into
    `.ca-plans/<slug>/design/AC-<nn>.png`. No browser tool: the gate shows the Storybook links
    only and says so (degraded, never blocking). The brief gate shows the PNGs.
-4. **Cite.** The brief carries a `Design: Proposals/<slug>` line and the inventory; each screen
-   task carries `Design ref: Proposals/<slug>/AC-<nn>` and `Stories:`.
+4. **Cite.** The brief carries `Design: .ca-plans/<slug>/design/proposal.stories.tsx`, a
+   `Label: <Run label>` line and the inventory; each screen task carries
+   `Design ref: .ca-plans/<slug>/design/proposal.stories.tsx#AC-<nn>` and `Stories:`.
 5. **Build.** Workers deliver the stories in `Stories:` (`UI/`, `Widgets/`, `Layouts/`,
    `Screens/<slice>/<Page>`) and the sibling `.md`, plus the catalog:
    [stories.md](references/stories.md). Checks: `pnpm test` (story coverage, `.md` coverage,

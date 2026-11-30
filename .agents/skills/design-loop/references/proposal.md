@@ -6,8 +6,10 @@ every proposal story and fails when one throws.
 
 ## Titles
 
-- `Proposals/<slug>/AC-<nn> · <screen> · <state>`: one per acceptance criterion that shows UI,
+- `Proposals/<Run label>/AC-<nn> · <screen> · <state>`: one per acceptance criterion that shows UI,
   one story per state. Overlays (dialog, popover, menu) are drawn open.
+- `<Run label>` is the brief's `Label:` line: a short human name in the product's UI language
+  ("Layout Base"), never the slug. The slug stays in the file path; citations resolve by path.
 - The same `AC-<nn>` names the PNG `.ca-plans/<slug>/design/AC-<nn>.png`.
 
 ## Compose, do not redraw

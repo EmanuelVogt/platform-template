@@ -266,6 +266,14 @@ test("CI-03: ci.yml e full-suite.yml pedem todos os comandos que os dois workflo
   )
 })
 
+test("full-suite.yml: o build do web leva NEXT_PUBLIC_API_URL placeholder (prerender do Next)", () => {
+  const { jobs } = readYaml(FULL_SUITE_PATH)
+  const step = jobs.quality.steps.find(
+    (entry) => entry.run === "pnpm turbo build --filter=web"
+  )
+  assert.equal(step.env.NEXT_PUBLIC_API_URL, "http://localhost:3000")
+})
+
 test("CI-04: ci.yml dispara em push main/develop e pull_request, nunca em tag", () => {
   const { on } = readYaml(CI_WORKFLOW_PATH)
   assert.deepEqual(on.push.branches, ["main", "develop"])

@@ -24,7 +24,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo lint typecheck
       - run: pnpm --filter api build:emit
+      # Placeholder de build: o prerender do Next exige a URL; o env.js do container a sobrescreve.
       - run: pnpm turbo build --filter=web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3000
       - run: pnpm turbo storybook:build --filter=web
       # TOOL-11: regenera o contrato e falha num diff sujo — este job não tem o
       # `if: needs.detect.outputs.template` de `gates`, então o step chega ao filho

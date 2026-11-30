@@ -45,17 +45,12 @@ test("dev-workflow's pre-push chain matches lefthook.yml's real command order", 
   const commandKeys = [...commandsBlock.matchAll(/^\s{4}([a-z-]+):\s*$/gm)].map(
     (m) => m[1]
   )
-  assert.deepEqual(commandKeys, [
-    "migrations",
-    "typecheck",
-    "test-coverage",
-    "harness",
-  ])
+  assert.deepEqual(commandKeys, ["migrations", "typecheck", "lint", "harness"])
 
   assert.match(
     read(".agents/skills/dev-workflow/SKILL.md"),
-    /`migrations`[\s\S]{0,120}?`typecheck`[\s\S]{0,120}?`test-coverage`[\s\S]{0,120}?`harness`/,
-    "dev-workflow's pre-push description must name migrations -> typecheck -> test-coverage -> harness in order"
+    /`migrations`[\s\S]{0,120}?`typecheck`[\s\S]{0,120}?`lint`[\s\S]{0,120}?`harness`/,
+    "dev-workflow's pre-push description must name migrations -> typecheck -> lint -> harness in order"
   )
 })
 

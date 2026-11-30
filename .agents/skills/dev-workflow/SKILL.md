@@ -121,8 +121,8 @@ file you didn't create signals another session in flight, not your mess to delet
 ## Gates
 
 **Pre-push (lefthook).** `git push` runs, in order, `migrations` (journal check) →
-`typecheck` (`turbo typecheck`) → `test-coverage` (`pnpm test:coverage`, all four Vitest
-projects) → `harness` (`pnpm harness:test`), and fails on the first failing step — it blocks before the Docker build.
+`typecheck` (`turbo typecheck`) → `lint` (`turbo lint`) → `harness` (`pnpm harness:test`),
+and fails on the first failing step. Coverage runs in the release full suite, not here.
 Self-installs on `pnpm install` (`prepare` script). Emergency escape: `git push --no-verify`
 (the prod build still typechecks).
 

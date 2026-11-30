@@ -304,6 +304,23 @@ test("collectStatus joins template, lock modules and pending advisories", () => 
   )
 })
 
+test("collectStatus flags an _commit that is not a vX.Y.Z tag", () => {
+  const bad = collectStatus({
+    cwd: childFixture({ commit: "catalog/attachment@3.1.1" }),
+    fetchTags: () => ["v5.0.0"],
+  })
+  assert.equal(bad.template.installed, undefined)
+  assert.match(bad.template.commitWarning, /catalog\/attachment@3\.1\.1/)
+
+  for (const commit of ["v2.0.0", "v2.0.0-3-gabc1234"]) {
+    const ok = collectStatus({
+      cwd: childFixture({ commit }),
+      fetchTags: () => ["v2.0.0"],
+    })
+    assert.equal(ok.template.commitWarning, undefined)
+  }
+})
+
 test("collectStatus survives an unreachable remote and a missing lock", () => {
   const cwd = childFixture()
   const status = collectStatus({

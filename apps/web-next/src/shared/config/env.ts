@@ -13,11 +13,15 @@ const API_URL_KEY = "NEXT_PUBLIC_API_URL"
 
 // O Turbopack propaga constantes e dobra `process.env[CHAVE_CONSTANTE]` no valor
 // do build (o placeholder do Dockerfile). Chave montada em runtime e `globalThis`
-// o impedem: o servidor lê o env do container.
-const runtimeProcessEnv = (
-  globalThis as { process: { env: Record<string, string | undefined> } }
-).process.env
+// o impedem: o servidor lê o env do container. Só o ramo do servidor toca em
+// `globalThis.process` (não existe no browser).
 const serverKey = () => ["NEXT_PUBLIC", "API", "URL"].join("_")
+
+function readServerApiUrl(): string | undefined {
+  return (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process?.env?.[serverKey()]
+}
 
 /**
  * Cliente: `window.__ENV__` (runtime) vence o build-time. A leitura literal é a
@@ -27,7 +31,7 @@ const serverKey = () => ["NEXT_PUBLIC", "API", "URL"].join("_")
 function readApiUrl(): string {
   const raw =
     typeof window === "undefined"
-      ? runtimeProcessEnv[serverKey()]
+      ? readServerApiUrl()
       : ((window as RuntimeEnvWindow).__ENV__?.[API_URL_KEY] ??
         process.env.NEXT_PUBLIC_API_URL)
   return envSchema.parse({ [API_URL_KEY]: raw === "" ? undefined : raw })

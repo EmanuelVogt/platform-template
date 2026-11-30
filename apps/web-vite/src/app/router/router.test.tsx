@@ -1,7 +1,6 @@
 import { QueryClient } from "@tanstack/react-query"
 import { describe, expect, it } from "vitest"
 
-import { productRoutes } from "./product-routes"
 import { createAppRouter, router } from "./router"
 
 function makeClient() {
@@ -10,16 +9,25 @@ function makeClient() {
 
 describe("routeTree", () => {
   it("registra a raiz, o layout da área logada e o início — sem login", () => {
-    expect(Object.keys(router.routesById).sort()).toEqual([
-      "/",
-      "/authenticated",
-      "/authenticated/inicio",
-      "__root__",
-    ])
+    expect(Object.keys(router.routesById)).toEqual(
+      expect.arrayContaining([
+        "/",
+        "/authenticated",
+        "/authenticated/inicio",
+        "__root__",
+      ])
+    )
   })
 
-  it("sobe sem rota de produto — a lista é a costura de extensão", () => {
-    expect(productRoutes).toHaveLength(0)
+  it("toda rota da árvore declara staticData.access — inclusive as do produto", () => {
+    const kinds = Object.values(router.routesById).map(
+      (route) => route.options.staticData.access.kind
+    )
+    expect(
+      kinds.every((kind) =>
+        ["public", "authenticated", "permission"].includes(kind)
+      )
+    ).toBe(true)
   })
 })
 

@@ -56,7 +56,10 @@ Coverage output: `coverage/` (gitignored; `text`, `json-summary`, `html`, `lcov`
 
 Test next to the file under test — no `__tests__`, no separate test root. The exception is the
 api's e2e layer: a test that crosses the whole app has no single file to sit next to, so it lives
-in `apps/api/test/`.
+in `apps/api/test/`. A spec that exercises an installed catalog module goes in
+`apps/api/src/modules/<name>/__e2e__/` instead (the project also globs `src/**/*.e2e-spec.ts`):
+module tokens are banned from the kernel shell, `apps/api/test/` included (RULE C of
+`module-boundaries.spec.ts`), so `apps/api/test/` holds module-agnostic specs only.
 
 ```
 apps/api/
@@ -234,7 +237,7 @@ stays the Docker-free inner loop.
 ```
 Pure rule (domain, VO, schema, helper)?        → <name>.spec.ts next to it (api) / <name>.test.ts (web)
 Repo / tx / outbox / idempotency (database)?   → <name>.int-spec.ts next to it
-End-to-end HTTP flow?                          → apps/api/test/<flow>.e2e-spec.ts (a catalog entry: api/__e2e__/)
+End-to-end HTTP flow?                          → apps/api/test/<flow>.e2e-spec.ts (module-specific: src/modules/<name>/__e2e__/)
 React component?                               → <name>.test.tsx next to it
 Public facade between modules?                 → <facade>.spec.ts (contract snapshot)
 Structural test decision (exception)?          → .ca-plans/DECISIONS.md (AD entry)

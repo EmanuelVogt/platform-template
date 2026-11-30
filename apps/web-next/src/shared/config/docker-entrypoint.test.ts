@@ -6,7 +6,10 @@ import vm from "node:vm"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-const SCRIPT = path.resolve(process.cwd(), "docker-entrypoint.sh")
+const SCRIPT = path.resolve(
+  import.meta.dirname,
+  "../../../docker-entrypoint.sh"
+)
 
 let dir: string
 let target: string

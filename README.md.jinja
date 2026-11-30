@@ -1,6 +1,6 @@
 # {{ project_name }}
 
-[![CI](https://img.shields.io/github/actions/workflow/status/{{ github_org }}/{{ github_repo }}/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/{{ github_org }}/{{ github_repo }}/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/{{ github_org }}/{{ github_repo }}/ci.yml?branch=develop&label=CI&logo=githubactions&logoColor=white)](https://github.com/{{ github_org }}/{{ github_repo }}/actions/workflows/ci.yml)
 ![TypeScript 6 strict](https://img.shields.io/badge/TypeScript-6%20strict-3178C6?logo=typescript&logoColor=white)
 ![Vitest 4](https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white)
 ![Coverage floor 90%](https://img.shields.io/badge/coverage%20floor-90%25%20every%20metric-22c55e)
@@ -27,7 +27,7 @@ Quality gates: TypeScript `strict` + `noUncheckedIndexedAccess` + `exactOptional
 `any` and `eslint-disable` are errors; Vitest 4 as the single runner over four projects
 (`api`, `api-int`, `api-e2e`, `web`) against real Postgres and Redis (testcontainers);
 coverage floor of 90 % on every metric, never lowered; pre-push runs
-`db:check:journal → typecheck → test:coverage`.
+`db:check:journal → typecheck → lint → harness`.
 
 ## Getting started
 

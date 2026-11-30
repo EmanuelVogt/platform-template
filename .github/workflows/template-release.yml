@@ -65,7 +65,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/platform/release-preflight.mjs "${{ needs.resolve.outputs.version }}"
-      # Os quatro steps abaixo são os do job `quality` do ci.yml, literalmente —
+      # Os quatro steps abaixo são os do job `quality` do full-suite.yml, literalmente —
       # release-gate-parity.test.mjs compara o texto do comando, então `pnpm check`
       # (o alias de `turbo lint typecheck`) não serviria: o gate do release tem de
       # rodar o mesmo comando, não um equivalente.
@@ -191,12 +191,12 @@ jobs:
           node-version-file: ".nvmrc"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Espelha o job `test-coverage` do ci.yml: ubuntu-latest já provê o Docker
+      # Espelha o job `test-coverage` do full-suite.yml: ubuntu-latest já provê o Docker
       # daemon do testcontainers, e test:coverage funde unit+int+e2e num processo
       # Vitest só e aplica os thresholds por glob.
       - run: pnpm test:coverage
       # release-gate-parity.test.mjs: espelha o step de shuffle do api-e2e que
-      # ci.yml roda no job test-coverage (CI-01/AC1) — sem ele o release taguearia
+      # full-suite.yml roda no job test-coverage (CI-01/AC1) — sem ele o release taguearia
       # sem provar a mesma independência de ordem que o CI exige a cada push.
       - run: pnpm test:e2e -- --sequence.shuffle
 

@@ -27,6 +27,8 @@
     "skills:sync": "node scripts/sync-agent-skills.mjs",
     "template:smoke": "node scripts/template-smoke.mjs",
     "platform": "node scripts/platform/cli.mjs",
+    "release": "node scripts/promote.mjs",
+    "changelog:preview": "git-cliff --unreleased --bump",
     "catalog:check": "node scripts/platform/catalog-check.mjs",
     "catalog:lint": "node scripts/platform/catalog-lint.mjs",
     "catalog:typecheck": "node scripts/platform/catalog-stage.mjs",
@@ -41,6 +43,7 @@
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.10",
     "concurrently": "^10.0.3",
+    "git-cliff": "^2.14.2",
     "lefthook": "^2.1.9",
     "prettier": "^3.8.3",
     "semver": "^7.8.1",

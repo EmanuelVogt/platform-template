@@ -10,6 +10,7 @@ import { useEffect } from "react"
 import { ErrorPage } from "@/pages/error/ui/error-page"
 import { HomePage } from "@/pages/home/ui/home-page"
 import { NotFoundPage } from "@/pages/not-found/ui/not-found-page"
+import { DEFAULT_APP_NAME, DEFAULT_LOCALE } from "@/shared/config/app-defaults"
 import { ROUTES } from "@/shared/config/routes"
 
 import { AppLayout } from "./app-layout"
@@ -23,17 +24,17 @@ type RouterContext = { queryClient: QueryClient }
 // lib — este acessor estreita para `string | undefined` no limite da leitura,
 // em vez de deixar o `any` vazar para quem chama.
 function readEnvString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined
+  return typeof value === "string" && value !== "" ? value : undefined
 }
 
 // Nome e idioma vêm de `VITE_APP_NAME` / `VITE_LOCALE` — sem default, o produto
 // enxerga exatamente o comportamento de hoje (pt-BR, "Platform").
 function resolveAppName(): string {
-  return readEnvString(import.meta.env.VITE_APP_NAME) ?? "Platform"
+  return readEnvString(import.meta.env.VITE_APP_NAME) ?? DEFAULT_APP_NAME
 }
 
 export function resolveLocale(): string {
-  return readEnvString(import.meta.env.VITE_LOCALE) ?? "pt-BR"
+  return readEnvString(import.meta.env.VITE_LOCALE) ?? DEFAULT_LOCALE
 }
 
 export function pageTitle(label?: string): string {

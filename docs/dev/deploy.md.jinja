@@ -37,6 +37,9 @@ the non-root `nextjs` user. Exposes port **3000**, with no nginx — the standal
 > the bundle during the Next build (`ARG` → `ENV` so Next can see it and so BuildKit
 > invalidates the cache when the URL changes). Changing the API URL requires a **front
 > rebuild** — changing the variable and restarting the container has no effect whatsoever.
+>
+> `NEXT_PUBLIC_APP_NAME` and `NEXT_PUBLIC_LOCALE` are build args too (defaults `Platform` /
+> `pt-BR`).
 {% else %}
 **`apps/web/Dockerfile`** — compiles with Vite and serves the static output on
 `nginx-unprivileged`, port **8080**, with a healthcheck at `/healthz`.
@@ -45,6 +48,9 @@ the non-root `nextjs` user. Exposes port **3000**, with no nginx — the standal
 > bundle during the build (`ARG` → `ENV` so Vite can see it and so BuildKit invalidates
 > the cache when the URL changes). Changing the API URL requires a **front rebuild** —
 > changing the variable and restarting the container has no effect whatsoever.
+>
+> `VITE_APP_NAME` (page title) and `VITE_LOCALE` (`<html lang>`) are build args too; unset
+> or empty, the build falls back to `Platform` / `pt-BR`.
 {% endif %}
 
 ## What runs at API boot

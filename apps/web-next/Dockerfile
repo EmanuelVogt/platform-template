@@ -22,7 +22,11 @@ FROM base AS builder
 # que o BuildKit invalide o cache da layer quando a URL mudar (ARG solto, sem
 # referência, pode dar cache-hit e cozinhar bundle sem a env).
 ARG NEXT_PUBLIC_API_URL=http://localhost:3000
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_APP_NAME=Platform
+ARG NEXT_PUBLIC_LOCALE=pt-BR
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_APP_NAME=$NEXT_PUBLIC_APP_NAME \
+    NEXT_PUBLIC_LOCALE=$NEXT_PUBLIC_LOCALE
 COPY --from=pruner /app/out/json/ .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --store-dir=/pnpm/store

@@ -244,3 +244,20 @@ export { Tooltip }
 
   assert.doesNotMatch(line, /Private/)
 })
+
+test("a JSDoc before a non-declaration never absorbs a later comment into its summary", () => {
+  const root = fixtureRepo({
+    [`${APP}/src/shared/ui/tooltip/tooltip.stories.tsx`]: `export default { title: "UI/Tooltip" }\nexport const Default = {}\n`,
+    [`${APP}/src/shared/ui/tooltip/tooltip.tsx`]: `/** Orphan. */
+type Props = {}
+
+/** Real. */
+export function Tooltip() {}
+`,
+  })
+
+  const line = summaryLine(root, "UI/Tooltip")
+
+  assert.match(line, / · Real\. · /)
+  assert.doesNotMatch(line, /Orphan/)
+})

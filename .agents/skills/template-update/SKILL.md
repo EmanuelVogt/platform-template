@@ -55,8 +55,8 @@ follows the steps below itself.
    `_src_path` and `_commit: v1.0.0` (a test fixture leaked over the rendered file):
    repair it once, by hand, before anything else — the answers from `AGENTS.md`/
    `package.json`/`README.md`, `_commit` from `docs/dev/template-changelog.md`'s top
-   entry in the product — commit it, and only then continue. Apart from that repair,
-   never edit it by hand; copier owns `_commit`.
+   entry in the product — commit it, and only then continue. Apart from that repair
+   and the post-cycle assertion in step 2.3, never edit it by hand; copier owns `_commit`.
 2. `copier --version` ≥ 9.4 — install once per machine with `uv tool install copier` (or
    `pipx install copier`).
 3. `git status --short` is clean and HEAD is local `main`. An untracked file you did not
@@ -75,15 +75,20 @@ follows the steps below itself.
       is a major bump, to read the blast radius before touching the disk).
    2. **Resolve conflicts** — inline `<<<<<<<` markers and `*.rej` files. The rules are in
       the next section; a `.rej` is applied by hand and deleted, never committed.
-   3. **Read the child migration steps** — `docs/dev/template-changelog.md` just arrived
+   3. **Assert `_commit`.** After the update, `_commit` in `.copier-answers.yml` must equal
+      the `--vcs-ref` you asked for. If it names another tag that points at the same commit
+      (`git rev-parse <recorded>^{commit}` equals `git rev-parse <requested>^{commit}`, e.g. a
+      `catalog/<entry>@x.y.z` tag), rewrite it to the requested tag and say so in the report.
+      That is the only sanctioned hand edit of `_commit`; any other mismatch is `BLOCKED`.
+   4. **Read the child migration steps** — `docs/dev/template-changelog.md` just arrived
       updated; run the `### Child migration steps` of that version verbatim (codemods,
       dependency removals, `pnpm install`, journal re-stamp). A version without that
       section has no manual step.
-   4. `pnpm install`, then `pnpm skills:sync` (the skills are symlinks relinked by copier's
+   5. `pnpm install`, then `pnpm skills:sync` (the skills are symlinks relinked by copier's
       post-task; re-run it if `.claude/skills` shows broken links).
-   5. **Gate** — `pnpm check`, `pnpm test`, `pnpm --filter api db:check:journal`. A red
+   6. **Gate** — `pnpm check`, `pnpm test`, `pnpm --filter api db:check:journal`. A red
       gate is fixed inside the cycle, never carried to the next tag.
-   6. **Commit** — `chore(template): update to <tag>`, the contract regen (if
+   7. **Commit** — `chore(template): update to <tag>`, the contract regen (if
       `pnpm contract` changed `openapi.json` or `packages/api-client`) in its own commit.
 3. **Catalog entries.** `pnpm platform status` prints an `entries:` line naming each installed
    entry behind the catalog at your kernel tag (`pnpm platform module list` shows `lock=` vs

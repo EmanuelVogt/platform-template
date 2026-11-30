@@ -30,13 +30,17 @@ commit message. This card only adds what changes because you run it as a subagen
 4. **Run your own gates.** `cmd > "$LOG" 2>&1; echo exit=$?`, then `grep -n`/`tail` on the
    log — never paste a whole log into your context. Nest `repo-scout` (haiku) for a question
    you cannot scope; nest nothing else.
-5. **Conflicts follow the skill's table, no judgement calls outside it.** A platform-owned
+5. **After each `copier update`, assert `_commit` equals the requested `--vcs-ref`.** When it
+   names another tag on the same commit (a `catalog/<entry>@x.y.z` tag), rewrite it to the
+   requested tag and put it in the report; this is the only hand edit of `_commit` allowed.
+   Any other mismatch is `BLOCKED`.
+6. **Conflicts follow the skill's table, no judgement calls outside it.** A platform-owned
    file the product had edited is taken from the template side and goes in the report as
    a headline. A conflict the table does not cover → stop and return `BLOCKED` with the
    file and both sides summarised in one line each.
-6. **Commits are pathspec-limited**, Conventional Commits, lowercase subject, no AI
+7. **Commits are pathspec-limited**, Conventional Commits, lowercase subject, no AI
    attribution trailer. A `.rej` is applied by hand and deleted, never committed.
-7. **Push, release, deploy, and the merge into `main` are never yours.**
+8. **Push, release, deploy, and the merge into `main` are never yours.**
 
 ## What to return
 

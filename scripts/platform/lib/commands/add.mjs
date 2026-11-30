@@ -25,6 +25,7 @@ import {
   entryTagSlug,
   readEntryTags,
 } from "../entry-tags.mjs"
+import { CONTRACT_ENV_DEFAULTS, withEnvDefaults } from "../env-defaults.mjs"
 import { EXIT_CODES } from "../exit-codes.mjs"
 import { readLock } from "../lock.mjs"
 import { readManifest } from "../manifest.mjs"
@@ -426,7 +427,13 @@ export async function addCommand({
     return EXIT_CODES.MIGRATION_FAILURE
   }
 
-  const contractResult = run("pnpm", ["contract"], { cwd })
+  // Um worktree não tem o `apps/api/.env` ignorado pelo git, e o `add` só acrescenta ao
+  // .env as vars do módulo: o contrato precisa de placeholders para o boot validar.
+  const contractResult = withEnvDefaults(run, CONTRACT_ENV_DEFAULTS)(
+    "pnpm",
+    ["contract"],
+    { cwd }
+  )
   if (contractResult.status !== 0) {
     process.stderr.write(
       `contrato falhou — arquivos mantidos, use --rollback\n`

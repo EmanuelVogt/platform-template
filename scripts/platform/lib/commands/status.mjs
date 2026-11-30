@@ -81,6 +81,11 @@ export function collectStatus({
       ...computeTemplateStatus({ commit: origin.commit, tags }),
       error,
     }
+    // `_commit` que não é `vX.Y.Z[-N-g<sha>]` (ex.: uma tag `catalog/<entrada>@x.y.z`
+    // que dividia o commit do release) deixa o `installed` ilegível.
+    if (origin.commit && !parseInstalledVersion(origin.commit)) {
+      template.commitWarning = `_commit "${origin.commit}" não é uma tag vX.Y.Z — reescreva-o para a tag pedida em \`--vcs-ref\` (skill template-update)`
+    }
   }
 
   // CAD-02: só busca o feed quando há tag(s) atrás — reaproveita a tagDate do feed
@@ -226,6 +231,8 @@ export async function statusCommand({
         `latest ${status.template.latest} published ${status.template.latestPublishedDaysAgo} days ago`
       )
     }
+    if (status.template.commitWarning)
+      lines.push(`template: ${status.template.commitWarning}`)
     if (status.template.feedError)
       lines.push(`template: feed não consultado — ${status.template.feedError}`)
     if (status.template.error)

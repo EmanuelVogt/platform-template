@@ -79,6 +79,7 @@ sentence reveals — when in doubt, describe the platform mechanism and cut the 
   `<slug>.issue.md` after the command wrote it.
 - A blocked path means the finding is product-owned — re-scope it or take it to the
   product's tracker (`creating-issues` § Mode C).
-- One finding per issue; a second finding is a second draft.
-- At most 3 upstream filings per task; past that, list the rest in the final reply,
-  unfiled.
+- One finding per issue; a second finding is a second draft. Findings that share one
+  root cause are one finding.
+- Never discard a confirmed finding: there is no per-task cap. File every one that passes
+  the checks above and list them together (`#<n>`) in the final reply.

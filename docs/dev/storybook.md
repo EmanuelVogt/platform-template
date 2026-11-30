@@ -59,7 +59,7 @@ A UI run drafts its screens in `.ca-plans/<slug>/design/proposal.stories.tsx`, l
 proposal story and fails when one throws; with none it exits 0. Tailwind v4 does not scan
 `.ca-plans`: add `@source "../../../../.ca-plans";` (the repo-root folder, from
 `src/app/styles.css`) to the app's stylesheet, or proposal classes are missing.
-`src/shared/test/styles.test.ts` fails on a wrong path.
+`styles.test.ts` (web `shared/test`) fails on a wrong path.
 
 ## Product seams
 

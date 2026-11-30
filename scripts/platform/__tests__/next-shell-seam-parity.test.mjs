@@ -56,8 +56,11 @@ test("apps/web-vite's shell reads VITE_APP_NAME and VITE_LOCALE, with no default
   const shell = read("apps/web-vite/src/app/router/shell.tsx")
   assert.match(shell, /import\.meta\.env\.VITE_APP_NAME/)
   assert.match(shell, /import\.meta\.env\.VITE_LOCALE/)
-  assert.match(shell, /\?\?\s*"Platform"/)
-  assert.match(shell, /\?\?\s*"pt-BR"/)
+  assert.match(shell, /\?\?\s*DEFAULT_APP_NAME/)
+  assert.match(shell, /\?\?\s*DEFAULT_LOCALE/)
+  const defaults = read("apps/web-vite/src/shared/config/app-defaults.ts")
+  assert.match(defaults, /DEFAULT_APP_NAME\s*=\s*"Platform"/)
+  assert.match(defaults, /DEFAULT_LOCALE\s*=\s*"pt-BR"/)
 })
 
 test("apps/web-next's root layout reads NEXT_PUBLIC_APP_NAME and NEXT_PUBLIC_LOCALE, with no default drift", () => {

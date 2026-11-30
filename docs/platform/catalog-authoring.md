@@ -30,7 +30,7 @@ it first; this file covers the rest, for whoever works inside this repository.
   matching `module.json.version`; and the advisories' frontmatter.
 - **entry-tag rules** (`lintEntryBump` and `lintEntryTagCoverage`, `scripts/platform/lib/lint.mjs`),
   run by `catalog:lint` — the only readers of a `catalog/*` tag in the repo, and the reason
-  cutting one is `release.yml`'s job (AD-040; the `tag` job runs `cut-entry-tags.mjs` on the
+  cutting one is `template-release.yml`'s job (AD-040; the `tag` job runs `cut-entry-tags.mjs` on the
   kernel tag's commit) without the tag drifting from `module.json.version`:
   - `lintEntryBump` resolves an entry against **its own tag** —
     `catalog/<name>[-<variant>]@x.y.z`, e.g. `catalog/identity-single-tenant@3.0.0` — and only

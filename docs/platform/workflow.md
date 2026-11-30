@@ -35,7 +35,7 @@ for `catalog/`, which only the template has) — a product consumes versions wit
 `copier update`, it does not publish them.
 
 In the template, `pnpm platform release --push` runs the preflight for the changelog's
-top section, pushes `main` and dispatches `release.yml` for `HEAD`; an agent may run it
+top section, pushes `main` and dispatches `template-release.yml` for `HEAD`; an agent may run it
 here on its own (the owner's 2026-08-25 ruling, template-only — in a product, push is
 deploy and stays the user's act). The run gates that exact commit and tags it, then
 publishes the GitHub Release from the changelog section — so a tag that exists was green,

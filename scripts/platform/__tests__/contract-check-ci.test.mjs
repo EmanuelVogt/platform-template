@@ -11,6 +11,7 @@ const ROOT_DIR = path.join(
   "../../.."
 )
 const CI_WORKFLOW_PATH = path.join(ROOT_DIR, ".github/workflows/ci.yml")
+const FULL_SUITE_PATH = path.join(ROOT_DIR, ".github/workflows/full-suite.yml")
 const API_CLIENT_DIR = "packages/api-client"
 const KUBB_CONFIG_PATH = path.join(ROOT_DIR, API_CLIENT_DIR, "kubb.config.ts")
 
@@ -80,8 +81,8 @@ test("T57a: generated/.kubb/ segue ignorado — o diretório de scratch do Kubb 
   )
 })
 
-test("TOOL-11: um job de ci.yml sem o `if` template-only de `gates` roda contract:check — sobrevive ao module add", () => {
-  const { jobs } = readYaml(CI_WORKFLOW_PATH)
+test("TOOL-11: um job de full-suite.yml sem o `if` template-only de `gates` roda contract:check — sobrevive ao module add", () => {
+  const { jobs } = readYaml(FULL_SUITE_PATH)
   const runsContractCheck = Object.entries(jobs).filter(([, job]) =>
     (job.steps ?? []).some((step) => step.run === "pnpm contract:check")
   )
@@ -105,13 +106,17 @@ test("TOOL-11: um job de ci.yml sem o `if` template-only de `gates` roda contrac
 
 test("TOOL-11: format:check NÃO entra em ci.yml (§ 0.2 — o gate de formato é template-only, em format.yml)", () => {
   const { jobs } = readYaml(CI_WORKFLOW_PATH)
+  const suite = readYaml(FULL_SUITE_PATH).jobs
   assert.ok(
-    !allRunSteps(jobs).some((run) => run.includes("format:check")),
-    "ci.yml não deve rodar format:check em nenhum job"
+    ![...allRunSteps(jobs), ...allRunSteps(suite)].some((run) =>
+      run.includes("format:check")
+    ),
+    "ci.yml e full-suite.yml não devem rodar format:check em nenhum job"
   )
 })
 
-test("TOOL-11: nem package.json nem .github/workflows/ci.yml estão em TEMPLATE_ONLY_FILES — o step chega ao filho", () => {
+test("TOOL-11: nem package.json nem .github/workflows/{ci,full-suite}.yml estão em TEMPLATE_ONLY_FILES — o step chega ao filho", () => {
   assert.ok(!TEMPLATE_ONLY_FILES.includes("package.json"))
   assert.ok(!TEMPLATE_ONLY_FILES.includes(".github/workflows/ci.yml"))
+  assert.ok(!TEMPLATE_ONLY_FILES.includes(".github/workflows/full-suite.yml"))
 })

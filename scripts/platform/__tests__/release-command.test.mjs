@@ -74,9 +74,9 @@ async function release({
   return { code, calls, log: lines.join("\n"), preflightVersions }
 }
 
-const DISPATCH = `gh workflow run release.yml --ref main -f sha=${HEAD_SHA}`
+const DISPATCH = `gh workflow run template-release.yml --ref main -f sha=${HEAD_SHA}`
 
-test("release: dispara o release.yml para o HEAD com a versão do changelog", async () => {
+test("release: dispara o template-release.yml para o HEAD com a versão do changelog", async () => {
   const { code, calls, log, preflightVersions } = await release()
   assert.equal(code, EXIT_CODES.OK)
   assert.deepEqual(preflightVersions, ["3.1.0"])

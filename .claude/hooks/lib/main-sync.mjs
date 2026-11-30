@@ -6,7 +6,8 @@
 // Harness tooling — not app code.
 import { statements } from "./shell-statements.mjs"
 
-export const MAIN_CANDIDATES = ["main", "master"]
+export const MAIN_CANDIDATES = ["develop", "main", "master"]
+export const FALLBACK_BRANCH = "main"
 export const REMIND_AGE_HOURS = 4
 export const REMIND_AHEAD_COMMITS = 20
 export const FETCH_CACHE_MS = 2 * 60 * 1000
@@ -30,7 +31,7 @@ export const resolveMainBranch = ({
   return (
     MAIN_CANDIDATES.find(hasRemote) ??
     MAIN_CANDIDATES.find(hasLocal) ??
-    MAIN_CANDIDATES[0]
+    FALLBACK_BRANCH
   )
 }
 
@@ -130,7 +131,7 @@ const pushesMain = (refspec, main) => {
 // One git statement → { kind: 'land' | 'integrate' | 'push' } or null when it
 // neither lands on nor pushes the default branch (`ctx.main`, default "main").
 export const classify = (git, ctx) => {
-  const main = ctx.main ?? MAIN_CANDIDATES[0]
+  const main = ctx.main ?? FALLBACK_BRANCH
   const { sub, rest } = git
   if (sub === "push") {
     if (
@@ -189,7 +190,7 @@ export const classify = (git, ctx) => {
 // every statement of `command` that lands on or pushes the default branch
 // (`env.main`), following `cd` and `git checkout/switch <branch>` within the command
 export const mainOps = (command, cwd, env) => {
-  const main = env.main ?? MAIN_CANDIDATES[0]
+  const main = env.main ?? FALLBACK_BRANCH
   const ops = []
   let dir = cwd
   const branchOverride = new Map()
@@ -227,7 +228,7 @@ const hours = (h) =>
 
 export const describeDrift = (
   { ahead, behind, oldestUnpushedHours },
-  main = MAIN_CANDIDATES[0]
+  main = FALLBACK_BRANCH
 ) => {
   const parts = [
     `local ${main} is ${ahead} ahead / ${behind} behind ${originOf(main)}`,
@@ -255,7 +256,7 @@ const withNotes = (text, notes) =>
   notes.length ? `${text}\nNote: ${notes.join("; ")}.` : text
 
 // { block, remind } — both null means allow silently
-export const decide = (ops, drift, main = MAIN_CANDIDATES[0]) => {
+export const decide = (ops, drift, main = FALLBACK_BRANCH) => {
   if (ops.length === 0) return { block: null, remind: null }
   const origin = originOf(main)
   const notes = []
@@ -297,7 +298,7 @@ Rules: dev-workflow skill § A branch is only born inside a worktree.`
 }
 
 // one line for SessionStart / git hooks; null when the branch and origin agree
-export const driftLine = (drift, main = MAIN_CANDIDATES[0]) => {
+export const driftLine = (drift, main = FALLBACK_BRANCH) => {
   if (drift.ahead === null || (drift.ahead === 0 && drift.behind === 0))
     return null
   const advice = []

@@ -129,10 +129,13 @@ test("--push publica só as tags criadas no remoto", () => {
   }
 })
 
-test("release.yml corta as tags de entrada depois da tag do kernel, no mesmo sha", () => {
+test("template-release.yml corta as tags de entrada depois da tag do kernel, no mesmo sha", () => {
   const workflow = parseYaml(
     readFileSync(
-      path.join(import.meta.dirname, "../../../.github/workflows/release.yml"),
+      path.join(
+        import.meta.dirname,
+        "../../../.github/workflows/template-release.yml"
+      ),
       "utf8"
     )
   )

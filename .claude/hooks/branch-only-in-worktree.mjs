@@ -130,13 +130,13 @@ process.stderr.write(
 The main checkout is shared between agents: creating/switching a branch here
 moves HEAD underneath whoever is working on main in parallel.
 Two valid paths:
-  • Small task → commit straight to main, no branch at all.
+  • Small task → commit straight to the default branch, no branch at all.
   • Medium/large task → isolated worktree, and the branch is born there:
-      git worktree add .worktrees/<slug> -b <branch> main
+      git worktree add .worktrees/<slug> -b <branch> <default-branch>
     Always under .worktrees/ (that is the path in the versioned .gitignore) and always
-    branching from LOCAL main: here the merge is local with no push, so
-    origin/main lives commits behind. Work inside the worktree; when closing,
-    merge locally into main.
+    branching from the LOCAL default branch (develop in a product, main in the
+    template): here the merge is local with no push, so origin lives commits behind.
+    Work inside the worktree; when closing, merge locally into the default branch.
 `
 )
 process.exit(2)

@@ -9,14 +9,14 @@ const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.join(TESTS_DIR, "../../..")
 const RELEASE_WORKFLOW_PATH = path.join(
   ROOT_DIR,
-  ".github/workflows/release.yml"
+  ".github/workflows/template-release.yml"
 )
 
 function readWorkflow() {
   return parseYaml(readFileSync(RELEASE_WORKFLOW_PATH, "utf8"))
 }
 
-test("dispatch-only: release.yml dispara por workflow_dispatch com input sha opcional, nunca por push", () => {
+test("dispatch-only: template-release.yml dispara por workflow_dispatch com input sha opcional, nunca por push", () => {
   const doc = readWorkflow()
   assert.equal(doc.on.push, undefined)
   assert.equal(doc.on.workflow_dispatch.inputs.sha.required, false)

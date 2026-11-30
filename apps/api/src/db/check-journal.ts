@@ -8,7 +8,45 @@ import { join } from "node:path"
 // silêncio, para sempre. Foi o que travou a homologação em 2026-07 e o que este
 // check existe para barrar antes do push.
 
-const BASE_REF = "origin/main"
+type GitRunner = (args: readonly string[]) => string | null
+
+const BASE_CANDIDATES = ["develop", "main", "master"]
+
+const runGit: GitRunner = (args) => {
+  try {
+    return execFileSync("git", [...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
+  } catch {
+    return null
+  }
+}
+
+// Branch padrão do origin: PLATFORM_MAIN_BRANCH (o mesmo nome que os hooks
+// usam), senão o alvo de origin/HEAD, senão o primeiro candidato que o origin
+// tem; sem nenhum, `origin/main`.
+export function resolveBaseRef(
+  git: GitRunner,
+  env: Readonly<Record<string, string | undefined>>
+): string {
+  const override = env.PLATFORM_MAIN_BRANCH?.trim()
+  if (override) return `origin/${override}`
+  const head = git(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
+  if (head) return head
+  const found = BASE_CANDIDATES.find(
+    (name) =>
+      git([
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        `refs/remotes/origin/${name}`,
+      ]) !== null
+  )
+  return `origin/${found ?? "main"}`
+}
+
+const BASE_REF = resolveBaseRef(runGit, process.env)
 const JOURNAL_REPO_PATH = "apps/api/drizzle/migrations/meta/_journal.json"
 const MIGRATIONS_DIR = join(process.cwd(), "drizzle", "migrations")
 const JOURNAL_PATH = join(MIGRATIONS_DIR, "meta", "_journal.json")

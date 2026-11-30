@@ -19,6 +19,7 @@ const API_PACKAGE_JSON_PATH = path.join(ROOT_DIR, "apps/api/package.json")
 const LEFTHOOK_PATH = path.join(ROOT_DIR, "lefthook.yml")
 const LEFTHOOK_LOCAL_PATH = path.join(ROOT_DIR, "lefthook-local.yml")
 const CI_WORKFLOW_PATH = path.join(ROOT_DIR, ".github/workflows/ci.yml")
+const FULL_SUITE_PATH = path.join(ROOT_DIR, ".github/workflows/full-suite.yml")
 const CATALOG_WORKFLOW_PATH = path.join(
   ROOT_DIR,
   ".github/workflows/catalog.yml"
@@ -106,16 +107,16 @@ test("GAT-07: apps/api/package.json não tem mais nenhum script test* nem o bloc
   assert.equal(manifest.jest, undefined)
 })
 
-test("GAT-05: lefthook.yml pre-push é piped e roda migrations → typecheck → test-coverage → harness nessa ordem", () => {
+test("GAT-05: lefthook.yml pre-push é piped e roda migrations → typecheck → lint → harness nessa ordem", () => {
   const { "pre-push": prePush } = readYaml(LEFTHOOK_PATH)
   assert.equal(prePush.piped, true)
   assert.deepEqual(Object.keys(prePush.commands), [
     "migrations",
     "typecheck",
-    "test-coverage",
+    "lint",
     "harness",
   ])
-  assert.equal(prePush.commands["test-coverage"].run, "pnpm test:coverage")
+  assert.equal(prePush.commands.lint.run, "pnpm turbo lint")
   assert.equal(prePush.commands.harness.run, "pnpm harness:test")
 })
 
@@ -137,13 +138,13 @@ test("GAT-05: lefthook-local.yml mantém catalog-typecheck no pre-push", () => {
 // comentário sobre `migrations`), não de AD-027 — AD-027 decide o gate de
 // cobertura (`pnpm test:coverage`, com Docker) e os pisos por glob; não decide
 // ordem de execução do pre-push.
-test("T38: pre-push roda mais barato primeiro — migrations → typecheck → catalog-typecheck → test-coverage → harness → platform-scripts", () => {
+test("T38: pre-push roda mais barato primeiro — migrations → typecheck → catalog-typecheck → lint → harness → platform-scripts", () => {
   const commands = mergedPrePushCommands()
   for (const name of [
     "migrations",
     "typecheck",
     "catalog-typecheck",
-    "test-coverage",
+    "lint",
     "harness",
     "platform-scripts",
   ]) {
@@ -157,7 +158,7 @@ test("T38: pre-push roda mais barato primeiro — migrations → typecheck → c
     "migrations",
     "typecheck",
     "catalog-typecheck",
-    "test-coverage",
+    "lint",
     "harness",
     "platform-scripts",
   ])
@@ -172,42 +173,46 @@ test("T38: o pre-push do template roda a suíte de scripts da plataforma", () =>
   assert.match(command?.run ?? "", /scripts\/platform\/__tests__/)
 })
 
-test("T38: num filho renderizado (sem lefthook-local.yml) a ordem continua mais barato primeiro — migrations → typecheck → test-coverage → harness", () => {
+test("T38: num filho renderizado (sem lefthook-local.yml) a ordem continua mais barato primeiro — migrations → typecheck → lint → harness", () => {
   const { "pre-push": prePush } = readYaml(LEFTHOOK_PATH)
   assert.deepEqual(orderByPriority(prePush.commands), [
     "migrations",
     "typecheck",
-    "test-coverage",
+    "lint",
     "harness",
   ])
 })
 
 // AD-027: `pnpm test:coverage` é o gate de cobertura ligado a Docker
-// (testcontainers); os outros três comandos do pre-push não abrem container.
-test("AD-027: test-coverage é o único comando do pre-push ligado a Docker", () => {
+// (testcontainers); roda na suíte completa do release, nunca no pre-push.
+test("AD-027: nenhum comando do pre-push é ligado a Docker", () => {
   const commands = mergedPrePushCommands()
   const dockerBound = Object.entries(commands)
     .filter(([, command]) =>
       /\bpnpm test:(coverage|int|e2e|db)\b/.test(command.run)
     )
     .map(([name]) => name)
-  assert.deepEqual(dockerBound, ["test-coverage"])
+  assert.deepEqual(dockerBound, [])
 })
 
-test("GAT-06: ci.yml test-unit e test-coverage rodam após detect e quality", () => {
-  const { jobs } = readYaml(CI_WORKFLOW_PATH)
+test("GAT-06: full-suite.yml test-unit e test-coverage rodam após quality, e o ci.yml só o chama depois de detect", () => {
+  const { jobs } = readYaml(FULL_SUITE_PATH)
+  const caller = readYaml(CI_WORKFLOW_PATH).jobs.suite
+  assert.equal(caller.uses, "./.github/workflows/full-suite.yml")
+  assert.equal(caller.needs, "detect")
+  assert.equal(caller.if, "needs.detect.outputs.template == 'true'")
   const testUnitRuns = jobs["test-unit"].steps
     .map((step) => step.run)
     .filter(Boolean)
   const testCoverageRuns = jobs["test-coverage"].steps
     .map((step) => step.run)
     .filter(Boolean)
-  assert.deepEqual(jobs["test-unit"].needs, ["detect", "quality"])
+  assert.equal(jobs["test-unit"].needs, "quality")
   assert.deepEqual(testUnitRuns, [
     "pnpm install --frozen-lockfile",
     "pnpm test",
   ])
-  assert.deepEqual(jobs["test-coverage"].needs, ["detect", "quality"])
+  assert.equal(jobs["test-coverage"].needs, "quality")
   assert.ok(testCoverageRuns.includes("pnpm test:coverage"))
 })
 
@@ -215,19 +220,26 @@ test("CI-01: .github/workflows/catalog.yml não existe mais", () => {
   assert.equal(existsSync(CATALOG_WORKFLOW_PATH), false)
 })
 
-test("CI-02: turbo lint typecheck e pnpm test aparecem exatamente uma vez em todo ci.yml", () => {
-  const { jobs } = readYaml(CI_WORKFLOW_PATH)
-  const runs = allRunSteps(jobs)
+test("CI-02: turbo lint typecheck e pnpm test aparecem exatamente uma vez em full-suite.yml, e pnpm test uma vez no job unit do ci.yml", () => {
+  const suiteRuns = allRunSteps(readYaml(FULL_SUITE_PATH).jobs)
+  const ciRuns = allRunSteps(readYaml(CI_WORKFLOW_PATH).jobs)
   assert.equal(
-    runs.filter((run) => run === "pnpm turbo lint typecheck").length,
+    suiteRuns.filter((run) => run === "pnpm turbo lint typecheck").length,
     1
   )
-  assert.equal(runs.filter((run) => run === "pnpm test").length, 1)
+  assert.equal(suiteRuns.filter((run) => run === "pnpm test").length, 1)
+  assert.equal(
+    ciRuns.filter((run) => run === "pnpm turbo lint typecheck").length,
+    0
+  )
+  assert.equal(ciRuns.filter((run) => run === "pnpm test").length, 1)
 })
 
-test("CI-03: ci.yml pede todos os comandos que os dois workflows originais rodavam, e nenhum a mais", () => {
-  const { jobs } = readYaml(CI_WORKFLOW_PATH)
-  const runs = allRunSteps(jobs)
+test("CI-03: ci.yml e full-suite.yml pedem todos os comandos que os dois workflows originais rodavam, e nenhum a mais", () => {
+  const runs = [
+    ...allRunSteps(readYaml(CI_WORKFLOW_PATH).jobs),
+    ...allRunSteps(readYaml(FULL_SUITE_PATH).jobs),
+  ]
   const expectedCommands = [
     "pnpm turbo lint typecheck",
     "pnpm --filter api build:emit",
@@ -254,9 +266,19 @@ test("CI-03: ci.yml pede todos os comandos que os dois workflows originais rodav
   )
 })
 
-test("CI-04: ci.yml on.push.tags contém v*", () => {
+test("full-suite.yml: o build do web leva NEXT_PUBLIC_API_URL placeholder (prerender do Next)", () => {
+  const { jobs } = readYaml(FULL_SUITE_PATH)
+  const step = jobs.quality.steps.find(
+    (entry) => entry.run === "pnpm turbo build --filter=web"
+  )
+  assert.equal(step.env.NEXT_PUBLIC_API_URL, "http://localhost:3000")
+})
+
+test("CI-04: ci.yml dispara em push main/develop e pull_request, nunca em tag", () => {
   const { on } = readYaml(CI_WORKFLOW_PATH)
-  assert.ok(on.push.tags.includes("v*"))
+  assert.deepEqual(on.push.branches, ["main", "develop"])
+  assert.equal(on.push.tags, undefined)
+  assert.ok("pull_request" in on)
 })
 
 test("CI-05: só o step ADV-04 carrega if de pull_request", () => {
@@ -291,7 +313,7 @@ test("CI-06: todo job que roda catalog:*, test:scripts ou template:smoke depende
 })
 
 // Sem commit marcador não há push a pular: detect roda em todo push, inclusive o
-// da tag `v*` (AD-033), e em todo pull request.
+// de `develop` (D-7), e em todo pull request.
 test("detect do ci.yml roda sempre — sem if que pule algum push", () => {
   const { jobs } = readYaml(CI_WORKFLOW_PATH)
   assert.equal(jobs.detect.if, undefined)

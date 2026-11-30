@@ -11,7 +11,7 @@ post-merge:
       run: node .claude/hooks/main-sync-guard.mjs --git-hook
 
 pre-push:
-  piped: true # pipeline: se typecheck OU test falhar, o push é barrado
+  piped: true # pipeline: se typecheck OU lint falhar, o push é barrado
   commands:
     # Primeiro da fila: é o mais barato e o único que pega migration nascida no
     # passado da base — falha que não aparece em teste, só no boot do ambiente.
@@ -25,13 +25,13 @@ pre-push:
     typecheck:
       priority: 2
       run: pnpm turbo typecheck
-    # roda os quatro projetos (api, api-int, api-e2e, web) num processo Vitest só; o
-    # threshold por glob de vitest.coverage.mts barra push que erode a cobertura.
     # priority 4 (não 3): deixa o espaço para catalog-typecheck, que só existe no
-    # template (lefthook-local.yml) e roda depois do typecheck e antes deste.
-    test-coverage:
+    # template (lefthook-local.yml) e roda depois do typecheck e antes deste. A
+    # cobertura (`pnpm test:coverage`) saiu do pre-push: roda na suíte completa do
+    # release e na CI do template.
+    lint:
       priority: 4
-      run: pnpm test:coverage
+      run: pnpm turbo lint
     # os testes dos hooks do harness (.claude/hooks/__tests__): segundos, sem Docker.
     harness:
       priority: 5

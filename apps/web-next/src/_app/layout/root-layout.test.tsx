@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react"
+import Script from "next/script"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { AppProviders } from "@/_app/providers/app-providers"
@@ -36,12 +37,18 @@ describe("RootLayout", () => {
     expect(html.type).toBe("html")
     expect(html.props.lang).toBe("pt-BR")
 
-    const body = html.props.children as ReactElement<{ children: ReactElement }>
+    const body = html.props.children as ReactElement<{
+      children: [ReactElement, ReactElement]
+    }>
     expect(body.type).toBe("body")
 
-    const appProviders = body.props.children as ReactElement<{
-      children: ReactElement
-    }>
+    const [envScript, appProviders] = body.props.children as [
+      ReactElement<{ src: string; strategy: string }>,
+      ReactElement<{ children: ReactElement }>,
+    ]
+    expect(envScript.type).toBe(Script)
+    expect(envScript.props.src).toBe("/env.js")
+    expect(envScript.props.strategy).toBe("beforeInteractive")
     expect(appProviders.type).toBe(AppProviders)
 
     const productShell = appProviders.props.children as ReactElement<{

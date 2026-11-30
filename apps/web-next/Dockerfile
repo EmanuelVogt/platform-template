@@ -2,7 +2,8 @@
 # Contexto de build = raiz do monorepo (Docker Context Path = .)
 #
 # Servidor Next.js standalone (non-root, porta 3000).
-# NEXT_PUBLIC_API_URL é cozido no build (Next injeta em process.env em build-time) -> passar como build-arg.
+# NEXT_PUBLIC_API_URL NÃO entra no build: o entrypoint a exige no start e escreve public/env.js.
+# NEXT_PUBLIC_APP_NAME/LOCALE são cozidos no build -> build-arg.
 
 FROM node:22-slim AS base
 ENV PNPM_HOME=/pnpm \
@@ -18,14 +19,12 @@ RUN pnpm dlx turbo@2.9.15 prune web --docker
 
 # 2. Install + build standalone
 FROM base AS builder
-# ARG vira ENV: garante que o Next build leia NEXT_PUBLIC_API_URL do process.env e
-# que o BuildKit invalide o cache da layer quando a URL mudar (ARG solto, sem
-# referência, pode dar cache-hit e cozinhar bundle sem a env).
-ARG NEXT_PUBLIC_API_URL=http://localhost:3000
+# ARG vira ENV: garante que o Next build leia as variáveis do process.env e que o
+# BuildKit invalide o cache da layer quando mudarem (ARG solto, sem referência,
+# pode dar cache-hit e cozinhar bundle sem a env).
 ARG NEXT_PUBLIC_APP_NAME=Platform
 ARG NEXT_PUBLIC_LOCALE=pt-BR
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
-    NEXT_PUBLIC_APP_NAME=$NEXT_PUBLIC_APP_NAME \
+ENV NEXT_PUBLIC_APP_NAME=$NEXT_PUBLIC_APP_NAME \
     NEXT_PUBLIC_LOCALE=$NEXT_PUBLIC_LOCALE
 COPY --from=pruner /app/out/json/ .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
@@ -34,7 +33,9 @@ COPY --from=pruner /app/out/full/ .
 # openapi.json mora na raiz, fora de qualquer package: turbo prune não inclui.
 # O generate do @platform/api-client lê ../../openapi.json.
 COPY openapi.json ./openapi.json
-RUN pnpm turbo build --filter=web
+# Placeholder só para o prerender não falhar na validação do env: o valor real vem de
+# /env.js no runtime (window.__ENV__ no cliente, process.env no servidor) e o vence.
+RUN NEXT_PUBLIC_API_URL=http://localhost:3000 pnpm turbo build --filter=web
 
 # 3. Servidor Next.js standalone non-root (porta 3000)
 FROM node:22-alpine AS runner
@@ -45,6 +46,8 @@ RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
+COPY --chown=nextjs:nodejs --chmod=755 apps/web/docker-entrypoint.sh ./docker-entrypoint.sh
 USER nextjs
 EXPOSE 3000
+ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["node", "apps/web/server.js"]

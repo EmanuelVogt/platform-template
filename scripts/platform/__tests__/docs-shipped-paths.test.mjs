@@ -42,10 +42,10 @@ test("nenhum doc entregue nomeia um caminho que o filho não tem", () => {
   )
 })
 
-test("um doc entregue que nomeia .github/workflows/release.yml falha; sem o token, passa", () => {
+test("um doc entregue que nomeia .github/workflows/template-release.yml falha; sem o token, passa", () => {
   const findings = auditFixture("names-excluded-workflow")
   assert.equal(findings.length, 1)
-  assert.equal(findings[0].token, ".github/workflows/release.yml")
+  assert.equal(findings[0].token, ".github/workflows/template-release.yml")
   assert.deepEqual(auditFixture("repaired-workflow"), [])
 })
 
@@ -55,7 +55,7 @@ test("a mensagem nomeia file:line e o token (AUD-07)", () => {
   assert.equal(finding.line, 3)
   assert.equal(
     finding.message,
-    "docs/fixture.md:3 — `.github/workflows/release.yml` não existe no que o filho recebe"
+    "docs/fixture.md:3 — `.github/workflows/template-release.yml` não existe no que o filho recebe"
   )
 })
 

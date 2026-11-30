@@ -42,7 +42,7 @@ _exclude:
   # nem chegar lá. O filho não ganha workflow de atualização nenhum: ele nunca se
   # atualiza sozinho — detectar o atraso é automático (hook `template-behind`),
   # aplicar é ato do operador, pela skill `template-update`
-  - .github/workflows/release.yml
+  - .github/workflows/template-release.yml
   # gate de formatação do próprio template — o filho herda um `.prettierrc` que
   # carrega, não uma checagem que roda; ver docs/dev/template-changelog.md `v2.3.0`
   - .github/workflows/format.yml
@@ -52,7 +52,7 @@ _exclude:
   - apps/web-vite
   - apps/web-next
   - .claude/skills
-  # a skill de corte de versão só tem sentido onde `catalog/` e o release.yml
+  # a skill de corte de versão só tem sentido onde `catalog/` e o template-release.yml
   # existem — no filho, `pnpm platform release` se recusa a rodar
   - .agents/skills/template-release
   # ferramental que só existe com `catalog/` presente — como o catálogo não é

@@ -134,7 +134,7 @@ export const shippedSet = ({
 }
 
 // Stems dos workflows que o `_exclude` remove — derivados em tempo de execução, nunca
-// escritos à mão: hoje `release` e `format`.
+// escritos à mão: hoje `template-release` e `format`.
 export const excludedWorkflowStems = (excludes = readExcludes()) => {
   const stems = new Set()
   for (const entry of excludes) {
@@ -412,7 +412,7 @@ export const auditShippedDocs = ({
 // --- AUD-06: nenhum doc entregue nomeia um workflow que o `_exclude` remove ---
 
 // A regra é mais larga que a letra de AUD-06 ("exatamente igual ao stem") de propósito: o
-// token de hoje é `` `release.yml` `` (docs/agents/workflow.md), que não é o stem nem um
+// token de hoje é `` `template-release.yml` `` (docs/agents/workflow.md), que não é o stem nem um
 // token de caminho — o span não tem `/`. `<stem>`, `<stem>.yml` e `<stem>.yaml` são a mesma
 // intenção com a grafia que o arquivo usa. Igualdade exata contra essas três formas mantém
 // `pnpm catalog:lint` e `catalog/` fora da regra.

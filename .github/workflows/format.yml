@@ -1,6 +1,6 @@
 name: Format
 
-# Workflow do próprio template — copier.yml o exclui, junto de release.yml. O filho não
+# Workflow do próprio template — copier.yml o exclui, junto de template-release.yml. O filho não
 # ganha gate: herda um .prettierrc que carrega, não uma checagem que roda.
 
 on:

@@ -34,7 +34,7 @@ and executes Preconditions and Steps 1–5 in its own discarded context:
 Agent(subagent_type: "template-updater", model: "sonnet", prompt: "update the template[ to <target>]")
 ```
 
-- **Verdict `DONE`** → the caller merges the update branch into local `main` and closes the
+- **Verdict `DONE`** → the caller merges the update branch into the local default branch and closes the
   worktree (`.agents/skills/dev-workflow/SKILL.md`), then writes the pt-BR report (see
   [Report](#report)) from the agent's return. The author of the update never merges it.
 - **`UP-TO-DATE` / `NOT-A-CHILD`** → one line to the user, nothing else.
@@ -59,7 +59,7 @@ follows the steps below itself.
    and the post-cycle assertion in step 2.3, never edit it by hand; copier owns `_commit`.
 2. `copier --version` ≥ 9.4 — install once per machine with `uv tool install copier` (or
    `pipx install copier`).
-3. `git status --short` is clean and HEAD is local `main`. An untracked file you did not
+3. `git status --short` is clean and HEAD is the local default branch (`develop`). An untracked file you did not
    create is another session in flight — do not clean it, stop and say so.
 4. `pnpm platform status` — read `installed`, `latest` and the ordered list of tags
    behind. `--json` gives the same as data. Nothing behind → report "up to date" and stop.
@@ -67,8 +67,8 @@ follows the steps below itself.
 ## Steps
 
 1. **Worktree.** A template update crosses apps, can bring migrations and touches the
-   harness: it is never a small task. Branch from local `main`, inside a worktree:
-   `git worktree add .worktrees/template-update-<target> -b chore/template-update-<target> main`.
+   harness: it is never a small task. Branch from the local default branch, inside a worktree:
+   `git worktree add .worktrees/template-update-<target> -b chore/template-update-<target> <default-branch>`.
    Everything below runs inside that worktree.
 2. **One tag per cycle.** For each tag behind, in ascending order:
    1. `copier update --trust --vcs-ref <tag>` (add `--pretend --diff` first when the tag
@@ -103,7 +103,7 @@ follows the steps below itself.
    is the pre-push gate (needs Docker) — run it once so the user is not surprised at push.
 6. **Report** — the agent returns the compact report in its card's format and stops at
    the green branch; the caller writes the pt-BR report (see below), merges locally into
-   `main` and closes the worktree per `.agents/skills/dev-workflow/SKILL.md`; the push is the user's.
+   the default branch and closes the worktree per `.agents/skills/dev-workflow/SKILL.md`; the push is the user's.
 
 ## Conflict rules
 

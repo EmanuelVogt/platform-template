@@ -7,6 +7,7 @@ import {
   checkAgainstBase,
   checkWhenOrdering,
   parseJournal,
+  resolveBaseRef,
 } from "./check-journal"
 
 import type { JournalEntry } from "./check-journal"
@@ -161,5 +162,48 @@ describe("check-journal — isenção de reset de baseline", () => {
     expect(problems[0]).toContain(
       "0000_kernel_baseline: when 1787062300194 não passa do último"
     )
+  })
+})
+
+describe("resolveBaseRef", () => {
+  const gitWith =
+    (remoteRefs: readonly string[], head: string | null = null) =>
+    (args: readonly string[]): string | null => {
+      if (args[0] === "symbolic-ref") return head
+      const ref = args.at(-1) ?? ""
+      return remoteRefs.includes(ref) ? "sha" : null
+    }
+
+  it("PLATFORM_MAIN_BRANCH vence tudo", () => {
+    const git = gitWith(["refs/remotes/origin/main"], "origin/main")
+    expect(resolveBaseRef(git, { PLATFORM_MAIN_BRANCH: "release" })).toBe(
+      "origin/release"
+    )
+  })
+
+  it("segue o alvo de origin/HEAD", () => {
+    const git = gitWith(["refs/remotes/origin/main"], "origin/develop")
+    expect(resolveBaseRef(git, {})).toBe("origin/develop")
+  })
+
+  it("sem origin/HEAD, prefere origin/develop a origin/main", () => {
+    const git = gitWith([
+      "refs/remotes/origin/main",
+      "refs/remotes/origin/develop",
+    ])
+    expect(resolveBaseRef(git, {})).toBe("origin/develop")
+  })
+
+  it("template só com main resolve origin/main; só master resolve origin/master", () => {
+    expect(resolveBaseRef(gitWith(["refs/remotes/origin/main"]), {})).toBe(
+      "origin/main"
+    )
+    expect(resolveBaseRef(gitWith(["refs/remotes/origin/master"]), {})).toBe(
+      "origin/master"
+    )
+  })
+
+  it("nada encontrado cai em origin/main", () => {
+    expect(resolveBaseRef(gitWith([]), {})).toBe("origin/main")
   })
 })

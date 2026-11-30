@@ -8,7 +8,7 @@ import { CONTRACT_ENV_DEFAULTS } from "../lib/child.mjs"
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.join(TESTS_DIR, "../../..")
-const CI_PATH = path.join(ROOT_DIR, ".github/workflows/ci.yml")
+const CI_PATH = path.join(ROOT_DIR, ".github/workflows/full-suite.yml")
 
 const ci = parseYaml(readFileSync(CI_PATH, "utf8"))
 
@@ -21,7 +21,7 @@ function stepRunning(job, command) {
 // como copier.yml não copia lib/child.mjs para o filho, o YAML é a única cópia
 // que o produto recebe. Sem este teste as duas listas divergem em silêncio e o
 // filho descobre no primeiro CI dele.
-test("o step contract:check do ci.yml carrega exatamente CONTRACT_ENV_DEFAULTS", () => {
+test("o step contract:check do full-suite.yml carrega exatamente CONTRACT_ENV_DEFAULTS", () => {
   const step = stepRunning(ci.jobs.quality, "pnpm contract:check")
   assert.ok(step, "o job quality perdeu o step pnpm contract:check")
   assert.deepEqual(

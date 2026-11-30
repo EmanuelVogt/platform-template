@@ -45,28 +45,26 @@ test("dev-workflow's pre-push chain matches lefthook.yml's real command order", 
   const commandKeys = [...commandsBlock.matchAll(/^\s{4}([a-z-]+):\s*$/gm)].map(
     (m) => m[1]
   )
-  assert.deepEqual(commandKeys, [
-    "migrations",
-    "typecheck",
-    "test-coverage",
-    "harness",
-  ])
+  assert.deepEqual(commandKeys, ["migrations", "typecheck", "lint", "harness"])
 
   assert.match(
     read(".agents/skills/dev-workflow/SKILL.md"),
-    /`migrations`[\s\S]{0,120}?`typecheck`[\s\S]{0,120}?`test-coverage`[\s\S]{0,120}?`harness`/,
-    "dev-workflow's pre-push description must name migrations -> typecheck -> test-coverage -> harness in order"
+    /`migrations`[\s\S]{0,120}?`typecheck`[\s\S]{0,120}?`lint`[\s\S]{0,120}?`harness`/,
+    "dev-workflow's pre-push description must name migrations -> typecheck -> lint -> harness in order"
   )
 })
 
-test("dev-workflow's CI job names exist as real job keys in ci.yml", () => {
-  const ci = read(".github/workflows/ci.yml")
+test("dev-workflow's CI job names exist as real job keys in full-suite.yml", () => {
+  const ci = read(".github/workflows/full-suite.yml")
   const jobsBlock = ci.slice(ci.indexOf("\njobs:\n"))
   const jobKeys = [...jobsBlock.matchAll(/^\s{2}([a-z-]+):\s*$/gm)].map(
     (m) => m[1]
   )
   for (const job of ["quality", "test-unit", "test-coverage"]) {
-    assert.ok(jobKeys.includes(job), `ci.yml must declare a "${job}" job`)
+    assert.ok(
+      jobKeys.includes(job),
+      `full-suite.yml must declare a "${job}" job`
+    )
   }
 
   assert.match(

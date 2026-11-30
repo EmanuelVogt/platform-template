@@ -1,0 +1,90 @@
+name: Full suite
+
+# Suíte completa reutilizável: o `ci.yml` do template a chama (jobs template-only) e o
+# `release.yml` do produto a chama antes de publicar.
+on: workflow_call
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  quality:
+    name: Lint + typecheck + builds
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo lint typecheck
+      - run: pnpm --filter api build:emit
+      # Placeholder de build: o prerender do Next exige a URL; o env.js do container a sobrescreve.
+      - run: pnpm turbo build --filter=web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3000
+      - run: pnpm turbo storybook:build --filter=web
+      # TOOL-11: regenera o contrato e falha num diff sujo — este job não tem o
+      # `if: needs.detect.outputs.template` de `gates`, então o step chega ao filho
+      # (o release do produto chama este arquivo).
+      #
+      # O export monta o grafo Nest inteiro e o boot valida env de forma
+      # fail-fast, então sem estes placeholders o step morre antes de escrever a
+      # primeira linha de openapi.json. Nenhum deles abre conexão: o passo só lê
+      # metadata de decorator. A fonte da verdade é CONTRACT_ENV_DEFAULTS
+      # (scripts/platform/lib/child.mjs), que copier.yml não copia para o filho —
+      # daí a duplicação aqui, prendida por contract-env.test.mjs.
+      - run: pnpm contract:check
+        env:
+          NODE_ENV: test
+          DATABASE_SSL: disable
+          TRUST_PROXY_HOPS: "0"
+          BREACH_CHECK_ENABLED: "false"
+          WEB_ORIGIN: http://localhost:3000
+          STORAGE_ACCESS_KEY_ID: placeholder
+          STORAGE_SECRET_ACCESS_KEY: placeholder
+          STORAGE_BUCKET: placeholder
+          STORAGE_ENDPOINT: https://placeholder.r2.example.com
+          STORAGE_REGION: placeholder
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+          REDIS_URL: redis://localhost:6379
+
+  test-unit:
+    name: Unit (api + web)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: quality
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  test-coverage:
+    name: Coverage gate (api int + e2e, testcontainers)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: quality
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # ubuntu-latest já provê o Docker daemon que o testcontainers usa.
+      # test:coverage roda unit+int+e2e num processo Vitest só, funde a cobertura
+      # e aplica os thresholds por glob — falha o build se erodir.
+      - run: pnpm test:coverage
+      # CI-01/AC1: prova de independência de ordem do projeto api-e2e. Corre de novo,
+      # sozinho e embaralhado — test:coverage acima já provou cobertura e correção,
+      # este step só prova que a suíte não depende da ordem dos testes.
+      - run: pnpm test:e2e -- --sequence.shuffle

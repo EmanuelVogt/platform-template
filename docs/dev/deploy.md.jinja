@@ -33,23 +33,25 @@ and copies `.next/standalone`, `.next/static` and `public` into the runner, whic
 the non-root `nextjs` user. Exposes port **3000**, with no nginx — the standalone's own
 `server.js` serves assets and routes: `CMD ["node", "apps/web/server.js"]`.
 
-> **`NEXT_PUBLIC_API_URL` is a build arg, not a runtime variable.** The value is baked into
-> the bundle during the Next build (`ARG` → `ENV` so Next can see it and so BuildKit
-> invalidates the cache when the URL changes). Changing the API URL requires a **front
-> rebuild** — changing the variable and restarting the container has no effect whatsoever.
+> **`NEXT_PUBLIC_API_URL` is a runtime variable.** The container entrypoint writes
+> `public/env.js` (`window.__ENV__`, served `no-store`) from it before `node server.js`;
+> the client reads it from there, the server from `process.env`. The same image is
+> promoted across environments — changing the URL is a restart, not a rebuild. Unset, the
+> container exits non-zero naming the variable.
 >
-> `NEXT_PUBLIC_APP_NAME` and `NEXT_PUBLIC_LOCALE` are build args too (defaults `Platform` /
+> `NEXT_PUBLIC_APP_NAME` and `NEXT_PUBLIC_LOCALE` stay build args (defaults `Platform` /
 > `pt-BR`).
 {% else %}
 **`apps/web/Dockerfile`** — compiles with Vite and serves the static output on
 `nginx-unprivileged`, port **8080**, with a healthcheck at `/healthz`.
 
-> **`VITE_API_URL` is a build arg, not a runtime variable.** The value is baked into the
-> bundle during the build (`ARG` → `ENV` so Vite can see it and so BuildKit invalidates
-> the cache when the URL changes). Changing the API URL requires a **front rebuild** —
-> changing the variable and restarting the container has no effect whatsoever.
+> **`VITE_API_URL` is a runtime variable.** The container start script
+> (`/docker-entrypoint.d/40-runtime-env.sh`) writes `/env.js` (`window.__ENV__`, served
+> `no-store`) from it, and the app reads it before its build-time value. The same image is
+> promoted across environments — changing the URL is a restart, not a rebuild. Unset, the
+> container exits non-zero naming the variable.
 >
-> `VITE_APP_NAME` (page title) and `VITE_LOCALE` (`<html lang>`) are build args too; unset
+> `VITE_APP_NAME` (page title) and `VITE_LOCALE` (`<html lang>`) stay build args; unset
 > or empty, the build falls back to `Platform` / `pt-BR`.
 {% endif %}
 
@@ -80,8 +82,8 @@ other:
 | --- | --- |
 | `DATABASE_URL`, `REDIS_URL` | point at the environment's own services |
 | `WEB_ORIGIN` | the front's exact origin; CORS mirrors only that one |
-| `SERVICE_VERSION` | the release being deployed (tag or commit); `GET /health` returns it as `version` (`unknown` when unset) and OTel tags spans with it |
-| `VITE_API_URL` (front) | build arg — see the warning above |
+| `SERVICE_VERSION` | the api image's commit, baked from the `GIT_SHA` build arg; `GET /health` returns it as `version` (`unknown` when unset) and OTel tags spans with it |
+| `{{ 'NEXT_PUBLIC_API_URL' if web_stack == 'next' else 'VITE_API_URL' }}` (front) | runtime variable, **required** — see the note above |
 | `PASSWORD_PEPPER`, `CSRF_SECRET` | **generate new ones per environment**; never reuse one environment's in another |
 | `MASTER_EMAIL`, `MASTER_PASSWORD` | initial superuser credential |
 | `DATABASE_POOL_MAX` | ceiling of the application pool's connections; saturated → `PoolSaturatedError`, **503** with `Retry-After` (ADR 0089) |
@@ -115,14 +117,37 @@ one. Same value in both environments unless noted:
 
 ## Deploy flow
 
-`.github/workflows/ci.yml` runs three gates on every PR and on push to `main`: `quality`
-(lint + typecheck + builds), `test-unit` (api + web) and `test-coverage` (api integration +
-e2e, testcontainers) — see [`dev-workflow`](../../.agents/skills/dev-workflow/SKILL.md) for the full pipeline.
-Nothing builds or deploys the images before those pass.
+Branches: work lands on `develop` (the default branch); `production` is only ever
+fast-forwarded to it by `pnpm release`. Images are built once and promoted, never rebuilt.
 
-How a green push actually becomes a running deployment — which provider, which webhook or
-CLI, which orchestrator — is whatever hook your environment configures; describe it under
-*Your provider*.
+| Stage | Trigger | Runs | Produces |
+| --- | --- | --- | --- |
+| pre-push | `git push` | migrations journal → typecheck → lint → harness | blocks the push |
+| `ci.yml` | PR, push `develop` | `pnpm test`; on push `develop`: build both images | `:sha-<commit>` + `:staging`, staging redeploy |
+| `release.yml` | push `production`, `workflow_dispatch` | `full-suite.yml` (lint, typecheck, builds, contract check, `pnpm test`, coverage, e2e) | tag `vX.Y.Z` (git-cliff), same digest retagged `:vX.Y.Z` + `:production`, production redeploy, GitHub Release, `CHANGELOG.md` commit on `develop` |
+
+`pnpm release` (`scripts/promote.mjs`) previews the commits and the bumped version, then
+pushes `origin/develop` to `production`; `--dry-run` only prints. `pnpm changelog:preview`
+shows the unreleased notes. `release.yml` refuses a commit that is not on `develop`; the
+`bump` dispatch input (`auto|patch|minor|major`) overrides the conventional-commit bump.
+
+Images: `ghcr.io/<owner>/<repo>-api` and `-web` (lowercased). The api image carries its
+commit as `SERVICE_VERSION`; after each redeploy the workflow polls the health URL until
+`/health` reports `version` equal to that commit.
+
+Repository variables (all optional) and secrets (repo-level):
+
+| Name | Kind | Effect |
+| --- | --- | --- |
+| `CI_RUNNER` | var | runner label, default `ubuntu-24.04` |
+| `IMAGE_PLATFORMS` | var | buildx platforms, default `linux/amd64` |
+| `APP_NAME`, `APP_LOCALE` | var | web build args; unset keeps the Dockerfile defaults |
+| `STAGING_HEALTH_URL`, `PRODUCTION_HEALTH_URL` | var | `/health` URL polled after the redeploy; unset skips the poll |
+| `STAGING_DEPLOY_WEBHOOK`, `PRODUCTION_DEPLOY_WEBHOOK` | secret | redeploy hook called after the images exist; unset skips the redeploy with a notice |
+
+The workflows need the repository's package write permission on GHCR. Which provider the
+webhook reaches, and how it pulls `:staging` / `:production`, is whatever your environment
+configures; describe it under *Your provider*.
 
 ## Known pitfalls
 
@@ -134,7 +159,7 @@ staging or production.
 
 **Migrations can be silently skipped on a long-lived database.** Drizzle's migrator only
 runs entries whose timestamp is greater than the last applied one. If a migration lands on
-`main` with a timestamp earlier than what the environment has already applied — which
+`develop` with a timestamp earlier than what the environment has already applied — which
 happens when parallel branches create migrations with the same number and get merged out
 of order — it is ignored on every boot, forever, and a redeploy does not fix it.
 

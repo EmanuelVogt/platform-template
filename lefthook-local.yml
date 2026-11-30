@@ -6,13 +6,13 @@
 pre-push:
   piped: true
   commands:
-    # priority 3: entre typecheck (2) e test-coverage (4) de lefthook.yml — sem
+    # priority 3: entre typecheck (2) e lint (4) de lefthook.yml — sem
     # priority explícita o lefthook 2.x ordena os comandos do pre-push
     # alfabeticamente, o que rodava este passo antes de migrations/typecheck.
     catalog-typecheck:
       priority: 3
       run: node scripts/platform/catalog-stage.mjs
-    # priority 5: depois de test-coverage (4). `test:coverage` é Vitest sobre
+    # priority 5: depois de lint (4). `test:coverage` é Vitest sobre
     # `apps/**` e nunca executa `scripts/platform/__tests__/*.test.mjs` — sem esta
     # entrada, a suíte que verifica o contrato do template com o filho só rodava no
     # job Gates da CI, depois do push, num check que não barra nada (a `main` não

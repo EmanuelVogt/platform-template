@@ -2,9 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
-    tags:
-      - "v*"
+    branches: [main, develop]
   pull_request:
 
 permissions:
@@ -33,50 +31,17 @@ jobs:
             echo "template=false" >> "$GITHUB_OUTPUT"
           fi
 
-  quality:
-    name: Lint + typecheck + builds
-    runs-on: ubuntu-latest
+  suite:
+    name: Full suite
     needs: detect
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm turbo lint typecheck
-      - run: pnpm --filter api build:emit
-      - run: pnpm turbo build --filter=web
-      - run: pnpm turbo storybook:build --filter=web
-      # TOOL-11: regenera o contrato e falha num diff sujo — este job não tem o
-      # `if: needs.detect.outputs.template` de `gates`, então o step chega ao filho.
-      #
-      # O export monta o grafo Nest inteiro e o boot valida env de forma
-      # fail-fast, então sem estes placeholders o step morre antes de escrever a
-      # primeira linha de openapi.json. Nenhum deles abre conexão: o passo só lê
-      # metadata de decorator. A fonte da verdade é CONTRACT_ENV_DEFAULTS
-      # (scripts/platform/lib/child.mjs), que copier.yml não copia para o filho —
-      # daí a duplicação aqui, prendida por contract-env.test.mjs.
-      - run: pnpm contract:check
-        env:
-          NODE_ENV: test
-          DATABASE_SSL: disable
-          TRUST_PROXY_HOPS: "0"
-          BREACH_CHECK_ENABLED: "false"
-          WEB_ORIGIN: http://localhost:3000
-          STORAGE_ACCESS_KEY_ID: placeholder
-          STORAGE_SECRET_ACCESS_KEY: placeholder
-          STORAGE_BUCKET: placeholder
-          STORAGE_ENDPOINT: https://placeholder.r2.example.com
-          STORAGE_REGION: placeholder
-          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
-          REDIS_URL: redis://localhost:6379
+    if: needs.detect.outputs.template == 'true'
+    uses: ./.github/workflows/full-suite.yml
 
-  test-unit:
+  unit:
     name: Unit (api + web)
-    runs-on: ubuntu-latest
-    needs: [detect, quality]
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: detect
+    if: needs.detect.outputs.template != 'true'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
@@ -87,26 +52,100 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
-  test-coverage:
-    name: Coverage gate (api int + e2e, testcontainers)
-    runs-on: ubuntu-latest
-    needs: [detect, quality]
+  images:
+    name: Images (api + web)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: [detect, unit]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/develop' &&
+      needs.detect.outputs.template != 'true'
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - id: names
+        env:
+          APP_NAME: ${{ vars.APP_NAME }}
+          APP_LOCALE: ${{ vars.APP_LOCALE }}
+        run: |
+          echo "repo=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          {
+            echo "web_args<<EOF"
+            if [ -n "$APP_NAME" ]; then
+              echo "VITE_APP_NAME=$APP_NAME"
+              echo "NEXT_PUBLIC_APP_NAME=$APP_NAME"
+            fi
+            if [ -n "$APP_LOCALE" ]; then
+              echo "VITE_LOCALE=$APP_LOCALE"
+              echo "NEXT_PUBLIC_LOCALE=$APP_LOCALE"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # ubuntu-latest já provê o Docker daemon que o testcontainers usa.
-      # test:coverage roda unit+int+e2e num processo Vitest só, funde a cobertura
-      # e aplica os thresholds por glob — falha o build se erodir.
-      - run: pnpm test:coverage
-      # CI-01/AC1: prova de independência de ordem do projeto api-e2e. Corre de novo,
-      # sozinho e embaralhado — test:coverage acima já provou cobertura e correção,
-      # este step só prova que a suíte não depende da ordem dos testes.
-      - run: pnpm test:e2e -- --sequence.shuffle
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: |
+            ghcr.io/${{ steps.names.outputs.repo }}-api:sha-${{ github.sha }}
+            ghcr.io/${{ steps.names.outputs.repo }}-api:staging
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
+          build-args: ${{ steps.names.outputs.web_args }}
+          tags: |
+            ghcr.io/${{ steps.names.outputs.repo }}-web:sha-${{ github.sha }}
+            ghcr.io/${{ steps.names.outputs.repo }}-web:staging
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  deploy-staging:
+    name: Deploy staging
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: images
+    steps:
+      - name: Redeploy staging
+        env:
+          DEPLOY_WEBHOOK: ${{ secrets.STAGING_DEPLOY_WEBHOOK }}
+        run: |
+          if [ -z "$DEPLOY_WEBHOOK" ]; then
+            echo "::notice::STAGING_DEPLOY_WEBHOOK is not set; skipping the deploy"
+            exit 0
+          fi
+          curl -fsS -X POST "$DEPLOY_WEBHOOK"
+      - name: Wait for staging to report this commit
+        env:
+          HEALTH_URL: ${{ vars.STAGING_HEALTH_URL }}
+        run: |
+          if [ -z "$HEALTH_URL" ]; then
+            echo "::notice::STAGING_HEALTH_URL is not set; skipping the health check"
+            exit 0
+          fi
+          for attempt in $(seq 1 30); do
+            reported="$(curl -fsS "$HEALTH_URL" | jq -r '.version // empty' || true)"
+            if [ "$reported" = "$GITHUB_SHA" ]; then
+              echo "staging reports $GITHUB_SHA"
+              exit 0
+            fi
+            echo "staging reports '${reported}', waiting for ${GITHUB_SHA} ($attempt/30)"
+            sleep 10
+          done
+          echo "::error::staging did not report ${GITHUB_SHA} in time"
+          exit 1
 
   gates:
     name: Gates

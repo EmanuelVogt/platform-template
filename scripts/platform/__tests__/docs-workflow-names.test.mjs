@@ -10,7 +10,7 @@ import {
 } from "./lib/audience-contract.mjs"
 
 // AUD-06 — um token inline que nomeia um workflow removido pelo `_exclude` derruba o gate.
-// Mais largo que a letra do AC de propósito: o token de hoje é `` `release.yml` ``, que não é
+// Mais largo que a letra do AC de propósito: o token de hoje é `` `template-release.yml` ``, que não é
 // o stem nem um token de caminho. Ver o comentário em lib/audience-contract.mjs.
 const FIXTURES = "scripts/platform/__tests__/fixtures/audience-contract"
 
@@ -29,9 +29,12 @@ const auditText = (text, overrides = {}) =>
   })
 
 test("os stems vêm do `_exclude` em tempo de execução, nunca escritos à mão", () => {
-  assert.deepEqual([...excludedWorkflowStems()].sort(), ["format", "release"])
+  assert.deepEqual([...excludedWorkflowStems()].sort(), [
+    "format",
+    "template-release",
+  ])
   const withoutRelease = readExcludes().filter(
-    (entry) => entry !== ".github/workflows/release.yml"
+    (entry) => entry !== ".github/workflows/template-release.yml"
   )
   assert.deepEqual(
     [...excludedWorkflowStems(withoutRelease)],
@@ -39,7 +42,7 @@ test("os stems vêm do `_exclude` em tempo de execução, nunca escritos à mão
     "tirar a entrada do `_exclude` tem de tirar o stem — senão a lista está embutida (AUD-08)"
   )
   assert.deepEqual(
-    auditText("O gate roda em `release`.", { stems: new Set() }),
+    auditText("O gate roda em `template-release`.", { stems: new Set() }),
     [],
     "sem stem nenhum não há o que acusar — a regra depende do `_exclude`, não de uma palavra"
   )
@@ -49,13 +52,13 @@ test("as três grafias falham; `pnpm catalog:lint` e `catalog/` não", () => {
   const findings = auditFixture("workflow-names")
   assert.deepEqual(
     findings.map((finding) => finding.token),
-    ["release", "release.yml", "release.yaml"],
+    ["template-release", "template-release.yml", "template-release.yaml"],
     "`<stem>`, `<stem>.yml` e `<stem>.yaml` são a mesma intenção com a grafia que o doc usa"
   )
-  assert.deepEqual(workflowNameForms("release"), [
-    "release",
-    "release.yml",
-    "release.yaml",
+  assert.deepEqual(workflowNameForms("template-release"), [
+    "template-release",
+    "template-release.yml",
+    "template-release.yaml",
   ])
   for (const token of ["pnpm catalog:lint", "catalog/", "ci.yml", "releases"]) {
     assert.ok(
@@ -71,7 +74,7 @@ test("a mensagem nomeia file:line e o token", () => {
   assert.equal(finding.line, 3)
   assert.equal(
     finding.message,
-    "docs/fixture.md:3 — `release` nomeia o workflow release, que o `_exclude` remove do filho"
+    "docs/fixture.md:3 — `template-release` nomeia o workflow template-release, que o `_exclude` remove do filho"
   )
 })
 
@@ -98,20 +101,23 @@ test("`format` colide com uma palavra comum e é tratado deliberadamente", () =>
       (finding) => finding.file !== "docs/dev/template-changelog.md"
     ),
     auditWorkflowNames(),
-    "a isenção do changelog é a única coisa que segura os tokens `format`/`release` dele"
+    "a isenção do changelog é a única coisa que segura os tokens `format`/`template-release` dele"
   )
 })
 
 test("uma isenção inline no fim da linha fecha o achado", () => {
   assert.deepEqual(
     auditText(
-      "O gate roda em `release`. <!-- audience-contract: release — nomeia o gate do próprio template, que o filho não recebe -->"
+      "O gate roda em `template-release`. <!-- audience-contract: template-release — nomeia o gate do próprio template, que o filho não recebe -->"
     ),
     []
   )
   assert.deepEqual(
-    documentWorkflowNames("O gate roda em `release`.", new Set(["release"])),
-    [{ line: 1, token: "release", stem: "release" }]
+    documentWorkflowNames(
+      "O gate roda em `template-release`.",
+      new Set(["template-release"])
+    ),
+    [{ line: 1, token: "template-release", stem: "template-release" }]
   )
 })
 

@@ -2,8 +2,9 @@
 # Contexto de build = raiz do monorepo (Docker Context Path = .)
 #
 # Build estático Vite servido por nginx-unprivileged (non-root, porta 8080).
-# VITE_API_URL, VITE_APP_NAME e VITE_LOCALE são cozidos no build (Vite injeta em
-# build-time) -> passar como build-arg. APP_NAME/LOCALE sem valor usam os defaults do app.
+# VITE_APP_NAME e VITE_LOCALE são cozidos no build (Vite injeta em build-time) ->
+# passar como build-arg; sem valor usam os defaults do app. A URL da API NÃO entra no
+# build: o container exige VITE_API_URL no start e escreve /env.js (docker/40-runtime-env.sh).
 
 FROM node:22-slim AS base
 ENV PNPM_HOME=/pnpm \
@@ -19,14 +20,12 @@ RUN pnpm dlx turbo@2.9.15 prune web --docker
 
 # 2. Install + build estático
 FROM base AS builder
-# ARG vira ENV: garante que o vite build leia VITE_API_URL do process.env e
-# que o BuildKit invalide o cache da layer quando a URL mudar (ARG solto, sem
-# referência, pode dar cache-hit e cozinhar bundle sem a env).
-ARG VITE_API_URL
+# ARG vira ENV: garante que o vite build leia as variáveis do process.env e que o
+# BuildKit invalide o cache da layer quando mudarem (ARG solto, sem referência, pode
+# dar cache-hit e cozinhar bundle sem a env).
 ARG VITE_APP_NAME
 ARG VITE_LOCALE
-ENV VITE_API_URL=$VITE_API_URL \
-    VITE_APP_NAME=$VITE_APP_NAME \
+ENV VITE_APP_NAME=$VITE_APP_NAME \
     VITE_LOCALE=$VITE_LOCALE
 COPY --from=pruner /app/out/json/ .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
@@ -41,6 +40,9 @@ RUN pnpm turbo build --filter=web
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
+# env.js é reescrito no start pelo usuário do nginx (uid 101).
+COPY --from=builder --chown=101:0 /app/apps/web/dist/env.js /usr/share/nginx/html/env.js
+COPY --chmod=755 apps/web/docker/40-runtime-env.sh /docker-entrypoint.d/40-runtime-env.sh
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1

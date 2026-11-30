@@ -111,7 +111,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   feeds Drizzle and the `DatabaseModule`; `schema-completeness` fails a table it cannot reach. A migration is
   `NNNN_<module>_<slug>.sql` plus a journal entry whose `when` exceeds every existing one; it touches one schema (two
   owners → both names); once applied it is never renamed or rewritten. `db:check:journal` (first pre-push step) checks
-  journal ↔ SQL pairing, increasing `when` and a new migration against `origin/main` — one born in the past is silently
+  journal ↔ SQL pairing, increasing `when` and a new migration against origin's default branch — one born in the past is silently
   skipped forever. `module add` generates an entry's migrations inside the product.
 
 ## Communication and asynchronous work

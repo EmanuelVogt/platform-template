@@ -55,6 +55,10 @@ EXPOSE 3000
 # Liveness pura (/health não toca o banco): não derruba o container se o Postgres oscilar
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
   CMD node -e "require('http').get('http://127.0.0.1:'+(process.env.PORT||3000)+'/health',r=>process.exit(r.statusCode<400?0:1)).on('error',()=>process.exit(1))"
+# Commit da imagem: o CI passa GIT_SHA; /health devolve em `version` (SERVICE_VERSION).
+# Por último no runner, para o SHA invalidar só esta layer.
+ARG GIT_SHA=unknown
+ENV SERVICE_VERSION=$GIT_SHA
 # Entrypoint roda migrations (RUN_MIGRATIONS=true por default) e então exec o CMD.
 ENTRYPOINT ["tini","--","/app/apps/api/docker-entrypoint.sh"]
 CMD ["node","dist/main"]

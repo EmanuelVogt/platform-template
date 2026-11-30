@@ -21,7 +21,8 @@ Fixes for the defects products reported against v5.0.0, plus two web shell seams
 9. **`advisory detect` ignores comments (#29).** A pattern that matches only inside a TS/JS comment no longer reports "affected".
 10. **`module add` works in a worktree (#30).** The contract step gets placeholder env for any missing variable; nothing is written to disk.
 11. **`identity/single-tenant` 3.1.3, tests only (#28, #32).** Specs cover the master bootstrap seed's idempotence (one master row, a changed password survives a second run) and the reset-password outcome (old password 401, new 200). No behavior change.
-12. **Harness text.** `platform-feedback` has no per-task filing cap; findings with one root cause are one issue (#31). The `testing` skill homes module-specific api e2e specs in `apps/api/src/modules/<name>/__e2e__/` (#27).
+12. **`module` usage errors and the adopt nudge (#35, #36).** `pnpm platform module add|adopt|update` without a name prints the usage and exits 2 (it used to report an unreachable catalog, exit 3). The `pending-advisories` hook and `pnpm platform status` suggest `module adopt` only when `apps/api/src/modules/` holds a vendored entry and the lock has none; `status --json` `advisories.noLock` follows the same rule.
+13. **Harness text.** `platform-feedback` has no per-task filing cap; findings with one root cause are one issue (#31). The `testing` skill homes module-specific api e2e specs in `apps/api/src/modules/<name>/__e2e__/` (#27).
 
 ### Child migration steps (copier update from v5.0.0)
 

@@ -87,17 +87,20 @@ lacks) or a subjective acceptance where the user's opinion IS the verdict (look 
 tone, "is this what I wanted"). Everything the agent proved is shown as one evidence line per AC,
 never re-asked. Nothing left for a person → no script: evidence summary + ask for "qa ok".
 
-**Visual acceptance ships as a screenshot, not a step (standing user rule, 2026-09-30).** When
-the subjective part is how a screen looks (layout, copy, state rendered), the orchestrator opens
-the screen in the headless browser, saves the PNG, reads it back, and hands the user the absolute
-path alone on its line, with what to judge in it ("o subtítulo do drawer nomeia o público?") —
-the user's verdict is on the image, no navigation asked. A step stays in the script only where a
-picture cannot carry the judgement: interaction feel (drag, speed, a long flow), a real device,
-or the user's own browser state.
+**Visual acceptance ships as a Storybook link (standing user rule, 2026-12-01; supersedes the
+2026-09-30 screenshot rule).** When the subjective part is how a screen looks and the screen is a
+story, the orchestrator makes sure the Storybook dev server runs from the run's checkout (reuse
+one already serving it, else start it in the background), confirms each story id in its
+`index.json`, and hands the user one `http://localhost:<port>/?path=/story/<id>` link per screen,
+alone on its line, with what to judge in it ("o subtítulo do drawer nomeia o público?").
+Screenshots stay agent-side evidence (wave verifier, L-02), never handed over in place of the
+link. A screenshot reaches the user only for a screen with no story; a step stays in the script
+only where neither carries the judgement: interaction feel, a real device, the user's own
+browser state.
 
-**QA screenshots are desktop only (standing user rule, 2026-10-07).** Shoot at a desktop viewport
-(≥1280); no mobile screenshots for QA unless the user asks for them in that feature. Mobile checks
-that are not a print (`probe:overflow`, element measurements) still run.
+**QA is desktop-first (standing user rule, 2026-10-07).** Link the desktop stories; mobile
+stories or screenshots only when the user asks for them in that feature. Mobile checks that are
+not a print (`probe:overflow`, element measurements) still run.
 
 Announce completion in ONE compact block (user's language): what shipped (per AC, one line), the
 Reviewer's verdict line, then the **QA script** — generated from the ACs, not from the

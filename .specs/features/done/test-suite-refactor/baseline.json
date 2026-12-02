@@ -1,7 +1,7 @@
 {
   "totals": {
-    "files": 338,
-    "sites": 2157
+    "files": 337,
+    "sites": 2154
   },
   "files": [
     {
@@ -1393,15 +1393,6 @@
         "delega outros códigos ao locale pt"
       ],
       "count": 5
-    },
-    {
-      "file": "apps/web-next/src/_app/layout/access-slot.test.tsx",
-      "titles": [
-        "retorna a entrada declarada para uma rota pública conhecida",
-        "cai fechada como autenticada para uma rota desconhecida",
-        "renderiza os children (no-op) para a rota atual"
-      ],
-      "count": 3
     },
     {
       "file": "apps/web-next/src/_app/layout/last-location-tracker.test.tsx",

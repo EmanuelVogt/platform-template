@@ -78,6 +78,7 @@ _skip_if_exists:
   # (URL do DS, nomenclatura do canvas) — um update não pisa na customização
   - apps/web/.storybook/preview.product.tsx
   - apps/web/.storybook/manager.product.ts
+  - apps/web/src/_app/product/register.ts
   - docs/design/README.md
 
 _tasks:

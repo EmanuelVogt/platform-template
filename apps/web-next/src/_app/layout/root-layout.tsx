@@ -2,7 +2,6 @@ import Script from "next/script"
 
 import { AppProviders } from "@/_app/providers/app-providers"
 
-import { AccessGuard } from "./access-slot"
 import { LastLocationTracker } from "./last-location-tracker"
 import { ProductShell } from "./product-shell"
 
@@ -41,10 +40,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Script src="/env.js" strategy="beforeInteractive" />
         <AppProviders>
           <ProductShell>
-            <AccessGuard>
-              <LastLocationTracker />
-              {children}
-            </AccessGuard>
+            <LastLocationTracker />
+            {children}
           </ProductShell>
         </AppProviders>
       </body>

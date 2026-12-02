@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { AppProviders } from "@/_app/providers/app-providers"
 
-import { AccessGuard } from "./access-slot"
 import { LastLocationTracker } from "./last-location-tracker"
 import { ProductShell } from "./product-shell"
 import RootLayout, { metadata, resolveLocale } from "./root-layout"
@@ -21,7 +20,7 @@ describe("RootLayout", () => {
     vi.unstubAllEnvs()
   })
 
-  it("compõe AppProviders, ProductShell e AccessGuard até renderizar os children", () => {
+  it("compõe AppProviders e ProductShell até renderizar os children", () => {
     render(
       <RootLayout>
         <div>conteúdo da página</div>
@@ -30,7 +29,7 @@ describe("RootLayout", () => {
     expect(screen.getByText("conteúdo da página")).toBeInTheDocument()
   })
 
-  it("aninha html[lang=pt-BR] > body > AppProviders > ProductShell > AccessGuard > LastLocationTracker + children", () => {
+  it("aninha html[lang=pt-BR] > body > AppProviders > ProductShell > LastLocationTracker + children", () => {
     const html = RootLayout({ children: <div>conteúdo</div> }) as ReactElement<{
       lang: string
       children: ReactElement
@@ -53,15 +52,12 @@ describe("RootLayout", () => {
     expect(appProviders.type).toBe(AppProviders)
 
     const productShell = appProviders.props.children as ReactElement<{
-      children: ReactElement
+      children: [ReactElement, ReactElement]
     }>
     expect(productShell.type).toBe(ProductShell)
 
-    const accessGuard = productShell.props.children as ReactElement<{
-      children: [ReactElement, ReactElement]
-    }>
-    expect(accessGuard.type).toBe(AccessGuard)
-    expect(accessGuard.props.children[0].type).toBe(LastLocationTracker)
+    const content = productShell.props.children
+    expect(content[0].type).toBe(LastLocationTracker)
   })
 
   it("exporta metadata.icons apontando para o favicon servido por public/", () => {

@@ -1,6 +1,6 @@
 ---
 name: port-module-update
-description: Port a newer catalog version of an already-installed module into a child repo, file by file, without clobbering local edits. Use when a module installed from the platform catalog has a newer version available, or when `pnpm platform module update <name>` tells you to use this skill instead (it is a deliberate stub — see below).
+description: Port a newer catalog version of an installed module into a child repo file by file, without clobbering local edits. Use when `pnpm platform module update <name>` points here or a newer module version exists.
 ---
 
 # Port Module Update

@@ -1,6 +1,6 @@
 ---
 name: design-loop
-description: Design loop for UI work — the Design System as repo Markdown, component stories and docs, a Storybook proposal of each run's screens at the brief gate, the catalog and the foundation run. Use when a brief or task touches UI (a page, a shared/ui component, a widget, a screen), or when drawing, documenting or reviewing UI.
+description: Design loop for UI runs: Design System as repo Markdown, stories and component docs, Storybook proposals at the brief gate. Use when a brief or task adds or changes a page, widget or shared/ui component.
 ---
 
 # Design loop

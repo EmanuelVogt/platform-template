@@ -1,6 +1,6 @@
 ---
 name: catalog-modules
-description: How to consume the platform's module catalog from a child repo — `pnpm platform module add|adopt|list`, when to reach for the `port-module-update` skill instead, and the advisory ledger. Use when installing a module from the catalog, recognizing an already-vendored module, listing what's installed, or deciding whether to add, adopt, or port.
+description: Consume the module catalog from a child repo with `pnpm platform module add|adopt|list` and the advisory ledger. Use when installing, adopting or listing a catalog module, or deciding between add, adopt and port.
 ---
 
 # Catalog Modules

@@ -1,6 +1,6 @@
 ---
 name: template-update
-description: Bring a child product up to date with platform-template — copier update one tag at a time, the changelog's child migration steps, then stale catalog entries and pending advisories, gated and committed. Use when the session-start hook says the template is behind, when `pnpm platform status` lists versions behind, or when the user asks to update/pull/sync the platform, the template or the upstream ("atualizar o template", "puxar a plataforma", "copier update").
+description: Bring a child product up to date with platform-template: copier update one tag at a time, migration steps, stale catalog entries and advisories. Use when the session hook or `pnpm platform status` says it is behind, or when asked to update/sync the template.
 ---
 
 # Template Update

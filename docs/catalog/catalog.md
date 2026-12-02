@@ -30,27 +30,14 @@ to `<webRoot>/core|react`; `parity/*.parity.spec.ts` maps to
 the fields described in the schema are explicit — the rest is path convention.
 
 Each entry is versioned via `module.json.version` and gets a tag `catalog/<name>[-<variant>]@x.y.z`
-in the template repository when a version is cut (AD-016). The `CHANGELOG.md` follows
-keep-a-changelog; every version title that carries code also lists the ids of the advisories
-it carries.
+in the template repository by its release workflow, at the kernel tag's commit; you never cut
+one. The `-<variant>` segment is present iff `module.json` declares `variant`. The
+`CHANGELOG.md` follows keep-a-changelog; every version title that carries code also lists the
+ids of the advisories it carries.
 
-The `-<variant>` segment is **present if and only if `module.json` declares `variant`** — not
-optional prose, but what keeps two implementations of one module from claiming a single ref
-(AD-040). An entry without `variant` takes the bare name; an entry that declares one joins name
-and variant with a hyphen. A published tag cannot be renamed without breaking whoever already
-resolved it, so the bracket is optional in the *pattern* and never in a given entry. Tags are
-annotated and are cut at the commit the kernel released that version at, so an entry tag is
-always reachable from the kernel tag that shipped it. Nothing cuts them for you — the release
-command and its workflow produce `vX.Y.Z` and nothing else — so an entry tag is a manual act.
-
-`module add` resolves that tag against the template repository the catalog came from — its origin,
-never the local clone, which is shallow and sees only the tags pointing at the single commit it
-fetched — and records it in `.platform-modules.lock` beside the version, where
-`pnpm platform module list` prints it. When the catalog came from a released kernel tag the tag is
-**required**: every entry version a release ships has one, so a missing tag means the tree being
-copied is not what that release published, and the install fails (`--allow-untagged` installs
-anyway). When the catalog came from a moving ref — a branch, a local checkout — no tag is expected
-yet, so the install proceeds and the lock records the absence instead of a version nothing backs.
+`module add` resolves that tag on the template origin and records it in `.platform-modules.lock`
+(`pnpm platform module list` prints it). From a released kernel tag a missing tag fails the
+install (`--allow-untagged` overrides); from a branch or local checkout it only warns.
 
 Entry authoring (code layout, the README/CHANGELOG contract, the lint and pre-tag checks) is
 documented for the template's own contributors, not for a child app.
@@ -78,13 +65,5 @@ To keep entries portable across child apps with different web stacks (Vite, Next
 
 ## Advisories
 
-Fixes, security flaws and breaking changes in an already-tagged entry are
-documented as advisories in `docs/advisories/ADV-YYYYMMDD-NN.md`, with frontmatter
-`id, kind (bug|security|breaking), module, affects (semver range on the entry version),
-severity, detect, fix, parity`. The body, in pt-BR, describes context, impact and steps. Once
-tagged, the file is immutable — the child app never deletes or moves advisories. The child keeps
-a ledger in `docs/advisories/APPLIED.md` (`- ADV-… — YYYY-MM-DD — <commit>`), listed in
-`_skip_if_exists` in `copier.yml`. The hook `.claude/hooks/pending-advisories.mjs` prints the
-difference between advisories and ledger, filtered by the versions pinned in the lockfile.
-
-See the full details of the advisory flow in [`../advisories/`](../advisories/).
+Fixes, security flaws and breaking changes in an already-tagged entry ship as advisories;
+shape, ledger and detection are in [`../advisories/`](../advisories/).

@@ -47,10 +47,6 @@ const filesReferencing = (needle) => {
   }
 }
 
-// Auditorias internas do template, excluídas desde antes desta feature (copier.yml:31-34):
-// ficam sob `docs/` mas nunca foram entregues.
-const NOT_THIS_FEATURE = "docs/platform_template/"
-
 test("AUD-01: `_exclude` carrega a âncora /docs/platform e o diretório não está vazio", () => {
   assert.ok(
     readExcludes().includes("/docs/platform"),
@@ -90,7 +86,6 @@ test("AUD-03: o conjunto entregue não tem nada de docs/platform/ e tem todo o r
   const missing = []
   for (const file of trackedUnder("docs")) {
     const destination = renderedDestination(file)
-    if (destination.startsWith(NOT_THIS_FEATURE)) continue
     if (destination.startsWith("docs/platform/")) {
       if (shipped.has(destination)) underPlatform.push(destination)
       continue
@@ -117,7 +112,7 @@ const MOVED_DOCS = [
 
 // Registros históricos: descrevem o que era verdade quando foram escritos e não podem ser
 // reescritos — mesmo argumento da isenção do changelog em docs-shipped-paths.test.mjs.
-const HISTORICAL_RECORDS = ["docs/dev/template-changelog.md", NOT_THIS_FEATURE]
+const HISTORICAL_RECORDS = ["docs/dev/template-changelog.md"]
 
 test("AUD-04: nenhum arquivo rastreado fora de .specs/ cita o caminho antigo de um doc movido", () => {
   for (const [oldPath, newPath] of MOVED_DOCS) {

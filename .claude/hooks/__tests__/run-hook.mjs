@@ -102,7 +102,7 @@ export function uniqueSessionId(label) {
   return `${label}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-const STATE_KEYS = ["comment-policy", "design-system"]
+const STATE_KEYS = ["backend-architecture", "comment-policy", "design-system"]
 
 export function cleanupSessionState(sessionId) {
   const candidates = [
@@ -112,8 +112,10 @@ export function cleanupSessionState(sessionId) {
     join(tmpdir(), `platform-claim-evidence-${sessionId}`),
     join(tmpdir(), `platform-findings-filed-${sessionId}`),
     join(tmpdir(), `platform-wave-${sessionId}.json`),
+    join(tmpdir(), `platform-backend-protocol-${sessionId}-main`),
+    join(tmpdir(), `platform-backend-conformance-${sessionId}-main.json`),
     ...STATE_KEYS.map((key) =>
-      join(tmpdir(), `platform-reminder-${sessionId}-${key}`)
+      join(tmpdir(), `platform-reminder-${sessionId}-main-${key}`)
     ),
   ]
   for (const path of candidates) {

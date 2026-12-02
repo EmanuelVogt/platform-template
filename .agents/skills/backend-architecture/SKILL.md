@@ -157,10 +157,12 @@ and a dead-entry `it`; a new spec lives next to the code it guards; bypassing on
 fails the PR. Pre-push: `db:check:journal` → typecheck → `pnpm test:coverage`, one Vitest process over the four
 projects (`api`, `api-int`, `api-e2e`, `web`) against real Postgres and Redis — it needs Docker, and a coverage floor
 below the calibrated one aborts the push (AD-027). e2e snapshots the exported `openapi.json`; a public facade gets a
-shape snapshot.
+shape snapshot. In Claude Code the harness enforces this earlier: `backend-protocol` refuses an `apps/api` edit until the
+agent has loaded this handbook and blocks the write-time subset of the rules below; `backend-conformance` runs the
+specs of this table when an agent that edited `apps/api/src` stops, and keeps it working while they fail.
 
 | Spec                                                       | Lives in                    | Enforces                                                                                                                 |
-| ---------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| ---------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `authz-coverage`, `operation-id`, `transactional-coverage` | `src/openapi/`              | one access mode per route; explicit, unique, camelCase `operationId`; declared tx participation (`.run(` does not count) |
 | `module-boundaries`                                        | `src/modules/`              | layer table, cross-module surface, no root-connection import, RULE A and C                                               |
 | `template-kernel-only`                                     | `src/modules/`              | the template boots with no entry; deleted by the first `module add`                                                      |

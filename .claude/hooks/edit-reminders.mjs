@@ -5,7 +5,15 @@ import { join } from "node:path"
 
 const STEP_BYTES = 2 * 1024 * 1024
 
+const BACKEND_SCOPE =
+  /\/apps\/api\/src\/|\/catalog\/[^/]+\/(?:api\/|[^/]+\/api\/)/
+
 const REMINDERS = [
+  {
+    key: "backend-architecture",
+    applies: (filePath) => BACKEND_SCOPE.test(filePath),
+    text: "Editing the backend. .agents/skills/backend-architecture/SKILL.md: layers api -> application -> domain <- infrastructure; controller -> use case -> DTO. Use cases carry @UseCase + @Transactional|@ReadOnly|@NonTransactional(reason) + @Traced. Repositories return entities and take no tx. Events go through OutboxPublisher.publish inside @Transactional. throw DomainError (no Result/Either). RequestContext never in a signature. The backend-protocol hook requires the handbook loaded; the conformance specs run when you stop.",
+  },
   {
     key: "design-system",
     applies: (filePath) => filePath.includes("/apps/web/"),
@@ -24,20 +32,24 @@ const REMINDERS = [
 
 try {
   const input = JSON.parse(readFileSync(0, "utf8"))
-  const filePath = input.tool_input?.file_path ?? ""
+  const rawPath = input.tool_input?.file_path ?? ""
   const sessionId = input.session_id
-  if (!filePath || !sessionId) process.exit(0)
+  if (!rawPath || !sessionId) process.exit(0)
+  const filePath = String(rawPath).replaceAll("\\", "/")
+  const agentKey =
+    String(input.agent_id ?? "main").replace(/[^A-Za-z0-9_-]/g, "_") || "main"
 
+  const transcriptPath = input.agent_transcript_path ?? input.transcript_path
   const transcriptSize =
-    input.transcript_path && existsSync(input.transcript_path)
-      ? statSync(input.transcript_path).size
+    transcriptPath && existsSync(transcriptPath)
+      ? statSync(transcriptPath).size
       : 0
 
   const due = REMINDERS.filter((reminder) => {
     if (!reminder.applies(filePath)) return false
     const stateFile = join(
       tmpdir(),
-      `platform-reminder-${sessionId}-${reminder.key}`
+      `platform-reminder-${sessionId}-${agentKey}-${reminder.key}`
     )
     const lastInjectedAt = existsSync(stateFile)
       ? Number(readFileSync(stateFile, "utf8"))

@@ -236,8 +236,34 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
   drift from the initial instructions.
 - `.claude/hooks/edit-reminders.mjs` — on an `apps/web` edit, a pointer to the
   `frontend-architecture` skill (FSD boundaries, no barrels, the Kubb client; the UI kit is
-  the product's); on any code edit, the comment policy. Rate-limited per session to once
-  every ~2 MB of transcript instead of every edit.
+  the product's); on an `apps/api/src` or catalog `api/` edit, a digest of the
+  `backend-architecture` rules; on any code edit, the comment policy. Rate-limited per
+  session **and per agent** (a subagent gets its own copy) to once every ~2 MB of
+  transcript instead of every edit.
+- `.claude/hooks/backend-protocol.mjs` — forces the backend protocol on every agent, main
+  thread and subagents alike. `mark` (`PostToolUse(Read|Skill)`) records that this agent
+  loaded `.agents/skills/backend-architecture/SKILL.md` (a whole Read or the `Skill` tool);
+  `gate` (`PreToolUse(Edit|Write|MultiEdit)`) blocks an edit under `apps/api/src/` or a
+  catalog entry's `api/` until it has, always blocks a hand edit of the generated
+  `apps/api/src/platform-modules.ts` / `apps/api/src/db/platform-schema.ts`, and then blocks
+  the write-time subset of the layer table and Golden Rules the edit would ADD (framework
+  imports in `domain/`, layer crossings, cross-module deep imports, RULE A, the root
+  connection, `console`, `EventEmitter2`, `Result`/`Either`, `forwardRef`, `tx` in a
+  repository signature, a use case without a transaction marker) — a violation already in
+  the file never blocks an unrelated edit; `reset` (`SessionStart` `compact|clear`) drops
+  the main thread's marker, since the handbook left the context. Per-agent markers in the
+  tmpdir; `PLATFORM_BACKEND_PROTOCOL_OFF=1` disables it. **Claude Code only** — in Cursor
+  and Codex the rule is the `AGENTS.md` row.
+- `.claude/hooks/backend-conformance.mjs` — `track` (`PostToolUse(Edit|Write|MultiEdit)`)
+  notes which checkout an agent edited under `apps/api/src/`; `verify` (`Stop`,
+  `SubagentStop`) then runs the api conformance specs (`module-boundaries`,
+  `authz-coverage`, `operation-id`, `transactional-coverage`, `schema-completeness`,
+  `check-journal`, `error-namespace`, `maintenance-registry`, `template-kernel-only` —
+  those present, ~4 s, no Docker) in that checkout and keeps the agent working while they
+  fail, offenders and log path in the reason; after 3 blocks, or on a crash, a timeout or
+  missing `node_modules`, it lets the stop through with a warning. Serialized per checkout
+  (lock in the tmpdir); `PLATFORM_BACKEND_VERIFY_OFF=1` disables only this,
+  `PLATFORM_BACKEND_PROTOCOL_OFF=1` both hooks.
 - `.claude/hooks/plans-in-english.mjs` — `PreToolUse(Edit|Write|MultiEdit)`: blocks a
   write under `.ca-plans/` whose new text reads as pt-BR prose (thresholds and exemptions in
   [Token economy](#token-economy); constants at the top of the file). Fires in the main

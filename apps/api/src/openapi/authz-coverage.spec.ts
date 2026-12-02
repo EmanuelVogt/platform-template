@@ -4,7 +4,10 @@ import { join, relative } from "node:path"
 
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { ACCESS_REQUIREMENT } from "../shared/kernel/access/decorators"
+import {
+  ACCESS_REQUIREMENT,
+  IS_MACHINE_TO_MACHINE_KEY,
+} from "../shared/kernel/access/decorators"
 import { endsWith, listFilePaths } from "../shared/test/unit/source-survey"
 
 // Constants do Nest fora do exports map — mesma razão do operation-id.spec.ts.
@@ -18,6 +21,7 @@ type RouteAccess = {
   controller: string
   handler: string
   declared: boolean
+  machineWithoutPublic: boolean
 }
 
 function findControllerFiles(): string[] {
@@ -38,6 +42,17 @@ function declaresAccess(handler: object, controller: object): boolean {
   )
 }
 
+function isMachineWithoutPublic(handler: object, controller: object): boolean {
+  const isMachine =
+    Reflect.getMetadata(IS_MACHINE_TO_MACHINE_KEY, handler) === true ||
+    Reflect.getMetadata(IS_MACHINE_TO_MACHINE_KEY, controller) === true
+  const access = (Reflect.getMetadata(ACCESS_REQUIREMENT, handler) ??
+    Reflect.getMetadata(ACCESS_REQUIREMENT, controller)) as
+    | { kind: string }
+    | undefined
+  return isMachine && access?.kind !== "public"
+}
+
 async function collectRoutes(): Promise<RouteAccess[]> {
   const routes: RouteAccess[] = []
   for (const file of findControllerFiles()) {
@@ -56,6 +71,7 @@ async function collectRoutes(): Promise<RouteAccess[]> {
           controller: exported.name,
           handler: name,
           declared: declaresAccess(handler, exported),
+          machineWithoutPublic: isMachineWithoutPublic(handler, exported),
         })
       }
     }
@@ -77,5 +93,9 @@ describe("authz-coverage — toda rota declara o requisito de acesso do kernel",
   it("nenhuma rota sem declaração (@Public | @Authenticated | @RequirePermission | @RequireAnyPermission)", () => {
     const undeclared = routes.filter((r) => !r.declared)
     expect(undeclared).toEqual([])
+  })
+
+  it("@MachineToMachine só em rota @Public", () => {
+    expect(routes.filter((r) => r.machineWithoutPublic)).toEqual([])
   })
 })

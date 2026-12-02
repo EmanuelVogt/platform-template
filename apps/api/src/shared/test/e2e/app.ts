@@ -1,10 +1,10 @@
-import { VersioningType } from "@nestjs/common"
 import { Test } from "@nestjs/testing"
 import request from "supertest"
 import { afterAll, beforeAll } from "vitest"
 
 import { AppModule } from "../../../app.module"
 import { applySecurity } from "../../../main"
+import { applyVersioning } from "../../../versioning"
 import { RequestContext } from "../../kernel/context/request-context"
 import { createRequestContextMiddleware } from "../../kernel/context/request-context.middleware"
 import { RATE_LIMITER } from "../../kernel/rate-limit/rate-limiter.port"
@@ -66,7 +66,7 @@ export async function createE2eApp(
   ).compile()
   const app = moduleRef.createNestApplication({ logger: false })
   if ((opts.middleware ?? "full") === "full") {
-    app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" })
+    applyVersioning(app)
     applySecurity(app)
     app.use(createRequestContextMiddleware(app.get(RequestContext)))
   }

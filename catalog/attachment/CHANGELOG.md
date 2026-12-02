@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [3.1.3]
+
+### Changed
+
+- The entry sets the Node `requestTimeout` (30 minutes) for long uploads on boot; the kernel no longer sets it globally. A product that installs the entry keeps the same behaviour; one without it gets Node's default.
+
 ## [3.1.2]
 
 ### Fixed

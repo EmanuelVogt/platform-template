@@ -1,6 +1,7 @@
 import { performance } from "node:perf_hooks"
 
 import {
+  type BeforeApplicationShutdown,
   Injectable,
   type OnModuleDestroy,
   type OnModuleInit,
@@ -10,6 +11,7 @@ import { SpanStatusCode, trace } from "@opentelemetry/api"
 import { DedicatedClientFactory } from "../../infra/database/dedicated-client.factory"
 import { buildJobContextStore } from "../context/job-context"
 import { RequestContext } from "../context/request-context"
+import { drainWithin, SHUTDOWN_DRAIN_MS } from "../lifecycle/bounded-drain"
 import { type AppLogger, LoggerFactory } from "../logging/logger.factory"
 import { TransactionManager } from "../transactional/transaction-manager"
 
@@ -48,9 +50,12 @@ function setActiveRuntime(runtime: MaintenanceRuntime | null): void {
 }
 
 @Injectable()
-export class MaintenanceRuntime implements OnModuleInit, OnModuleDestroy {
+export class MaintenanceRuntime
+  implements OnModuleInit, OnModuleDestroy, BeforeApplicationShutdown
+{
   private readonly log: AppLogger
   private readonly lastRun = new Map<MaintenanceJobName, JobRunRecord>()
+  private readonly inflight = new Set<Promise<unknown>>()
 
   constructor(
     private readonly txm: TransactionManager,
@@ -71,6 +76,19 @@ export class MaintenanceRuntime implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // Antes de o pool fechar: um job `atomic` em voo não perde a conexão no meio.
+  async beforeApplicationShutdown(): Promise<void> {
+    if (!(await drainWithin(Promise.allSettled([...this.inflight])))) {
+      this.log.warn("job.drain_timeout", { timeoutMs: SHUTDOWN_DRAIN_MS })
+    }
+  }
+
+  private track<T>(work: Promise<T>): Promise<T> {
+    this.inflight.add(work)
+    void work.finally(() => this.inflight.delete(work)).catch(() => undefined)
+    return work
+  }
+
   /** Snapshot do último run de cada job (observabilidade in-memory). */
   lastRuns(): JobRunRecord[] {
     return [...this.lastRun.values()]
@@ -87,8 +105,10 @@ export class MaintenanceRuntime implements OnModuleInit, OnModuleDestroy {
     name: MaintenanceJobName,
     body: () => Promise<void>
   ): Promise<void> {
-    await this.requestContext.run(buildJobContextStore(), () =>
-      this.runGuarded(name, body)
+    await this.track(
+      this.requestContext.run(buildJobContextStore(), () =>
+        this.runGuarded(name, body)
+      )
     )
   }
 
@@ -108,9 +128,11 @@ export class MaintenanceRuntime implements OnModuleInit, OnModuleDestroy {
     if (!client) return false
 
     this.log.info("job.started", { job: name, trigger: "manual" })
-    void this.requestContext.run(buildJobContextStore(), () =>
-      this.withSpan(name, startedAt, () =>
-        this.runOnSession(name, startedAt, client, body)
+    void this.track(
+      this.requestContext.run(buildJobContextStore(), () =>
+        this.withSpan(name, startedAt, () =>
+          this.runOnSession(name, startedAt, client, body)
+        )
       )
     )
     return true

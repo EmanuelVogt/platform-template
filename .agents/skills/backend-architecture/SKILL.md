@@ -42,7 +42,7 @@ modules/<entry>/   <entry>.module.ts (exports facades only) · <entry>.config.ts
   **access policy** (no provider → every non-public route is 403 `access-policy-missing`), **profile-image store** (no
   provider → those operations degrade), **audit-trail purger** (no provider → no-op).
 - **Boot**: `tracing.bootstrap.ts`, the first import of `main.ts`, validates the env (fail-fast) and starts OTel before
-  `NestFactory`; `main.ts` then wires `/v1` URI versioning, security middleware, `RequestContext` and `/docs`. The Zod
+  `NestFactory`; `main.ts` then wires `/v1` URI versioning (`versioning.ts`, shared with the export), security middleware, `RequestContext` and `/docs`. The Zod
   pipe, log and idempotency interceptors and the problem-details filter are `AppModule` providers; `AccessGuard` ships
   with the kernel; every `<module>.config.ts` is validated at boot.
 
@@ -82,8 +82,8 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   them. Pipeline: edit schema → `pnpm contract` (root `openapi.json` + Kubb client) → `turbo typecheck` with the web;
   CI fails on an uncommitted `openapi.json`. A contract change breaks on the **front**, never in the api.
 - **Errors (RFC 7807).** A custom error extends the kernel `DomainError` (`title`/`detail` in the product locale, opt-in
-  `retryAfterSeconds` and extension members). `type` is `<base>/<module>/<english-slug>`; the module's `TYPE_BASE` **is
-  its folder name** (`error-namespace`); 403 and 503 have a single kernel home. `ProblemDetailsFilter` renders every
+  `retryAfterSeconds` and extension members). `type` is `<base>/<module>/<english-slug>`, the kernel host in one place (`problem-type.ts`); the module's `TYPE_BASE` **is
+  its folder name** (`error-namespace`); 403 has a single kernel home. `ProblemDetailsFilter` renders every
   error as `application/problem+json` with `correlationId`, `instance` without query string, `Retry-After` on 429/503,
   and never a stack, SQL or path. The front matches `type` by slug — the slug is contract.
 
@@ -133,7 +133,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   a **stable** consumer id (renaming re-runs history). Guarantees: **at-least-once** with backoff and a dead-letter
   table after the retry budget; a missing listener is not success; no global ordering (best-effort FIFO per aggregate);
   the lease is set and renewed per row on the Postgres clock; published rows and `processed_events` are purged by kernel jobs; `outbox:replay` refuses events whose payload was redacted (the owning flow re-emits); shutdown
-  drains in-flight work. An IO handler accepts a duplicate in the crash window; stateful per-delivery IO uses its own queue.
+  drains in-flight work (bounded, before the pool closes). An IO handler accepts a duplicate in the crash window; stateful per-delivery IO uses its own queue.
 - **Maintenance jobs.** `@MaintenanceJob("<scope>.<action>")`, registered via `registerMaintenanceJob` **at the top of
   the job's own file** with cron and a unique `lockId`; a duplicate name or `lockId` throws at boot — a collision
   silences a job forever. The runtime opens a job context, takes a **session** advisory lock on a dedicated client off

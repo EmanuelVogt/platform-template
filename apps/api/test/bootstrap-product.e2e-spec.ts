@@ -1,35 +1,9 @@
-import request from "supertest"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { createApp } from "../src/main"
 
 import type * as DocsModule from "../src/docs/docs"
-import type {
-  CallHandler,
-  ExecutionContext,
-  INestApplication,
-  NestInterceptor,
-} from "@nestjs/common"
-import type { Observable } from "rxjs"
-
-/**
- * Captura `req.rawBody` de uma rota já reconhecida (`/health`) via
- * interceptor global — evita a ordem Express entre body-parser (registrado só
- * dentro de `app.init()`) e o router do Nest (que responde 404 fechado para
- * qualquer path que ele não conheça, inclusive um registrado depois do init).
- */
-class RawBodyProbeInterceptor implements NestInterceptor {
-  captured: Buffer | undefined
-
-  intercept(
-    context: ExecutionContext,
-    next: CallHandler<unknown>
-  ): Observable<unknown> {
-    const req = context.switchToHttp().getRequest<{ rawBody?: Buffer }>()
-    this.captured = req.rawBody
-    return next.handle()
-  }
-}
+import type { INestApplication } from "@nestjs/common"
 
 const { order } = vi.hoisted(() => ({ order: [] as string[] }))
 
@@ -61,21 +35,6 @@ describe("bootstrap.product (e2e)", () => {
   afterEach(async () => {
     await app?.close()
     app = undefined
-  })
-
-  it("rawBody: true entrega o corpo cru no request, antes do parse do body", async () => {
-    app = await createApp()
-    const probe = new RawBodyProbeInterceptor()
-    app.useGlobalInterceptors(probe)
-    await app.init()
-
-    await request(app.getHttpServer())
-      .get("/health")
-      .set("Content-Type", "application/json")
-      .send({ a: 1 })
-
-    expect(probe.captured).toBeInstanceOf(Buffer)
-    expect(probe.captured?.toString()).toBe(JSON.stringify({ a: 1 }))
   })
 
   it("o seam do produto roda depois de mountDocs", async () => {

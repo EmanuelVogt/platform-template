@@ -7,6 +7,10 @@ import { idempotencyKeys, type IdempotencyRow } from "./idempotency.table"
 
 import type { DrizzleExecutor } from "../../infra/database/drizzle.provider"
 
+// Uma in_progress mais velha que isto é órfã (processo morto entre reserve e
+// complete): o retry a reclama em vez de esperar o TTL inteiro.
+const STALE_IN_PROGRESS_SECONDS = 300
+
 export type IdempotencyStatus = "in_progress" | "completed" | "failed"
 
 export type ReserveInput = {
@@ -48,9 +52,9 @@ export class IdempotencyRepository {
           createdAt: sql`now()`,
           expiresAt: input.expiresAt,
         },
-        // Reclama a chave só se já expirou; senão o UPDATE não casa e a row
-        // viva é preservada (TTL deixa de ser decorativo).
-        setWhere: sql`${idempotencyKeys.expiresAt} < now()`,
+        // Reclama a chave só se expirou ou se é uma in_progress órfã; senão o
+        // UPDATE não casa e a row viva é preservada.
+        setWhere: sql`${idempotencyKeys.expiresAt} < now() or (${idempotencyKeys.status} = 'in_progress' and ${idempotencyKeys.createdAt} < now() - make_interval(secs => ${STALE_IN_PROGRESS_SECONDS}))`,
       })
       .returning()
     if (inserted.length > 0) {

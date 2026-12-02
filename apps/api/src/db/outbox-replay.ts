@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull } from "drizzle-orm"
+import { and, eq, gte, isNotNull, sql } from "drizzle-orm"
 
 import { loadDotenvForDev } from "../shared/config/load-dotenv"
 import {
@@ -11,16 +11,41 @@ import * as schema from "./schema"
 
 import type { DrizzleDb } from "../shared/infra/database/drizzle.provider"
 
+// Publicar ou dead-letterar redige o payload: um envelope com este marcador não
+// carrega mais o dado original, e reenviá-lo entregaria o literal aos handlers.
+const NOT_REDACTED = sql`${outbox.payload}::text not like '%"[REDACTED]"%'`
+
+function isRedacted(payload: unknown): boolean {
+  return JSON.stringify(payload).includes('"[REDACTED]"')
+}
+
+export class RedactedReplayError extends Error {
+  constructor(eventId: string) {
+    super(
+      `evento ${eventId} tem payload redigido: o fluxo dono reemite, não se replaya`
+    )
+  }
+}
+
 /**
  * Reenfileira um evento por event_id. Se ainda está no outbox (vivo), reseta
  * publishedAt/attempts/nextAttemptAt; se já foi dead-lettered, reinsere do
  * outbox_dead. O reprocessamento passa pelo fluxo normal (dispatch + markIfNew
  * do consumer dedupe). Retorna quantas linhas foram reenfileiradas (0 ou 1).
+ * Lança `RedactedReplayError` se o payload já foi redigido.
  */
 export async function replayByEventId(
   db: DrizzleDb,
   eventId: string
 ): Promise<number> {
+  const [live] = await db
+    .select({ payload: outbox.payload })
+    .from(outbox)
+    .where(eq(outbox.eventId, eventId))
+    .limit(1)
+  if (live && isRedacted(live.payload)) {
+    throw new RedactedReplayError(eventId)
+  }
   const reset = await db
     .update(outbox)
     .set({
@@ -43,6 +68,9 @@ export async function replayByEventId(
   const [row] = dead
   if (row === undefined) {
     return 0
+  }
+  if (isRedacted(row.payload)) {
+    throw new RedactedReplayError(eventId)
   }
 
   await db
@@ -67,7 +95,7 @@ export async function replayByEventId(
   return 1
 }
 
-/** Reenfileira todos os eventos já publicados com occurred_at >= `since`. */
+/** Reenfileira os eventos publicados com occurred_at >= `since`, pulando os de payload redigido. */
 export async function replaySince(db: DrizzleDb, since: Date): Promise<number> {
   const reset = await db
     .update(outbox)
@@ -77,7 +105,13 @@ export async function replaySince(db: DrizzleDb, since: Date): Promise<number> {
       lastError: null,
       nextAttemptAt: new Date(),
     })
-    .where(and(gte(outbox.occurredAt, since), isNotNull(outbox.publishedAt)))
+    .where(
+      and(
+        gte(outbox.occurredAt, since),
+        isNotNull(outbox.publishedAt),
+        NOT_REDACTED
+      )
+    )
     .returning({ eventId: outbox.eventId })
   return reset.length
 }

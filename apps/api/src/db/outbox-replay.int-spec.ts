@@ -8,7 +8,11 @@ import {
   truncateKernel,
 } from "../shared/test/int/db"
 
-import { replayByEventId, replaySince } from "./outbox-replay"
+import {
+  RedactedReplayError,
+  replayByEventId,
+  replaySince,
+} from "./outbox-replay"
 
 import type { DrizzleDb } from "../shared/infra/database/drizzle.provider"
 import type { Pool } from "pg"
@@ -63,10 +67,7 @@ describe("outbox-replay (integração)", () => {
     expect(rows[0]?.attempts).toBe(0)
   })
 
-  // O dead letter já nasce redigido (REM-16): o replay o reinsere como está, sem
-  // ressuscitar segredo nenhum. Evento portador de segredo não se replaya — o
-  // fluxo dono reemite (novo link, novo token).
-  it("replayByEventId reinsere do dead preservando a redaction", async () => {
+  it("replayByEventId recusa dead letter com payload redigido", async () => {
     await db.insert(outboxDead).values({
       eventId: "d-1",
       eventName: "x.event",
@@ -80,24 +81,47 @@ describe("outbox-replay (integração)", () => {
       lastError: "explodiu",
     })
 
-    expect(await replayByEventId(db, "d-1")).toBe(1)
+    await expect(replayByEventId(db, "d-1")).rejects.toBeInstanceOf(
+      RedactedReplayError
+    )
 
-    const live = await db.select().from(outbox).where(eq(outbox.eventId, "d-1"))
-    expect(live).toHaveLength(1)
-    expect(live[0]?.publishedAt).toBeNull()
-    expect(live[0]?.payload).toEqual({
-      ...envelope("d-1"),
-      payload: { link: "[REDACTED]" },
-    })
     const dead = await db
       .select()
       .from(outboxDead)
       .where(eq(outboxDead.eventId, "d-1"))
-    expect(dead).toHaveLength(0)
+    expect(dead).toHaveLength(1)
   })
 
   it("replayByEventId retorna 0 para id inexistente", async () => {
     expect(await replayByEventId(db, "nope")).toBe(0)
+  })
+
+  it("replaySince pula eventos de payload redigido", async () => {
+    const base = {
+      eventName: "x.event",
+      eventVersion: 1,
+      aggregateId: "a",
+      aggregateType: "t",
+      correlationId: "c",
+      occurredAt: new Date(),
+      publishedAt: new Date(),
+    }
+    await db.insert(outbox).values([
+      { ...base, eventId: "p-ok", payload: envelope("p-ok") },
+      {
+        ...base,
+        eventId: "p-red",
+        payload: { ...envelope("p-red"), payload: { token: "[REDACTED]" } },
+      },
+    ])
+
+    expect(await replaySince(db, new Date("2020-01-01"))).toBe(1)
+
+    const red = await db
+      .select()
+      .from(outbox)
+      .where(eq(outbox.eventId, "p-red"))
+    expect(red[0]?.publishedAt).not.toBeNull()
   })
 
   it("replaySince reseta só os publicados desde a data", async () => {

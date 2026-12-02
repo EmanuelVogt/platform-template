@@ -86,6 +86,10 @@ describe("jobs do próprio kernel", () => {
       cron: "45 3 * * *",
       lockId: 6,
     })
+    expect(maintenanceRegistry.require("processed-events.purge")).toEqual({
+      cron: "0 4 * * *",
+      lockId: 9,
+    })
   })
 
   // Colisão de lockId silencia um job para sempre: o advisory lock fica com

@@ -14,6 +14,7 @@ export const KERNEL_STAGE_PATHS = [
   "src/main.ts",
   "src/platform-modules.ts",
   "src/tracing.bootstrap.ts",
+  "src/versioning.ts",
   "test",
 ]
 

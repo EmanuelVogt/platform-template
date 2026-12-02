@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { existsSync } from "node:fs"
+import { existsSync, readdirSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { test } from "node:test"
@@ -66,4 +66,16 @@ test("entrada sem pasta api/ não entra no staging", () => {
     entries: [{ name: "fantasma", dir: path.join(CATALOG_ROOT, "nao-existe") }],
   })
   assert.deepEqual(copies, [])
+})
+
+test("todo arquivo da raiz de apps/api/src está no staging", () => {
+  const top = readdirSync(path.join(REPO_ROOT, "apps/api/src"), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isFile())
+    .map((entry) => `src/${entry.name}`)
+  assert.deepEqual(
+    top.filter((file) => !KERNEL_STAGE_PATHS.includes(file)),
+    []
+  )
 })

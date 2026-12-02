@@ -24,7 +24,7 @@ export class RedisRealtimeListener
   private readonly log: AppLogger
 
   constructor(
-    @Inject(NOTIF_REDIS_SUBSCRIBER) private readonly subscriber: Redis,
+    @Inject(NOTIF_REDIS_SUBSCRIBER) private readonly subscriber: Redis | null,
     private readonly registry: SseConnectionRegistry,
     loggerFactory: LoggerFactory
   ) {
@@ -32,6 +32,9 @@ export class RedisRealtimeListener
   }
 
   onModuleInit(): void {
+    if (this.subscriber === null) {
+      return
+    }
     this.subscriber.on("error", (err: Error) => {
       this.log.warn("notifications.subscriber_error", { err: err.message })
     })
@@ -52,6 +55,6 @@ export class RedisRealtimeListener
   }
 
   async onApplicationShutdown(): Promise<void> {
-    await this.subscriber.quit()
+    await this.subscriber?.quit()
   }
 }

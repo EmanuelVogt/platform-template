@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common"
 
+import { REDIS_CLIENT } from "../../shared/infra/redis/redis.provider"
 import { LoggerFactory } from "../../shared/kernel/logging/logger.factory"
 
 import { CONTROLLERS } from "./api/controllers"
@@ -27,6 +28,7 @@ import { HandlebarsTemplateRenderer } from "./infrastructure/mailer/handlebars-t
 import { LogMailer } from "./infrastructure/mailer/log-mailer"
 import { ResendMailer } from "./infrastructure/mailer/resend-mailer"
 import { AllowAllPreferences } from "./infrastructure/preferences/allow-all.preferences"
+import { LocalRealtimePublisher } from "./infrastructure/realtime/local-realtime-publisher"
 import { RedisRealtimeListener } from "./infrastructure/realtime/redis-realtime-listener"
 import { RedisRealtimePublisher } from "./infrastructure/realtime/redis-realtime-publisher"
 import {
@@ -41,7 +43,9 @@ import {
   NOTIFICATIONS_CONFIG,
 } from "./notification.config"
 
+import type { RealtimePublisherPort } from "./domain/ports/realtime-publisher.port"
 import type { NotificationConfig } from "./notification.config"
+import type Redis from "ioredis"
 
 // SharedKernelModule é @Global — Transactional/Outbox/Clock/Redis não se reimporta.
 @Module({
@@ -73,7 +77,17 @@ import type { NotificationConfig } from "./notification.config"
     { provide: CONNECTION_REGISTRY, useExisting: SseConnectionRegistry },
     RedisRealtimeListener,
     { provide: NOTIF_REDIS_SUBSCRIBER, useFactory: createNotifSubscriber },
-    { provide: REALTIME_PUBLISHER, useClass: RedisRealtimePublisher },
+    {
+      provide: REALTIME_PUBLISHER,
+      useFactory: (
+        redis: Redis | null,
+        registry: SseConnectionRegistry
+      ): RealtimePublisherPort =>
+        redis === null
+          ? new LocalRealtimePublisher(registry)
+          : new RedisRealtimePublisher(redis),
+      inject: [REDIS_CLIENT, SseConnectionRegistry],
+    },
     { provide: TEMPLATE_RENDERER, useClass: HandlebarsTemplateRenderer },
     {
       provide: MAILER,

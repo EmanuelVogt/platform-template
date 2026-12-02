@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [3.2.0]
+
+### Changed
+
+- Runs without `REDIS_URL` (optional in the template v6 kernel): `REALTIME_PUBLISHER` becomes `LocalRealtimePublisher`, which nudges only this instance's SSE connections, and the Redis subscriber is not created. With `REDIS_URL` set nothing changes. `RedisRealtimePublisher` is now a plain class built by the module factory. Advisory: ADV-20261202-06.
+
 ## [3.1.2]
 
 ### Fixed

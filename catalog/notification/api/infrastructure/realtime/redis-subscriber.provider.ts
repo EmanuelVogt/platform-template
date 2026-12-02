@@ -16,6 +16,7 @@ export const NOTIF_REDIS_SUBSCRIBER = Symbol("NOTIF_REDIS_SUBSCRIBER")
  * o grafo sem servir tráfego (ex.: export de OpenAPI) — sem lazy, o socket
  * abre à toa nesse boot.
  */
-export function createNotifSubscriber(): Redis {
-  return new Redis(env().REDIS_URL, { lazyConnect: true })
+export function createNotifSubscriber(): Redis | null {
+  const url = env().REDIS_URL
+  return url === undefined ? null : new Redis(url, { lazyConnect: true })
 }

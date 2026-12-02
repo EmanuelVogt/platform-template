@@ -1,11 +1,11 @@
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { VersioningType } from "@nestjs/common"
 import { NestFactory } from "@nestjs/core"
 
 import { AppModule } from "../app.module"
 import { loadDotenvForDev } from "../shared/config/load-dotenv"
+import { applyVersioning } from "../versioning"
 
 import { buildOpenApiDocument } from "./openapi-config"
 
@@ -15,7 +15,7 @@ async function exportOpenApi(): Promise<void> {
     logger: false,
     abortOnError: false,
   })
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" })
+  applyVersioning(app)
 
   const document = buildOpenApiDocument(app)
 

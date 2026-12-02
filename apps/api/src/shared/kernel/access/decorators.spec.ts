@@ -128,3 +128,18 @@ describe("RequireAnyPermission", () => {
     expect(() => RequireAnyPermission([])).toThrow()
   })
 })
+
+describe("decorators de acesso — modo único", () => {
+  it("dois modos no mesmo handler lançam na definição da classe", () => {
+    expect(() => {
+      class Both {
+        @Public()
+        @RequirePermission("a.b")
+        route(): void {
+          return
+        }
+      }
+      return Both
+    }).toThrow("Mais de um decorator de acesso")
+  })
+})

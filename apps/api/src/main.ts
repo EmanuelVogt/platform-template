@@ -1,6 +1,5 @@
 import "./tracing.bootstrap"
 
-import { type INestApplication, VersioningType } from "@nestjs/common"
 import { NestFactory } from "@nestjs/core"
 import cookieParser from "cookie-parser"
 import helmet from "helmet"
@@ -13,6 +12,9 @@ import { env } from "./shared/config/env"
 import { RequestContext } from "./shared/kernel/context/request-context"
 import { createRequestContextMiddleware } from "./shared/kernel/context/request-context.middleware"
 import { LoggerFactory } from "./shared/kernel/logging/logger.factory"
+import { applyVersioning } from "./versioning"
+
+import type { INestApplication } from "@nestjs/common"
 
 /** Aplica CORS restrito, cookies, helmet e trust proxy. Reusado no e2e. */
 export function applySecurity(app: INestApplication): void {
@@ -37,27 +39,13 @@ export async function createApp(): Promise<INestApplication> {
   // linhas por boot, com escapes ANSI crus, que só encurtam a retenção do log do
   // container. Falha de bootstrap sai em `error`/`warn` e continua visível; o
   // que a aplicação tem a dizer sai pelo LoggerFactory, em JSON.
-  // rawBody: true preserva o corpo cru no request — produtos que verificam
-  // assinatura de webhook (ex.: gateway de pagamento) precisam dele intacto,
-  // antes do parse do body-parser.
   const app = await NestFactory.create(AppModule, {
     logger: ["error", "warn"],
-    rawBody: true,
   })
 
   app.enableShutdownHooks()
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" })
+  applyVersioning(app)
   applySecurity(app)
-
-  // Upload de anexo grande em conexão doméstica passa dos 5 min padrão do Node
-  // e seria cortado no meio do envio. headersTimeout fica no padrão do Node
-  // (min(requestTimeout, 60s)): cobre só a fase de cabeçalhos, antes de
-  // qualquer autenticação, e não tem relação com upload longo — afrouxá-lo
-  // junto seria segurar socket sem necessidade.
-  const server = app.getHttpServer() as {
-    requestTimeout: number
-  }
-  server.requestTimeout = 30 * 60 * 1000
 
   // Popula o RequestContext (ALS) antes de qualquer handler.
   app.use(createRequestContextMiddleware(app.get(RequestContext)))

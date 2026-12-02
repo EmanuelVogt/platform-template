@@ -1,4 +1,5 @@
 import { Global, Module } from "@nestjs/common"
+import { HttpAdapterHost } from "@nestjs/core"
 
 import { PROFILE_IMAGE_STORE } from "../../shared/kernel/profile-image/profile-image-store.port"
 
@@ -22,7 +23,9 @@ import { DrizzleAttachmentAccessLogRepository } from "./infrastructure/repositor
 import { DrizzleAttachmentRepository } from "./infrastructure/repositories/drizzle-attachment.repository"
 
 import type { AttachmentConfig } from "./attachment.config"
-import type { Provider } from "@nestjs/common"
+import type { OnApplicationBootstrap, Provider } from "@nestjs/common"
+
+const UPLOAD_REQUEST_TIMEOUT_MS = 30 * 60 * 1000
 
 const PORTS: Provider[] = [
   { provide: ATTACHMENT_REPOSITORY, useClass: DrizzleAttachmentRepository },
@@ -66,4 +69,16 @@ const USE_CASES = [
   ],
   exports: [AttachmentFacade, PROFILE_IMAGE_STORE],
 })
-export class AttachmentModule {}
+export class AttachmentModule implements OnApplicationBootstrap {
+  constructor(private readonly httpAdapterHost: HttpAdapterHost) {}
+
+  // Upload grande em conexão doméstica passa dos 5 min padrão do Node e seria
+  // cortado no meio do envio. headersTimeout fica no padrão: cobre só a fase de
+  // cabeçalhos, antes de qualquer autenticação, sem relação com upload longo.
+  onApplicationBootstrap(): void {
+    const server = this.httpAdapterHost.httpAdapter.getHttpServer() as
+      | { requestTimeout: number }
+      | undefined
+    if (server) server.requestTimeout = UPLOAD_REQUEST_TIMEOUT_MS
+  }
+}

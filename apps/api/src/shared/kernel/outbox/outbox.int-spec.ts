@@ -654,6 +654,7 @@ describe("Outbox (integração)", () => {
       await dispatcher.onModuleInit()
       expect(dedicatedClients.liveCount()).toBe(1)
 
+      await dispatcher.beforeApplicationShutdown()
       await dispatcher.onApplicationShutdown()
 
       expect(dedicatedClients.liveCount()).toBe(0)
@@ -697,7 +698,7 @@ describe("Outbox (integração)", () => {
     const polling = dispatcher.poll()
     await started // handler em voo (fase 2)
 
-    const shutdown = dispatcher.onApplicationShutdown()
+    const shutdown = dispatcher.beforeApplicationShutdown()
     release() // libera o handler → o inflight resolve
     await shutdown
     await polling

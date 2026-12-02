@@ -1,6 +1,7 @@
 import {
   Inject,
   Injectable,
+  type BeforeApplicationShutdown,
   type OnApplicationShutdown,
   type OnModuleInit,
 } from "@nestjs/common"
@@ -25,6 +26,7 @@ import { DRIZZLE, type DrizzleDb } from "../../infra/database/drizzle.provider"
 import { ManagedDedicatedClient } from "../../infra/database/managed-dedicated-client"
 import { buildEventContextStore } from "../context/event-context"
 import { RequestContext } from "../context/request-context"
+import { drainWithin, SHUTDOWN_DRAIN_MS } from "../lifecycle/bounded-drain"
 import { type AppLogger, LoggerFactory } from "../logging/logger.factory"
 import { redactSensitive } from "../redaction/sensitive-keys"
 import { MaintenanceJob } from "../scheduling/maintenance-job.decorator"
@@ -63,7 +65,9 @@ function backoffMs(attempts: number): number {
 }
 
 @Injectable()
-export class OutboxDispatcher implements OnModuleInit, OnApplicationShutdown {
+export class OutboxDispatcher
+  implements OnModuleInit, BeforeApplicationShutdown, OnApplicationShutdown
+{
   private readonly log: AppLogger
   private running = false
   private stopped = false
@@ -91,13 +95,17 @@ export class OutboxDispatcher implements OnModuleInit, OnApplicationShutdown {
     await this.ensureListening()
   }
 
-  async onApplicationShutdown(): Promise<void> {
-    // Drain: nenhum novo dispatch inicia (stopped) e o em voo é aguardado antes
-    // do pool fechar — elimina a corrida @Interval × pool.end ("pool after end").
+  // beforeApplicationShutdown roda antes de qualquer onApplicationShutdown, logo
+  // antes do pool fechar — elimina a corrida @Interval × pool.end. O drain tem
+  // prazo: handler travado não pendura o shutdown até o SIGKILL.
+  async beforeApplicationShutdown(): Promise<void> {
     this.stopped = true
-    if (this.inflight) {
-      await this.inflight
+    if (this.inflight && !(await drainWithin(this.inflight))) {
+      this.log.warn("outbox.drain_timeout", { timeoutMs: SHUTDOWN_DRAIN_MS })
     }
+  }
+
+  async onApplicationShutdown(): Promise<void> {
     await this.listenClient.end()
   }
 

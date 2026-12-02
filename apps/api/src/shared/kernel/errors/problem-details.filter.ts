@@ -12,6 +12,7 @@ import { messagePackFor } from "../i18n/message-pack"
 import { type AppLogger, LoggerFactory } from "../logging/logger.factory"
 
 import { DomainError } from "./domain.error"
+import { problemType } from "./problem-type"
 
 import type { Request, Response } from "express"
 
@@ -66,7 +67,7 @@ function toProblem(
   }
   if (exception instanceof ZodValidationException) {
     return {
-      type: "https://errors.example.com/validation",
+      type: problemType("validation"),
       title: messages.validationTitle,
       status: 400,
       detail: messages.validationDetail,
@@ -86,7 +87,7 @@ function toProblem(
             exception.message
           )
     return {
-      type: `https://errors.example.com/http/${status}`,
+      type: problemType(`http/${status}`),
       title,
       status,
       instance,
@@ -94,7 +95,7 @@ function toProblem(
     }
   }
   return {
-    type: "https://errors.example.com/internal",
+    type: problemType("internal"),
     title: messages.internalTitle,
     status: 500,
     instance,

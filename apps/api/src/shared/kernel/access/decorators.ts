@@ -5,8 +5,25 @@ import type { AccessRequirement, PermissionKey } from "./access-policy.port"
 /** Chave de metadata lida pelo AccessGuard do kernel. Ausência = fail closed. */
 export const ACCESS_REQUIREMENT = "access:requirement"
 
-const requirement = (value: AccessRequirement) =>
-  SetMetadata(ACCESS_REQUIREMENT, value)
+/**
+ * Um modo de acesso por alvo: um segundo decorator de acesso no mesmo handler
+ * (ou na mesma classe) lança na definição da classe, em vez de o último vencer.
+ */
+const requirement =
+  (value: AccessRequirement): MethodDecorator & ClassDecorator =>
+  (target: object, key?: string | symbol, descriptor?: PropertyDescriptor) => {
+    const holder: object = (descriptor?.value as object | undefined) ?? target
+    if (Reflect.hasOwnMetadata(ACCESS_REQUIREMENT, holder)) {
+      throw new Error(
+        `Mais de um decorator de acesso em ${String(key ?? (target as { name?: string }).name)}`
+      )
+    }
+    SetMetadata(ACCESS_REQUIREMENT, value)(
+      target,
+      key as string,
+      descriptor as TypedPropertyDescriptor<unknown>
+    )
+  }
 
 /** Marca a rota como pública — sem sessão e sem permissão. */
 export const Public = () => requirement({ kind: "public" })

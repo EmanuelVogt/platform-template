@@ -37,6 +37,7 @@ export class ListDevicesUseCase implements UseCaseContract<
       userId,
       now,
       this.config.SESSION_IDLE_TTL_SECONDS,
+      this.config.SESSION_REMEMBER_IDLE_TTL_SECONDS,
       this.config.SESSION_ABSOLUTE_TTL_SECONDS
     )
     return { devices: rows.map((d) => toDeviceView(d, d.id === deviceId)) }

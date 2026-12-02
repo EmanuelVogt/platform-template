@@ -4,6 +4,12 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [3.1.4]
+
+### Fixed
+
+- Remember-me sessions are now enforced with `SESSION_REMEMBER_IDLE_TTL_SECONDS` (auth middleware, session touch and device listing); before, the 30d cookie was cut off by the 7d idle TTL. Advisory: ADV-20261202-03.
+
 ## [3.1.3]
 
 ### Changed

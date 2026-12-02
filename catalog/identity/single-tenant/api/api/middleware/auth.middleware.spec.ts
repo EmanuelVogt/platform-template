@@ -23,6 +23,7 @@ const cfg = {
   COOKIE_SECURE: true,
   COOKIE_SAMESITE: "lax" as const,
   SESSION_IDLE_TTL_SECONDS: 604800,
+  SESSION_REMEMBER_IDLE_TTL_SECONDS: 2592000,
   SESSION_ABSOLUTE_TTL_SECONDS: 2592000,
   SESSION_TOUCH_INTERVAL_SECONDS: 60,
 }
@@ -192,21 +193,38 @@ describe("AuthMiddleware", () => {
     })
   })
 
-  it("renova a sessão (touch) quando o cookie é válido", async () => {
-    const { ctx, middleware, req, next, sessions } = setup({
-      cookie: "raw",
-      session: makeSession(),
-    })
-    await ctx.run(storeOf(), () =>
-      middleware.use(req, {} as unknown as Response, next)
-    )
-    expect(sessions.touch).toHaveBeenCalledWith(
-      "sess-1",
-      NOW,
-      new Date(NOW.getTime() + cfg.SESSION_IDLE_TTL_SECONDS * 1000),
-      new Date(NOW.getTime() - cfg.SESSION_TOUCH_INTERVAL_SECONDS * 1000)
-    )
-  })
+  it.each([
+    ["sem remember-me", false, 0, "SESSION_IDLE_TTL_SECONDS"],
+    [
+      "remember-me ocioso além do idle curto",
+      true,
+      3600,
+      "SESSION_REMEMBER_IDLE_TTL_SECONDS",
+    ],
+  ] as const)(
+    "renova a sessão (touch) quando o cookie é válido — %s",
+    async (_d, rememberMe, extraIdle, key) => {
+      const lastSeenAt = new Date(
+        NOW.getTime() -
+          (cfg.SESSION_TOUCH_INTERVAL_SECONDS + 1) * 1000 -
+          extraIdle * 1000 -
+          (rememberMe ? cfg.SESSION_IDLE_TTL_SECONDS * 1000 : 0)
+      )
+      const { ctx, middleware, req, next, sessions } = setup({
+        cookie: "raw",
+        session: makeSession({ rememberMe, lastSeenAt, createdAt: lastSeenAt }),
+      })
+      await ctx.run(storeOf(), () =>
+        middleware.use(req, {} as unknown as Response, next)
+      )
+      expect(sessions.touch).toHaveBeenCalledWith(
+        "sess-1",
+        NOW,
+        new Date(NOW.getTime() + cfg[key] * 1000),
+        new Date(NOW.getTime() - cfg.SESSION_TOUCH_INTERVAL_SECONDS * 1000)
+      )
+    }
+  )
 
   it("abaixo do intervalo de touch nenhum UPDATE é emitido", async () => {
     const lastSeenAt = new Date(

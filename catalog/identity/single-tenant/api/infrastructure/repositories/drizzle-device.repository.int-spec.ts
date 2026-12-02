@@ -121,7 +121,13 @@ describe("DrizzleDeviceRepository (int)", () => {
 
     const idleTtl = 7 * 24 * 3600
     const absTtl = 30 * 24 * 3600
-    const out = await devices.listActiveByUser(userId, now, idleTtl, absTtl)
+    const out = await devices.listActiveByUser(
+      userId,
+      now,
+      idleTtl,
+      30 * 24 * 3600,
+      absTtl
+    )
 
     expect(out).toHaveLength(1)
     expect(out[0]?.id).toBe(dev.props.id)

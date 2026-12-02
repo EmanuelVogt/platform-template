@@ -54,16 +54,23 @@ export class DrizzleDeviceRepository implements DeviceRepository {
     userId: string,
     now: Date,
     idleTtlSeconds: number,
+    rememberIdleTtlSeconds: number,
     absoluteTtlSeconds: number
   ): Promise<DeviceWithActivity[]> {
     // Mesma regra de isExpired, em SQL: idle por last_seen_at, absoluto por created_at.
     const idleThreshold = new Date(now.getTime() - idleTtlSeconds * 1000)
+    const rememberIdleThreshold = new Date(
+      now.getTime() - rememberIdleTtlSeconds * 1000
+    )
     const absoluteThreshold = new Date(
       now.getTime() - absoluteTtlSeconds * 1000
     )
     const activeFilter = and(
       eq(sessions.userId, userId),
-      gt(sessions.lastSeenAt, idleThreshold),
+      gt(
+        sessions.lastSeenAt,
+        sql`CASE WHEN ${sessions.rememberMe} THEN ${rememberIdleThreshold.toISOString()}::timestamptz ELSE ${idleThreshold.toISOString()}::timestamptz END`
+      ),
       gt(sessions.createdAt, absoluteThreshold)
     )
 

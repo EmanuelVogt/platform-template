@@ -1,7 +1,7 @@
 {
   "totals": {
-    "files": 340,
-    "sites": 2163
+    "files": 338,
+    "sites": 2159
   },
   "files": [
     {
@@ -1469,14 +1469,6 @@
       "count": 3
     },
     {
-      "file": "apps/web-next/src/shared/config/password-policy.test.ts",
-      "titles": [
-        "fixa o score mínimo alinhado ao backend",
-        "expõe a mensagem pt-BR de senha fraca"
-      ],
-      "count": 2
-    },
-    {
       "file": "apps/web-next/src/shared/config/route-access.spec.ts",
       "titles": [
         "cobre toda entrada de ROUTES com uma linha de acesso",
@@ -1732,14 +1724,6 @@
         "exige VITE_API_URL no boot do vitest"
       ],
       "count": 1
-    },
-    {
-      "file": "apps/web-vite/src/shared/config/password-policy.test.ts",
-      "titles": [
-        "fixa o score mínimo alinhado ao backend",
-        "expõe a mensagem pt-BR de senha fraca"
-      ],
-      "count": 2
     },
     {
       "file": "apps/web-vite/src/shared/config/routes.test.ts",

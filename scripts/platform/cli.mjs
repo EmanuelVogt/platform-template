@@ -19,6 +19,21 @@ export function registerCommand(name, handler) {
   commands.set(name, handler)
 }
 
+// Never consume the next token: `module add --with-deps tag` keeps `tag` positional.
+// `--submit` stays out on purpose — `feedback --submit <draft>` reads its value.
+const BOOLEAN_FLAGS = new Set([
+  "with-deps",
+  "dry-run",
+  "force",
+  "skip-tests",
+  "rollback",
+  "no-web-react",
+  "allow-untagged",
+  "offline",
+  "json",
+  "push",
+])
+
 export function parseArgs(argv) {
   const [command, ...rest] = argv
   const options = {}
@@ -32,7 +47,11 @@ export function parseArgs(argv) {
     }
     const key = arg.slice(2)
     const next = rest[i + 1]
-    if (next !== undefined && !next.startsWith("--")) {
+    if (
+      !BOOLEAN_FLAGS.has(key) &&
+      next !== undefined &&
+      !next.startsWith("--")
+    ) {
       options[key] = next
       i++
     } else {

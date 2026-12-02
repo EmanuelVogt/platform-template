@@ -38,6 +38,7 @@ import {
   AlreadyInstalledError,
   CyclicDependencyError,
   MissingDepsError,
+  OutOfRangeDepsError,
   checkLock,
   planCopy,
   resolveDeps,
@@ -130,6 +131,26 @@ function rollbackChain(catalogRoot, lock, name) {
     .filter((moduleName) => lock.modules?.[moduleName])
 }
 
+// Módulos que ficam instalados e dependem de algum alvo do revert: removê-lo deixaria o
+// produto sem compilar.
+function installedDependents(catalogRoot, lock, targets) {
+  const removed = new Set(targets)
+  const found = []
+  for (const [moduleName, lockEntry] of Object.entries(lock.modules ?? {})) {
+    if (removed.has(moduleName)) continue
+    const { dependsOn = [] } = readManifest(
+      path.join(
+        entryRootFor(catalogRoot, moduleName, lockEntry.variant),
+        "module.json"
+      )
+    )
+    for (const dep of dependsOn) {
+      if (removed.has(dep.name)) found.push(`${moduleName} -> ${dep.name}`)
+    }
+  }
+  return found
+}
+
 // Um arquivo cujo hash atual diverge do gravado no lock foi editado depois da instalação —
 // desfazer por cima perderia essa edição sem aviso, então o revert recusa em vez de arriscar.
 function editedSinceInstall(cwd, lockEntry) {
@@ -174,19 +195,26 @@ function runRollback({
     ? rollbackChain(catalog.root, lock, name)
     : [name]
 
-  if (options["with-deps"]) {
-    const edited = targets.flatMap((moduleName) =>
-      editedSinceInstall(cwd, lock.modules[moduleName]).map(
-        (relPath) => `${moduleName}: ${relPath}`
-      )
+  const dependents = installedDependents(catalog.root, lock, targets)
+  if (dependents.length > 0) {
+    process.stderr.write(
+      `revert recusado — módulos instalados dependem do alvo: ${dependents.join(", ")}; ` +
+        "reverta os dependentes primeiro\n"
     )
-    if (edited.length > 0) {
-      process.stderr.write(
-        `revert recusado — edição local desde a instalação em ${edited.join(", ")}; ` +
-          "descarte com `git checkout -- <arquivo>` e tente de novo\n"
-      )
-      return EXIT_CODES.DESTINATION_EXISTS
-    }
+    return EXIT_CODES.MISSING_DEPS
+  }
+
+  const edited = targets.flatMap((moduleName) =>
+    editedSinceInstall(cwd, lock.modules[moduleName]).map(
+      (relPath) => `${moduleName}: ${relPath}`
+    )
+  )
+  if (edited.length > 0) {
+    process.stderr.write(
+      `revert recusado — edição local desde a instalação em ${edited.join(", ")}; ` +
+        "descarte com `git checkout -- <arquivo>` e tente de novo\n"
+    )
+    return EXIT_CODES.DESTINATION_EXISTS
   }
 
   const entries = buildRegistryEntries(
@@ -276,6 +304,12 @@ export async function addCommand({
   } catch (err) {
     if (err instanceof CyclicDependencyError) {
       process.stderr.write(`${err.message}\n`)
+      return EXIT_CODES.MISSING_DEPS
+    }
+    if (err instanceof OutOfRangeDepsError) {
+      process.stderr.write(
+        `${err.message} — porte a versão instalada com a skill \`port-module-update\`; \`--with-deps\` não sobrescreve o que já está instalado\n`
+      )
       return EXIT_CODES.MISSING_DEPS
     }
     if (!(err instanceof MissingDepsError)) throw err
@@ -442,40 +476,41 @@ export async function addCommand({
   }
 
   if (!options["skip-tests"]) {
-    const testResult = run(
-      "pnpm",
-      ["vitest", "run", "--project", "api", `apps/api/src/modules/${name}`],
-      { cwd }
-    )
-    if (testResult.status !== 0) {
-      process.stderr.write(
-        `testes falharam — arquivos mantidos, use --rollback\n`
-      )
-      return EXIT_CODES.TEST_FAILURE
-    }
-
-    const targetPlan = plans.find((plan) => plan.moduleName === name)
-    const targetWebRoot = path.join(cwd, webRootFor(name, options["web-root"]))
-    const webCopied = targetPlan.files.some((file) =>
-      file.to.startsWith(targetWebRoot)
-    )
-    if (webCopied) {
-      const webResult = run(
+    for (const plan of plans) {
+      const testResult = run(
         "pnpm",
         [
           "vitest",
           "run",
           "--project",
-          "web",
-          webRootFor(name, options["web-root"]),
+          "api",
+          `apps/api/src/modules/${plan.moduleName}`,
         ],
         { cwd }
       )
-      if (webResult.status !== 0) {
+      if (testResult.status !== 0) {
         process.stderr.write(
-          `testes web falharam — arquivos mantidos, use --rollback\n`
+          `testes falharam em ${plan.moduleName} — arquivos mantidos, use --rollback\n`
         )
         return EXIT_CODES.TEST_FAILURE
+      }
+
+      const planWebRoot = webRootFor(plan.moduleName, options["web-root"])
+      const webCopied = plan.files.some((file) =>
+        file.to.startsWith(path.join(cwd, planWebRoot))
+      )
+      if (webCopied) {
+        const webResult = run(
+          "pnpm",
+          ["vitest", "run", "--project", "web", planWebRoot],
+          { cwd }
+        )
+        if (webResult.status !== 0) {
+          process.stderr.write(
+            `testes web falharam em ${plan.moduleName} — arquivos mantidos, use --rollback\n`
+          )
+          return EXIT_CODES.TEST_FAILURE
+        }
       }
     }
   }

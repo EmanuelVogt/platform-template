@@ -13,7 +13,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { run } from "../cli.mjs"
+import { parseArgs, run } from "../cli.mjs"
 import { EXIT_CODES } from "../lib/exit-codes.mjs"
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url))
@@ -974,4 +974,44 @@ test("pnpm platform release resolve para o handler registrado e dispara o templa
 test("um comando de nível superior desconhecido continua retornando EXIT_CODES.USAGE_ERROR", async () => {
   const exitCode = await run(["not-a-real-command"], {})
   assert.equal(exitCode, EXIT_CODES.USAGE_ERROR)
+})
+
+test("parseArgs não deixa uma flag booleana consumir o nome do módulo", () => {
+  const { positionals, options } = parseArgs([
+    "module",
+    "add",
+    "--with-deps",
+    "tag",
+    "--catalog-ref",
+    "x",
+  ])
+  assert.deepEqual(positionals, ["add", "tag"])
+  assert.equal(options["with-deps"], true)
+  assert.equal(options["catalog-ref"], "x")
+})
+
+test("module adopt grava caminhos relativos e ignora arquivos ausentes", async () => {
+  const child = makeChild()
+  mkdirSync(path.dirname(alphaDestFile(child)), { recursive: true })
+  writeFileSync(alphaDestFile(child), "export class AlphaModule {}\n", "utf8")
+
+  assert.equal(
+    await run(["module", "adopt", "alpha", "--catalog-ref", CATALOG_ROOT], {
+      cwd: child,
+    }),
+    EXIT_CODES.OK
+  )
+  for (const file of lockOf(child).modules.alpha.files) {
+    assert.equal(path.isAbsolute(file.path), false)
+  }
+})
+
+test("module adopt sem nenhum arquivo do módulo sai com USAGE_ERROR e não grava o lock", async () => {
+  const child = makeChild()
+  const exitCode = await run(
+    ["module", "adopt", "alpha", "--catalog-ref", CATALOG_ROOT],
+    { cwd: child }
+  )
+  assert.equal(exitCode, EXIT_CODES.USAGE_ERROR)
+  assert.equal(existsSync(path.join(child, ".platform-modules.lock")), false)
 })

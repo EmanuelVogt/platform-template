@@ -56,6 +56,11 @@ export function removeMigrations(child, fileNames) {
   for (const fileName of fileNames) {
     const migrationFile = path.join(dir, fileName)
     if (existsSync(migrationFile)) rmSync(migrationFile)
+    // drizzle-kit diffs against the latest meta snapshot: a leftover one would make a
+    // reinstall generate an empty baseline.
+    const prefix = fileName.match(/^(\d+)_/)?.[1]
+    const snapshot = prefix && path.join(dir, `meta/${prefix}_snapshot.json`)
+    if (snapshot && existsSync(snapshot)) rmSync(snapshot)
   }
 
   const jPath = journalPath(child)

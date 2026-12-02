@@ -1,14 +1,9 @@
 import { join } from "node:path"
 
-import { migrate } from "drizzle-orm/node-postgres/migrator"
-
 import { loadDotenvForDev } from "../shared/config/load-dotenv"
-import {
-  createDrizzle,
-  createPool,
-} from "../shared/infra/database/drizzle.provider"
+import { createPool } from "../shared/infra/database/drizzle.provider"
 
-import * as schema from "./schema"
+import { runMigrations } from "./run-migrations"
 
 // Pasta gerada pelo drizzle-kit (drizzle.config.ts `out`). Resolvida pelo cwd =
 // apps/api — vale tanto em dev (dir do package) quanto no container (WORKDIR).
@@ -20,11 +15,7 @@ async function main(): Promise<void> {
   loadDotenvForDev()
   const pool = createPool()
   try {
-    // migrate() pega advisory lock no Postgres: seguro com réplicas concorrentes
-    // — uma aplica, as outras esperam e encontram o schema já migrado.
-    await migrate(createDrizzle(pool, schema), {
-      migrationsFolder: MIGRATIONS_FOLDER,
-    })
+    await runMigrations(pool, MIGRATIONS_FOLDER)
     console.info("[migrate] migrations aplicadas")
   } finally {
     await pool.end()

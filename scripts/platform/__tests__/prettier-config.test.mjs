@@ -90,7 +90,6 @@ test(".prettierignore lists the paths FMT-05 requires excluded", () => {
     .filter((line) => line.length > 0)
   for (const entry of [
     "*.jinja",
-    "docs/platform_template/",
     "packages/api-client/generated/",
     "openapi.json",
     ".worktrees/",

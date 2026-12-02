@@ -50,8 +50,8 @@ const OWNER_INFRA_TERMS = [
 ]
 
 // Chave no prefixo do cookie/storage, nunca no nome da empresa — que não
-// sobrevive ao copier em lugar nenhum (`.specs/` e `docs/platform_template/`
-// ficam fora de `_exclude`, então nunca chegam ao child renderizado).
+// sobrevive ao copier em lugar nenhum (`.specs/`
+// fica fora do child renderizado).
 const BRAND_TOKENS = [/rit_/, /rit-/, /__Host-rit/]
 
 // TZ-01: o fuso do dono, nunca outro fuso IANA qualquer (que é exemplo

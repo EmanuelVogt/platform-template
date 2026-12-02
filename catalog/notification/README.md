@@ -35,6 +35,9 @@ não publica eventos de domínio próprios.
 - `shared/kernel/scheduling/maintenance-job.decorator`
 - `shared/kernel/transactional/transaction-manager`
 
+Sem `REDIS_URL` o `REALTIME_PUBLISHER` entrega o nudge do SSE só às conexões da própria
+instância (`LocalRealtimePublisher`); com várias instâncias, configure o Redis.
+
 ## Dados
 
 Schema Postgres dedicado `notification` (`infrastructure/tables/notification.schema.ts`), com

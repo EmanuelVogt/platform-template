@@ -39,8 +39,7 @@ export class RateLimitGuard implements CanActivate {
     const { allowed, retryAfterSeconds } = await this.limiter.consume(
       key,
       config.limit,
-      config.windowSeconds,
-      { critical: config.critical }
+      config.windowSeconds
     )
     if (!allowed) {
       // Erro de domínio do kernel: o ProblemDetailsFilter lê retryAfterSeconds

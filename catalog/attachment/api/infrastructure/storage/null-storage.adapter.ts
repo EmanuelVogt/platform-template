@@ -1,9 +1,9 @@
-import { StorageUnavailableError } from "./storage-unavailable.error"
+import { StorageUnavailableError } from "../../domain/errors"
 
-import type { ObjectStoragePort } from "./object-storage.port"
+import type { ObjectStoragePort } from "../../domain/ports/object-storage.port"
 import type { Readable } from "node:stream"
 
-/** SEAM-05: liga sem `STORAGE_*` configurado — cada chamada real falha com `StorageUnavailableError`. */
+/** Sem nenhuma `STORAGE_*` o boot segue e cada chamada real falha com `StorageUnavailableError`. */
 export class NullStorageAdapter implements ObjectStoragePort {
   async put(_key: string, _body: Buffer, _contentType: string): Promise<void> {
     throw new StorageUnavailableError()

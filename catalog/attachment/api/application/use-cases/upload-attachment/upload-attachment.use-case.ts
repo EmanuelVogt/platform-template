@@ -3,10 +3,6 @@ import { createHash } from "node:crypto"
 import { Inject } from "@nestjs/common"
 import { ulid } from "ulid"
 
-import {
-  OBJECT_STORAGE,
-  type ObjectStoragePort,
-} from "../../../../../shared/infra/storage/object-storage.port"
 import { RequestContext } from "../../../../../shared/kernel/context/request-context"
 import { Traced } from "../../../../../shared/kernel/tracing/traced.decorator"
 import { TransactionManager } from "../../../../../shared/kernel/transactional/transaction-manager"
@@ -26,6 +22,10 @@ import {
   ATTACHMENT_REPOSITORY,
   type AttachmentRepository,
 } from "../../../domain/ports/attachment.repository"
+import {
+  OBJECT_STORAGE,
+  type ObjectStoragePort,
+} from "../../../domain/ports/object-storage.port"
 import {
   UPLOAD_PROFILES,
   type UploadProfileCatalog,

@@ -55,9 +55,13 @@ const envSchema = z
       .int()
       .positive()
       .default(500),
-    REDIS_URL: z.url().refine((v) => /^rediss?:\/\//.test(v), {
-      message: "REDIS_URL deve usar scheme redis:// ou rediss://",
-    }),
+    // Ausente → rate-limit por instância (sem estado compartilhado).
+    REDIS_URL: z
+      .url()
+      .refine((v) => /^rediss?:\/\//.test(v), {
+        message: "REDIS_URL deve usar scheme redis:// ou rediss://",
+      })
+      .optional(),
     REDIS_ALLOW_PLAINTEXT: z.stringbool().default(false),
     OTEL_SERVICE_NAME: z.string().min(1).default("api"),
     // Sem a variável, /health e o atributo OTel dizem "unknown" em vez de
@@ -92,7 +96,7 @@ const envSchema = z
   .superRefine((data, ctx) => {
     if (
       data.NODE_ENV === "production" &&
-      data.REDIS_URL.startsWith("redis://") &&
+      data.REDIS_URL?.startsWith("redis://") === true &&
       !data.REDIS_ALLOW_PLAINTEXT
     ) {
       ctx.addIssue({

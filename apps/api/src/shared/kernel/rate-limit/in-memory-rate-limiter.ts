@@ -4,17 +4,17 @@ import type { RateLimiter, RateLimitResult } from "./rate-limiter.port"
 import type { Clock } from "../clock/clock"
 
 /**
- * Teto de chaves rastreadas. Sem ele uma queda do Redis viraria vetor de
- * memória: cada IP/conta novo criaria uma entrada que só sai quando a janela
- * fecha, e nada garante que ela feche antes do processo estourar.
+ * Teto de chaves rastreadas. Sem ele a janela local viraria vetor de memória:
+ * cada IP/conta novo criaria uma entrada que só sai quando a janela fecha, e
+ * nada garante que ela feche antes do processo estourar.
  */
 export const MAX_TRACKED_KEYS = 50_000
 
 /**
  * Sliding window por instância — mesma aritmética do script Lua do Redis, em
- * JS. Serve de fallback local para chaves críticas enquanto o Redis está fora:
+ * JS. É o limiter sem `REDIS_URL` e o fallback enquanto o Redis está fora:
  * N instâncias enforçam N × o limite, o que é aceitável perto de não enforçar
- * nada. Não substitui o Redis em regime normal.
+ * nada.
  */
 export class InMemoryRateLimiter implements RateLimiter {
   private readonly hits = new Map<string, number[]>()

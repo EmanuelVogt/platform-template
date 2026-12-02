@@ -94,10 +94,9 @@ const SELF_SERVICE = [
   "GET access-catalog",
 ]
 
-/** Rotas não autenticadas cujo teto continua valendo com o Redis fora
- *  (`critical`): são as que um atacante alcança sem sessão. Marcar uma rota
- *  autenticada aqui gastaria a janela local de graça. */
-const CRITICAL_ROUTES = [
+/** Rotas não autenticadas de auth: um atacante as alcança sem sessão, então
+ *  cada uma tem teto próprio por IP. */
+const PUBLIC_AUTH_ROUTES = [
   "POST auth/login",
   "POST auth/forgot-password",
   "POST auth/reset-password",
@@ -189,20 +188,18 @@ describe("paridade de acesso das rotas do identity", () => {
     expect(authenticated.sort()).toEqual([...SELF_SERVICE].sort())
   })
 
-  it("exatamente as rotas não autenticadas de auth são critical", () => {
-    const critical = routes
-      .filter((route) => route.rateLimit?.critical === true)
+  it("toda rota não autenticada de auth tem rate-limit", () => {
+    const unlimited = routes
+      .filter((route) => PUBLIC_AUTH_ROUTES.includes(route.key))
+      .filter((route) => route.rateLimit === undefined)
       .map((route) => route.key)
 
-    expect(critical.sort()).toEqual([...CRITICAL_ROUTES].sort())
+    expect(unlimited).toEqual([])
   })
 
-  it("as demais rotas com rate-limit seguem sem critical (fail open na queda)", () => {
-    const nonCritical = routes.filter(
-      (route) =>
-        route.rateLimit !== undefined && route.rateLimit.critical !== true
-    )
-
-    expect(nonCritical).toHaveLength(19)
+  it("27 rotas declaram rate-limit", () => {
+    expect(
+      routes.filter((route) => route.rateLimit !== undefined)
+    ).toHaveLength(27)
   })
 })

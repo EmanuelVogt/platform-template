@@ -173,9 +173,9 @@ function dockerRuntimeError(cause: unknown): Error {
  * devolvido para os containers no fim do run.
  *
  * Os dois containers sobem sempre, sem detecção de tier: `test:coverage` roda
- * int e e2e no mesmo processo, e o e2e boota o AppModule inteiro — cujo
- * rate-limiter faz fail-open com o Redis fora, deixando o teste de rate-limit
- * passar por acidente de ambiente.
+ * int e e2e no mesmo processo, e o e2e boota o AppModule inteiro — sem Redis o
+ * rate-limiter cairia para a janela local e o caminho do Redis ficaria sem
+ * prova.
  *
  * Integration ganha um database por worker (clones do DB migrado) — é o que
  * permite maxWorkers > 1 com suítes que truncam tabelas à vontade; o e2e roda

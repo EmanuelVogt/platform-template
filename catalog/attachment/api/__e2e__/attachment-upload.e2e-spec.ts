@@ -9,15 +9,15 @@ import {
   vi,
 } from "vitest"
 
-import { OBJECT_STORAGE } from "../../../shared/infra/storage/object-storage.port"
 import { createE2eApp, withE2ePool } from "../../../shared/test/e2e/app"
 import { resetDb } from "../../../shared/test/int/db"
 import { seedUser } from "../../identity/testing"
 import { UploadGate } from "../api/controllers/multipart-files"
 import { parseAttachmentConfig } from "../attachment.config"
+import { OBJECT_STORAGE } from "../domain/ports/object-storage.port"
 import { inMemoryStorage, PNG_1PX } from "../testing"
 
-import type { ObjectStoragePort } from "../../../shared/infra/storage/object-storage.port"
+import type { ObjectStoragePort } from "../domain/ports/object-storage.port"
 import type { INestApplication } from "@nestjs/common"
 import type { Readable } from "node:stream"
 import type { Pool } from "pg"

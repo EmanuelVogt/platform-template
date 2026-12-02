@@ -6,9 +6,9 @@ import { createE2eApp, withE2ePool } from "../../../shared/test/e2e/app"
 import { E2E_ORIGIN } from "../../../shared/test/e2e/constants"
 import { cookieHeader } from "../../../shared/test/e2e/http"
 import { resetDb } from "../../../shared/test/int/db"
+import { IDENTITY_CONFIG, parseIdentityConfig } from "../identity.config"
 import { seedUser, TEST_PASSWORD } from "../testing"
 
-import type { Clock } from "../../../shared/kernel/clock/clock"
 import type { E2eApp } from "../../../shared/test/e2e/app"
 
 const EXISTING = "anti-enum-existe@example.com"
@@ -74,21 +74,25 @@ describe("Login — anti-enumeração byte-idêntica (e2e)", () => {
   })
 })
 
-describe("Login — 429 do bucket por conta não distingue e-mail (e2e)", () => {
+describe("Login — teto da conta não distingue e-mail (e2e)", () => {
   let e2e: E2eApp
-
-  // Congelado, não real: os dois `exhaust()` abaixo são 22 round-trips reais;
-  // com o clock correndo, cada laço grava seu "oldest" em instante de parede
-  // diferente e `Math.ceil` pode divergir ±1s entre as duas chaves (flake da
-  // CI v4.0.0: '900' vs '899'). Parado, retryAfterSeconds cola em
-  // windowSeconds para as duas — determinístico sem afrouxar a igualdade.
-  const frozenClock: Clock = { now: () => new Date("2026-01-01T00:00:00.000Z") }
 
   beforeAll(async () => {
     await resetDb(db.pool, ["identity", "_kernel"])
     e2e = await createE2eApp({
       rateLimiter: "real",
-      overrides: [[RATE_LIMITER, new InMemoryRateLimiter(frozenClock)]],
+      overrides: [
+        [RATE_LIMITER, new InMemoryRateLimiter()],
+        [
+          IDENTITY_CONFIG,
+          parseIdentityConfig({
+            ...process.env,
+            LOGIN_ACCOUNT_IP_MAX_FAILURES: "100",
+            LOGIN_IP_MAX_FAILURES: "100",
+            LOGIN_ACCOUNT_MAX_FAILURES: "5",
+          }),
+        ],
+      ],
     })
     await seedUser(e2e.app, db.pool, {
       email: EXISTING,
@@ -109,22 +113,21 @@ describe("Login — 429 do bucket por conta não distingue e-mail (e2e)", () => 
         .send({ email, password: "senha-errada", rememberMe: false })
 
     let last = await attempt()
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 5; i++) {
       last = await attempt()
     }
     return last
   }
 
-  it("estourar o bucket de um e-mail inexistente devolve o MESMO 429 de um existente", async () => {
+  it("estourar o teto de um e-mail inexistente devolve o MESMO 401 de um existente", async () => {
     const existente = await exhaust(EXISTING)
     const inexistente = await exhaust("nao-existe-nunca@example.com")
 
-    expect(existente.status).toBe(429)
-    expect(inexistente.status).toBe(429)
+    expect(existente.status).toBe(401)
+    expect(inexistente.status).toBe(401)
     expect(bodyShape(inexistente.body)).toEqual(bodyShape(existente.body))
-    expect(inexistente.headers["retry-after"]).toBe(
-      existente.headers["retry-after"]
-    )
+    expect(inexistente.headers["retry-after"]).toBeUndefined()
+    expect(existente.headers["retry-after"]).toBeUndefined()
     expect(JSON.stringify(inexistente.body)).not.toMatch(/lock|verif|exist/i)
   })
 })

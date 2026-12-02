@@ -81,6 +81,54 @@ describe("parseIdentityConfig", () => {
     expect(c.COOKIE_SECURE).toBe(false)
   })
 
+  it("rejeita COOKIE_SECURE=false em produção", () => {
+    const insecure = {
+      ...BASE,
+      COOKIE_SECURE: "false",
+      COOKIE_NAME: "app_session",
+      DEVICE_COOKIE_NAME: "app_device",
+    }
+    expect(() =>
+      parseIdentityConfig({ ...insecure, NODE_ENV: "production" })
+    ).toThrow(/COOKIE_SECURE/)
+    expect(
+      parseIdentityConfig({ ...insecure, NODE_ENV: "development" })
+    ).toBeDefined()
+  })
+
+  it("rejeita COOKIE_SAMESITE=none sem COOKIE_SECURE", () => {
+    expect(() =>
+      parseIdentityConfig({
+        ...BASE,
+        COOKIE_SAMESITE: "none",
+        API_ORIGIN: "http://localhost:3000",
+        COOKIE_SECURE: "false",
+        COOKIE_NAME: "app_session",
+        DEVICE_COOKIE_NAME: "app_device",
+      })
+    ).toThrow(/COOKIE_SECURE/)
+  })
+
+  it("rejeita o placeholder do .env.example em produção", () => {
+    const placeholder = "troque-por-32-caracteres-aleatorios-ou-mais"
+    expect(() =>
+      parseIdentityConfig({
+        ...BASE,
+        NODE_ENV: "production",
+        PASSWORD_PEPPER: placeholder,
+      })
+    ).toThrow(/placeholder/)
+    expect(
+      parseIdentityConfig({ ...BASE, PASSWORD_PEPPER: placeholder })
+    ).toBeDefined()
+  })
+
+  it("rejeita CSRF_SECRET igual a PASSWORD_PEPPER", () => {
+    expect(() =>
+      parseIdentityConfig({ ...BASE, CSRF_SECRET: BASE.PASSWORD_PEPPER })
+    ).toThrow(/CSRF_SECRET/)
+  })
+
   it("rejeita DEVICE_COOKIE_NAME __Host- com COOKIE_SECURE=false", () => {
     expect(() =>
       parseIdentityConfig({
@@ -114,7 +162,9 @@ describe("parseIdentityConfig", () => {
 
   it("aplica os defaults dos limites de login e de hashing", () => {
     const c = parseIdentityConfig(BASE)
-    expect(c.LOGIN_ACCOUNT_MAX_FAILURES).toBe(10)
+    expect(c.LOGIN_ACCOUNT_IP_MAX_FAILURES).toBe(10)
+    expect(c.LOGIN_IP_MAX_FAILURES).toBe(100)
+    expect(c.LOGIN_ACCOUNT_MAX_FAILURES).toBe(100)
     expect(c.LOGIN_ACCOUNT_WINDOW_SECONDS).toBe(900)
     expect(c.PASSWORD_HASH_MAX_IN_FLIGHT).toBe(8)
   })

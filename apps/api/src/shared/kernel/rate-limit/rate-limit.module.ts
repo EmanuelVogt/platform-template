@@ -10,13 +10,15 @@ import { InMemoryRateLimiter } from "./in-memory-rate-limiter"
 import { RATE_LIMITER } from "./rate-limiter.port"
 import { ResilientRateLimiter } from "./resilient-rate-limiter"
 
+import type { RateLimiter } from "./rate-limiter.port"
 import type Redis from "ioredis"
 
 /**
  * Seam de rate-limit do kernel. `@Global` para que qualquer módulo que importe
- * este receba `RATE_LIMITER` sem repetir a fábrica. O guard NÃO é registrado
- * aqui como APP_GUARD: a ordem em relação ao CSRF é decisão de quem expõe as
- * rotas (origem recusada não pode consumir bucket).
+ * este receba `RATE_LIMITER` sem repetir a fábrica. Sem `REDIS_URL` o limiter é
+ * só a janela por instância. O guard NÃO é registrado aqui como APP_GUARD: a
+ * ordem em relação ao CSRF é decisão de quem expõe as rotas (origem recusada
+ * não pode consumir bucket).
  */
 @Global()
 @Module({
@@ -25,16 +27,18 @@ import type Redis from "ioredis"
     {
       provide: RATE_LIMITER,
       useFactory: (
-        redis: Redis,
+        redis: Redis | null,
         emitter: EventEmitter2,
         loggerFactory: LoggerFactory
-      ) =>
-        new ResilientRateLimiter(
-          new RedisRateLimiter(redis),
-          new InMemoryRateLimiter(),
-          emitter,
-          loggerFactory
-        ),
+      ): RateLimiter =>
+        redis === null
+          ? new InMemoryRateLimiter()
+          : new ResilientRateLimiter(
+              new RedisRateLimiter(redis),
+              new InMemoryRateLimiter(),
+              emitter,
+              loggerFactory
+            ),
       inject: [REDIS_CLIENT, EventEmitter2, LoggerFactory],
     },
   ],

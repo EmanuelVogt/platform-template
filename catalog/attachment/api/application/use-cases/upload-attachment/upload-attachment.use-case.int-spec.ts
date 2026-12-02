@@ -16,8 +16,8 @@ import { DrizzleAttachmentRepository } from "../../../infrastructure/repositorie
 
 import { UploadAttachmentUseCase } from "./upload-attachment.use-case"
 
-import type { ObjectStoragePort } from "../../../../../shared/infra/storage/object-storage.port"
 import type { RequestContextStore } from "../../../../../shared/kernel/context/request-context"
+import type { ObjectStoragePort } from "../../../domain/ports/object-storage.port"
 import type { UploadProfileDef } from "../../../domain/upload/upload-profile.types"
 import type { UploadProfileName } from "../../../domain/upload-profiles"
 import type { Pool } from "pg"

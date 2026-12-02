@@ -56,7 +56,7 @@ describe("ResilientRateLimiter", () => {
     const { limiter, primary, emitted } = makeHarness()
     primary.consume.mockResolvedValue({ allowed: false, retryAfterSeconds: 17 })
 
-    expect(await limiter.consume("k", 5, 60, { critical: true })).toEqual({
+    expect(await limiter.consume("k", 5, 60)).toEqual({
       allowed: false,
       retryAfterSeconds: 17,
     })
@@ -64,34 +64,27 @@ describe("ResilientRateLimiter", () => {
     expect(emitted).toEqual([])
   })
 
-  it("primário fora + critical: o fallback enforça o mesmo limite e janela", async () => {
+  it("primário fora: o fallback enforça o mesmo limite e janela em toda chave", async () => {
     const { limiter, primary } = makeHarness()
     primary.consume.mockRejectedValue(REDIS_DOWN)
 
     const results = [
-      await limiter.consume("acct:a", 2, 900, { critical: true }),
-      await limiter.consume("acct:a", 2, 900, { critical: true }),
-      await limiter.consume("acct:a", 2, 900, { critical: true }),
+      await limiter.consume("acct:a", 2, 900),
+      await limiter.consume("acct:a", 2, 900),
+      await limiter.consume("acct:a", 2, 900),
+      await limiter.consume("ip:1.2.3.4:/docs", 1, 60),
+      await limiter.consume("ip:1.2.3.4:/docs", 1, 60),
     ]
 
-    expect(results.map((r) => r.allowed)).toEqual([true, true, false])
+    expect(results.map((r) => r.allowed)).toEqual([
+      true,
+      true,
+      false,
+      true,
+      false,
+    ])
     expect(results[2]?.retryAfterSeconds).toBe(900)
-  })
-
-  it("primário fora + chave não crítica: libera com retryAfterSeconds 0", async () => {
-    const { limiter, primary, fallback } = makeHarness()
-    primary.consume.mockRejectedValue(REDIS_DOWN)
-
-    expect(await limiter.consume("ip:1.2.3.4:/docs", 1, 60)).toEqual({
-      allowed: true,
-      retryAfterSeconds: 0,
-    })
-    expect(await limiter.consume("ip:1.2.3.4:/docs", 1, 60)).toEqual({
-      allowed: true,
-      retryAfterSeconds: 0,
-    })
-    // Chave não crítica nem entra na janela local.
-    expect(fallback.trackedKeys).toBe(0)
+    expect(results[4]?.retryAfterSeconds).toBe(60)
   })
 
   it("primeiro erro depois de saudável: um warn e um rate-limiter.degraded", async () => {
@@ -99,7 +92,7 @@ describe("ResilientRateLimiter", () => {
     const before = Date.now()
     primary.consume.mockRejectedValue(REDIS_DOWN)
 
-    await limiter.consume("k", 1, 60, { critical: true })
+    await limiter.consume("k", 1, 60)
 
     expect(warns).toHaveLength(1)
     expect(emitted).toHaveLength(1)
@@ -115,8 +108,8 @@ describe("ResilientRateLimiter", () => {
     const { limiter, primary, emitted, warns } = makeHarness()
     primary.consume.mockRejectedValue(REDIS_DOWN)
 
-    await limiter.consume("k", 1, 60, { critical: true })
-    await limiter.consume("k", 1, 60, { critical: true })
+    await limiter.consume("k", 1, 60)
+    await limiter.consume("k", 1, 60)
     await limiter.consume("outra", 1, 60)
 
     expect(warns).toHaveLength(1)
@@ -126,11 +119,11 @@ describe("ResilientRateLimiter", () => {
   it("primeiro sucesso depois da queda descarta o estado local e emite recovered", async () => {
     const { limiter, primary, fallback, emitted } = makeHarness()
     primary.consume.mockRejectedValue(REDIS_DOWN)
-    await limiter.consume("acct:a", 1, 900, { critical: true })
+    await limiter.consume("acct:a", 1, 900)
     expect(fallback.trackedKeys).toBe(1)
 
     primary.consume.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 })
-    await limiter.consume("acct:a", 1, 900, { critical: true })
+    await limiter.consume("acct:a", 1, 900)
 
     expect(fallback.trackedKeys).toBe(0)
     expect(emitted.map((e) => e.name)).toEqual([
@@ -142,30 +135,28 @@ describe("ResilientRateLimiter", () => {
   it("Redis volta: a tentativa da queda não é cobrada de novo (sem contagem dobrada)", async () => {
     const { limiter, primary, fallback } = makeHarness()
     primary.consume.mockRejectedValue(REDIS_DOWN)
-    await limiter.consume("acct:a", 1, 900, { critical: true })
+    await limiter.consume("acct:a", 1, 900)
 
     primary.consume.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 })
-    await limiter.consume("acct:a", 1, 900, { critical: true })
+    await limiter.consume("acct:a", 1, 900)
 
     // Nova queda: a janela local recomeça do zero em vez de já estar no teto.
     primary.consume.mockRejectedValue(REDIS_DOWN)
-    expect(await limiter.consume("acct:a", 1, 900, { critical: true })).toEqual(
-      {
-        allowed: true,
-        retryAfterSeconds: 0,
-      }
-    )
+    expect(await limiter.consume("acct:a", 1, 900)).toEqual({
+      allowed: true,
+      retryAfterSeconds: 0,
+    })
     expect(fallback.trackedKeys).toBe(1)
   })
 
   it("nova queda depois de recuperar emite degraded outra vez", async () => {
     const { limiter, primary, emitted, warns } = makeHarness()
     primary.consume.mockRejectedValue(REDIS_DOWN)
-    await limiter.consume("k", 1, 60, { critical: true })
+    await limiter.consume("k", 1, 60)
     primary.consume.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 })
-    await limiter.consume("k", 1, 60, { critical: true })
+    await limiter.consume("k", 1, 60)
     primary.consume.mockRejectedValue(REDIS_DOWN)
-    await limiter.consume("k", 1, 60, { critical: true })
+    await limiter.consume("k", 1, 60)
 
     expect(emitted.map((e) => e.name)).toEqual([
       "rate-limiter.degraded",
@@ -178,7 +169,7 @@ describe("ResilientRateLimiter", () => {
   it("reset repassa ao primário e sinaliza recuperação como o consume", async () => {
     const { limiter, primary, fallback, emitted } = makeHarness()
     primary.consume.mockRejectedValue(REDIS_DOWN)
-    await limiter.consume("acct:a", 1, 900, { critical: true })
+    await limiter.consume("acct:a", 1, 900)
     expect(fallback.trackedKeys).toBe(1)
 
     await limiter.reset("acct:a")
@@ -195,17 +186,13 @@ describe("ResilientRateLimiter", () => {
     const { limiter, primary, emitted, warns } = makeHarness()
     primary.consume.mockRejectedValue(REDIS_DOWN)
     primary.reset.mockRejectedValue(REDIS_DOWN)
-    await limiter.consume("acct:a", 1, 900, { critical: true })
-    await limiter.consume("acct:b", 1, 900, { critical: true })
+    await limiter.consume("acct:a", 1, 900)
+    await limiter.consume("acct:b", 1, 900)
 
     await limiter.reset("acct:a")
 
-    expect(
-      (await limiter.consume("acct:a", 1, 900, { critical: true })).allowed
-    ).toBe(true)
-    expect(
-      (await limiter.consume("acct:b", 1, 900, { critical: true })).allowed
-    ).toBe(false)
+    expect((await limiter.consume("acct:a", 1, 900)).allowed).toBe(true)
+    expect((await limiter.consume("acct:b", 1, 900)).allowed).toBe(false)
     expect(warns).toHaveLength(1)
     expect(emitted.map((e) => e.name)).toEqual(["rate-limiter.degraded"])
   })

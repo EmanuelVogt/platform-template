@@ -26,8 +26,6 @@ describe("seeds/bootstrap (int)", () => {
     // como num one-off de prod, então o teste a fornece.
     vi.stubEnv("DATABASE_URL", testDatabaseUrl())
     applySharedTestEnv()
-    // `env()` exige REDIS_URL; o bootstrap nunca abre conexão com ele.
-    vi.stubEnv("REDIS_URL", "redis://localhost:6379")
     vi.stubEnv("MASTER_EMAIL", MASTER_EMAIL)
     vi.stubEnv("MASTER_PASSWORD", password)
     vi.resetModules()

@@ -1,9 +1,3 @@
-/** Opções por chamada. `critical` decide a política quando o backend falha. */
-export interface RateLimitOptions {
-  /** true → a chave é enforçada mesmo com o backend fora (fallback local). */
-  critical?: boolean
-}
-
 export interface RateLimitResult {
   allowed: boolean
   /** Segundos até liberar (0 quando allowed). */
@@ -19,14 +13,13 @@ export interface RateLimiter {
   consume(
     key: string,
     limit: number,
-    windowSeconds: number,
-    opts?: RateLimitOptions
+    windowSeconds: number
   ): Promise<RateLimitResult>
   reset(key: string): Promise<void>
 }
 
-/** Metadata de `@RateLimit` — a config da rota é a opção + o par limite/janela. */
-export interface RateLimitConfig extends RateLimitOptions {
+/** Metadata de `@RateLimit`: o par limite/janela da rota. */
+export interface RateLimitConfig {
   limit: number
   windowSeconds: number
 }

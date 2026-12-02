@@ -2,6 +2,13 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [4.0.0]
+
+### Breaking
+
+- The object storage moves out of the kernel into this entry: port `domain/ports/object-storage.port` (`OBJECT_STORAGE`, `ObjectStoragePort`), S3-compat and null adapters in `infrastructure/storage/`, `STORAGE_*` validated by `attachment.config.ts` and declared in `module.json`. Same variables, same behaviour (none set → boot proceeds, each storage call answers 503; one set → all five required). A kernel without `shared/infra/storage` (template v6) needs this version. Advisory: ADV-20261202-04.
+- The storage-down 503 is `StorageUnavailableError` in `domain/errors.ts` with `type` `https://errors.example.com/attachment/storage-unavailable` (was the kernel-wide `service-unavailable`). Status and `Retry-After: 5` unchanged.
+
 ## [3.1.3]
 
 ### Changed

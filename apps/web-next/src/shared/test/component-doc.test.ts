@@ -3,26 +3,26 @@ import { describe, expect, it } from "vitest"
 import { componentDocFor } from "../../../.storybook/component-doc"
 
 const docs = {
-  "../src/shared/ui/button.md": "# Button doc",
-  "../src/widgets/orders/ui/order-card.md": "# Order card doc",
+  "../src/shared/ui/button.md": "# Button",
+  "../src/widgets/header/ui/header.md": "# Header",
 }
 
 describe("componentDocFor", () => {
-  it("returns the sibling .md of a shared/ui story file", () => {
+  it("maps a shared/ui CSF file to the raw text of its sibling .md", () => {
     expect(componentDocFor("./src/shared/ui/button.stories.tsx", docs)).toBe(
-      "# Button doc"
+      "# Button"
     )
   })
 
-  it("returns the sibling .md of a widget story file", () => {
+  it("maps a widgets/<slice>/ui CSF file to its sibling .md", () => {
     expect(
-      componentDocFor("./src/widgets/orders/ui/order-card.stories.tsx", docs)
-    ).toBe("# Order card doc")
+      componentDocFor("./src/widgets/header/ui/header.stories.tsx", docs)
+    ).toBe("# Header")
   })
 
-  it("returns undefined when the component has no sibling .md", () => {
+  it("returns undefined when the sibling .md is absent", () => {
     expect(
-      componentDocFor("./src/shared/ui/input.stories.tsx", docs) ?? "no doc"
+      componentDocFor("./src/shared/ui/card.stories.tsx", docs) ?? "no doc"
     ).toBe("no doc")
   })
 })

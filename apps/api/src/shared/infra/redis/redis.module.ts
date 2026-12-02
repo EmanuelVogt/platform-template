@@ -7,6 +7,7 @@ import {
   type OnModuleInit,
 } from "@nestjs/common"
 
+import { env } from "../../config/env"
 import {
   type AppLogger,
   LoggerFactory,
@@ -21,22 +22,34 @@ export class RedisConnection implements OnModuleInit, OnApplicationShutdown {
   private readonly log: AppLogger
 
   constructor(
-    @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis | null,
     loggerFactory: LoggerFactory
   ) {
     this.log = loggerFactory.forModule("RedisConnection")
   }
 
   onModuleInit(): void {
+    if (this.redis === null) {
+      if (env().NODE_ENV === "production") {
+        this.log.warn("redis.not_configured", {
+          effect:
+            "sem REDIS_URL, rate-limit e pub/sub valem só nesta instância",
+        })
+      }
+      return
+    }
     // ioredis emite 'error' em falha de conexão/reconexão. Nível warn (não
-    // error): o rate-limiter já trata indisponibilidade com fail-open — Redis
-    // fora é degradação tolerada. Loga só err.message (sem URL/credencial).
+    // error): o rate-limiter cai para a janela local — Redis fora é degradação
+    // tolerada. Loga só err.message (sem URL/credencial).
     this.redis.on("error", (err: Error) => {
       this.log.warn("redis.client_error", { err: err.message })
     })
   }
 
   async onApplicationShutdown(): Promise<void> {
+    if (this.redis === null) {
+      return
+    }
     try {
       await this.redis.quit()
     } catch {

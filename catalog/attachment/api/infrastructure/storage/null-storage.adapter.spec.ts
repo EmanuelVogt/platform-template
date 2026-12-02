@@ -2,8 +2,9 @@ import { Readable } from "node:stream"
 
 import { describe, expect, it } from "vitest"
 
+import { StorageUnavailableError } from "../../domain/errors"
+
 import { NullStorageAdapter } from "./null-storage.adapter"
-import { StorageUnavailableError } from "./storage-unavailable.error"
 
 describe("NullStorageAdapter", () => {
   const adapter = new NullStorageAdapter()

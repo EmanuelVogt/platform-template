@@ -5,14 +5,13 @@ import { RATE_LIMITER } from "../../../shared/kernel/rate-limit/rate-limiter.por
 import { createE2eApp, withE2ePool } from "../../../shared/test/e2e/app"
 import { E2E_ORIGIN } from "../../../shared/test/e2e/constants"
 import { cookieHeader } from "../../../shared/test/e2e/http"
-import { expectProblem } from "../../../shared/test/e2e/problem"
 import { resetDb } from "../../../shared/test/int/db"
+import { IDENTITY_CONFIG, parseIdentityConfig } from "../identity.config"
 import { seedUser, TEST_PASSWORD } from "../testing"
 
 import type { E2eApp } from "../../../shared/test/e2e/app"
 
 const EMAIL = "login-cookie@example.com"
-const BRUTE_EMAIL = "login-brute@example.com"
 
 const db = withE2ePool()
 
@@ -54,25 +53,30 @@ describe("Login — cookie de sessão (e2e)", () => {
   })
 })
 
-describe("Login — força bruta distribuída por conta (e2e)", () => {
+describe("Login — throttle que não tranca o dono (e2e)", () => {
   let e2e: E2eApp
 
   beforeAll(async () => {
     await resetDb(db.pool, ["identity", "_kernel"])
     e2e = await createE2eApp({
-      // Limiter real (em memória): o bucket por conta precisa contar de verdade.
       rateLimiter: "real",
-      overrides: [[RATE_LIMITER, new InMemoryRateLimiter()]],
+      overrides: [
+        [RATE_LIMITER, new InMemoryRateLimiter()],
+        [
+          IDENTITY_CONFIG,
+          parseIdentityConfig({
+            ...process.env,
+            LOGIN_ACCOUNT_IP_MAX_FAILURES: "3",
+            LOGIN_IP_MAX_FAILURES: "8",
+            LOGIN_ACCOUNT_MAX_FAILURES: "6",
+          }),
+        ],
+      ],
       // TRUST_PROXY_HOPS é 0 por padrão; sem confiar em um hop o teste não
-      // conseguiria variar o IP de origem, que é o ponto do caso.
+      // conseguiria variar o IP de origem, que é o ponto dos casos.
       beforeInit: (app) => {
         app.getHttpAdapter().getInstance().set("trust proxy", 1)
       },
-    })
-    await seedUser(e2e.app, db.pool, {
-      email: BRUTE_EMAIL,
-      name: "Login Brute",
-      password: TEST_PASSWORD,
     })
   })
 
@@ -80,57 +84,77 @@ describe("Login — força bruta distribuída por conta (e2e)", () => {
     await e2e.close()
   })
 
-  it("11ª falha na mesma conta, vinda de dois IPs, responde 429 com Retry-After", async () => {
-    const attempt = (ip: string) =>
-      e2e.http
-        .post("/v1/auth/login")
-        .set("Origin", E2E_ORIGIN)
-        .set("X-Forwarded-For", ip)
-        .send({
-          email: BRUTE_EMAIL,
-          password: "senha-errada",
-          rememberMe: false,
-        })
+  const login = (email: string, password: string, ip: string) =>
+    e2e.http
+      .post("/v1/auth/login")
+      .set("Origin", E2E_ORIGIN)
+      .set("X-Forwarded-For", ip)
+      .send({ email, password, rememberMe: false })
 
-    const responses: Awaited<ReturnType<typeof attempt>>[] = []
-    for (let i = 0; i < 11; i++) {
-      // Alterna os IPs: o teto de 10 é da conta, não de um IP (o bucket por
-      // IP é 30/min e nem chega perto de estourar aqui).
-      responses.push(
-        await attempt(i % 2 === 0 ? "203.0.113.7" : "198.51.100.9")
-      )
-    }
-    const last = responses[10]!
-    expectProblem(last, { status: 429, type: "/identity/rate-limited" })
-    expect(last.headers["retry-after"]).toBeDefined()
-    expect(responses.slice(0, 10).map((res) => res.status)).toEqual(
-      Array(10).fill(401)
-    )
-  })
-
-  it("senha correta depois de falhas limpa o bucket da conta", async () => {
-    const email = "login-brute-reset@example.com"
+  const owner = async (email: string) => {
     await seedUser(e2e.app, db.pool, {
       email,
-      name: "Login Brute Reset",
+      name: "Owner",
       password: TEST_PASSWORD,
     })
+    return email
+  }
 
-    const login = (password: string) =>
-      e2e.http
-        .post("/v1/auth/login")
-        .set("Origin", E2E_ORIGIN)
-        .set("X-Forwarded-For", "203.0.113.8")
-        .send({ email, password, rememberMe: false })
-
-    for (let i = 0; i < 9; i++) {
-      await login("senha-errada")
+  it("falhas de um IP atacante não trancam o dono em outro IP", async () => {
+    const email = await owner("throttle-owner@example.com")
+    for (let i = 0; i < 3; i++) {
+      await login(email, "senha-errada", "203.0.113.1").expect(401)
     }
-    await login(TEST_PASSWORD).expect(200)
 
-    // Bucket zerado: outras 9 falhas ainda não estouram o teto de 10.
-    for (let i = 0; i < 9; i++) {
-      await login("senha-errada").expect(401)
+    // O atacante esgotou o próprio par IP+conta: nem a senha certa passa dali…
+    await login(email, TEST_PASSWORD, "203.0.113.1").expect(401)
+    // …mas o dono, de outro IP, entra.
+    await login(email, TEST_PASSWORD, "198.51.100.1").expect(200)
+  })
+
+  it("força bruta de um IP só é barrada com 401 igual ao de senha errada", async () => {
+    const email = await owner("throttle-brute@example.com")
+    const wrong = await login(email, "senha-errada", "203.0.113.2").expect(401)
+    for (let i = 0; i < 2; i++) {
+      await login(email, "senha-errada", "203.0.113.2").expect(401)
     }
+    const throttled = await login(email, "senha-errada", "203.0.113.2")
+
+    expect(throttled.status).toBe(401)
+    expect(throttled.headers["retry-after"]).toBeUndefined()
+    expect(throttled.body.type).toBe(wrong.body.type)
+    expect(throttled.body.detail).toBe(wrong.body.detail)
+  })
+
+  it("pulverização de um IP por várias contas esgota o IP, não as contas", async () => {
+    const email = await owner("throttle-spray@example.com")
+    for (let i = 0; i < 8; i++) {
+      await login(`spray-${i}@example.com`, "x", "203.0.113.3").expect(401)
+    }
+    await login(email, TEST_PASSWORD, "203.0.113.3").expect(401)
+    await login(email, TEST_PASSWORD, "198.51.100.3").expect(200)
+  })
+
+  it("sucesso zera o contador IP+conta", async () => {
+    const email = await owner("throttle-reset@example.com")
+    const ip = "203.0.113.4"
+    for (let round = 0; round < 2; round++) {
+      await login(email, "senha-errada", ip).expect(401)
+      await login(email, "senha-errada", ip).expect(401)
+      // Sem o reset, a 4ª tentativa (a 1ª da segunda rodada + 2 falhas + esta)
+      // estouraria o teto de 3.
+      await login(email, TEST_PASSWORD, ip).expect(200)
+    }
+  })
+
+  it("teto global da conta (muitos IPs) barra até a senha certa, sem 429", async () => {
+    const email = await owner("throttle-ceiling@example.com")
+    for (let i = 0; i < 6; i++) {
+      await login(email, "senha-errada", `192.0.2.${10 + i}`).expect(401)
+    }
+    const blocked = await login(email, TEST_PASSWORD, "192.0.2.99")
+
+    expect(blocked.status).toBe(401)
+    expect(blocked.headers["retry-after"]).toBeUndefined()
   })
 })

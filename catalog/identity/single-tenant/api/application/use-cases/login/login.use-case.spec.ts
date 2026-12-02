@@ -15,6 +15,7 @@ import { LoginUseCase } from "./login.use-case"
 const DUMMY_HASH = "argon2-dummy"
 const ACCOUNT_KEY = "login:acct:ana@example.com"
 const IP_KEY = "login:1.2.3.4:ana@example.com"
+const IP_BUCKET_KEY = "login:ip:1.2.3.4"
 
 /** Limiter que só nega as chaves listadas — separa o bucket de conta do de IP. */
 function limiterDenying(denied: Record<string, number>) {
@@ -170,61 +171,51 @@ describe("LoginUseCase", () => {
     expect(t.authEvents.record).not.toHaveBeenCalled()
   })
 
-  it("rate-limit estourado lança SEM chamar verify (pré-argon2)", async () => {
-    const t = makeDeps({ rateLimiter: limiterDenying({ [IP_KEY]: 30 }) })
-    await expect(
+  describe("throttle de login (só falhas contam)", () => {
+    const attempt = (t: ReturnType<typeof makeDeps>, password = "x") =>
       t.uc.execute({
         email: "ana@example.com",
-        password: "x",
+        password,
         rememberMe: false,
       })
-    ).rejects.toBeInstanceOf(InvalidCredentialsError)
-    expect(t.hasher.verify).not.toHaveBeenCalled()
-    // rate_limited_burst persiste FORA da tx (record), nunca via recordInTx.
-    expect(t.authEvents.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        props: expect.objectContaining({ eventType: "rate_limited_burst" }),
-      })
+
+    it.each([
+      ["ip", IP_BUCKET_KEY],
+      ["account_ip", IP_KEY],
+      ["account", ACCOUNT_KEY],
+    ])(
+      "bucket %s estourado: 401 idêntico a senha errada, verify dummy, sem lookup",
+      async (scope, key) => {
+        const t = makeDeps({ rateLimiter: limiterDenying({ [key]: 42 }) })
+
+        const error = await attempt(t, "ok")
+          .then(() => null)
+          .catch((e: unknown) => e)
+
+        expect(error).toBeInstanceOf(InvalidCredentialsError)
+        expect(error).not.toBeInstanceOf(RateLimitedError)
+        expect(t.hasher.verify).toHaveBeenCalledTimes(1)
+        expect(t.hasher.verify).toHaveBeenCalledWith("ok", DUMMY_HASH)
+        expect(t.users.findByEmail).not.toHaveBeenCalled()
+        expect(t.rateLimiter.reset).not.toHaveBeenCalled()
+        // rate_limited_burst persiste FORA da tx (record), nunca via recordInTx.
+        expect(t.authEvents.record).toHaveBeenCalledWith(
+          expect.objectContaining({
+            props: expect.objectContaining({
+              eventType: "rate_limited_burst",
+              metadata: { retryAfterSeconds: 42, scope },
+            }),
+          })
+        )
+        expect(t.authEvents.recordInTx).not.toHaveBeenCalled()
+      }
     )
-    expect(t.authEvents.recordInTx).not.toHaveBeenCalled()
-  })
-
-  describe("bucket por conta (REM-01..03)", () => {
-    it("estouro do bucket da conta é 429 antes do lookup, sem verify", async () => {
-      const t = makeDeps({ rateLimiter: limiterDenying({ [ACCOUNT_KEY]: 42 }) })
-
-      const error = await t.uc
-        .execute({ email: "ana@example.com", password: "x", rememberMe: false })
-        .then(() => null)
-        .catch((e: unknown) => e)
-      expect(error).toBeInstanceOf(RateLimitedError)
-      expect(error).toMatchObject({ status: 429, retryAfterSeconds: 42 })
-
-      expect(t.rateLimiter.consume).toHaveBeenNthCalledWith(
-        1,
-        ACCOUNT_KEY,
-        10,
-        900,
-        { critical: true }
-      )
-      expect(t.users.findByEmail).not.toHaveBeenCalled()
-      expect(t.hasher.verify).not.toHaveBeenCalled()
-      expect(t.authEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          props: expect.objectContaining({
-            eventType: "rate_limited_burst",
-            userId: null,
-            metadata: { retryAfterSeconds: 42, scope: "account" },
-          }),
-        })
-      )
-    })
 
     it("e-mail desconhecido é negado de forma idêntica ao existente", async () => {
+      const unknownKey = "login:acct:nao-existe@example.com"
       const known = makeDeps({
         rateLimiter: limiterDenying({ [ACCOUNT_KEY]: 42 }),
       })
-      const unknownKey = "login:acct:nao-existe@example.com"
       const unknown = makeDeps({
         rateLimiter: limiterDenying({ [unknownKey]: 42 }),
         users: {
@@ -232,17 +223,15 @@ describe("LoginUseCase", () => {
           update: vi.fn(),
         },
       })
-
-      const errorOf = async (t: ReturnType<typeof makeDeps>, email: string) =>
+      const errorOf = (t: ReturnType<typeof makeDeps>, email: string) =>
         t.uc
           .execute({ email, password: "x", rememberMe: false })
           .then(() => null)
           .catch((error: unknown) => {
-            const e = error as RateLimitedError
+            const e = error as InvalidCredentialsError
             return {
               name: e.constructor.name,
               status: e.status,
-              retryAfterSeconds: e.retryAfterSeconds,
               message: e.message,
             }
           })
@@ -250,7 +239,26 @@ describe("LoginUseCase", () => {
       expect(await errorOf(unknown, "nao-existe@example.com")).toEqual(
         await errorOf(known, "ana@example.com")
       )
-      expect(unknown.users.findByEmail).not.toHaveBeenCalled()
+    })
+
+    it("consome IP, IP+conta e conta, nessa ordem, com a janela única", async () => {
+      const t = makeDeps()
+      await attempt(t, "ok")
+      expect(t.rateLimiter.consume.mock.calls).toEqual([
+        [IP_BUCKET_KEY, 100, 900],
+        [IP_KEY, 10, 900],
+        [ACCOUNT_KEY, 100, 900],
+      ])
+    })
+
+    it("IP esgotado não consome o teto global da conta (atacante isolado não tranca o dono)", async () => {
+      const t = makeDeps({
+        rateLimiter: limiterDenying({ [IP_BUCKET_KEY]: 5 }),
+      })
+      await expect(attempt(t)).rejects.toBeInstanceOf(InvalidCredentialsError)
+      const keys = t.rateLimiter.consume.mock.calls.map((c: unknown[]) => c[0])
+      expect(keys).not.toContain(ACCOUNT_KEY)
+      expect(keys).not.toContain(IP_KEY)
     })
 
     it("a chave da conta usa o e-mail normalizado — o mesmo do repositório", async () => {
@@ -260,21 +268,21 @@ describe("LoginUseCase", () => {
         password: "ok",
         rememberMe: false,
       })
-      expect(t.rateLimiter.consume.mock.calls[0]?.[0]).toBe(ACCOUNT_KEY)
+      expect(
+        t.rateLimiter.consume.mock.calls.map((c: unknown[]) => c[0])
+      ).toContain(ACCOUNT_KEY)
       expect(t.users.findByEmail).toHaveBeenCalledWith("ana@example.com")
     })
 
-    it("login bem-sucedido limpa o bucket da conta", async () => {
+    it("login bem-sucedido zera conta e IP+conta, mas não o bucket do IP", async () => {
       const t = makeDeps()
-      await t.uc.execute({
-        email: "ana@example.com",
-        password: "ok",
-        rememberMe: false,
-      })
+      await attempt(t, "ok")
       expect(t.rateLimiter.reset).toHaveBeenCalledWith(ACCOUNT_KEY)
+      expect(t.rateLimiter.reset).toHaveBeenCalledWith(IP_KEY)
+      expect(t.rateLimiter.reset).not.toHaveBeenCalledWith(IP_BUCKET_KEY)
     })
 
-    it("login falho NÃO limpa o bucket da conta", async () => {
+    it("login falho NÃO zera nenhum bucket", async () => {
       const t = makeDeps({
         hasher: {
           verify: vi.fn().mockResolvedValue(false),
@@ -282,47 +290,10 @@ describe("LoginUseCase", () => {
           hash: vi.fn(),
         },
       })
-      await expect(
-        t.uc.execute({
-          email: "ana@example.com",
-          password: "wrong",
-          rememberMe: false,
-        })
-      ).rejects.toBeInstanceOf(InvalidCredentialsError)
-      expect(t.rateLimiter.reset).not.toHaveBeenCalled()
-    })
-
-    it("os dois buckets negando devolve o 429 da conta (edge case)", async () => {
-      const t = makeDeps({
-        rateLimiter: limiterDenying({ [ACCOUNT_KEY]: 42, [IP_KEY]: 30 }),
-      })
-      await expect(
-        t.uc.execute({
-          email: "ana@example.com",
-          password: "x",
-          rememberMe: false,
-        })
-      ).rejects.toMatchObject({ status: 429, retryAfterSeconds: 42 })
-      expect(t.authEvents.record).toHaveBeenCalledTimes(1)
-      expect(t.authEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          props: expect.objectContaining({
-            metadata: { retryAfterSeconds: 42, scope: "account" },
-          }),
-        })
+      await expect(attempt(t, "wrong")).rejects.toBeInstanceOf(
+        InvalidCredentialsError
       )
-    })
-
-    it("o burst por IP é critical — o teto sobrevive à queda do Redis", async () => {
-      const t = makeDeps()
-      await t.uc.execute({
-        email: "ana@example.com",
-        password: "ok",
-        rememberMe: false,
-      })
-      expect(t.rateLimiter.consume).toHaveBeenNthCalledWith(2, IP_KEY, 30, 60, {
-        critical: true,
-      })
+      expect(t.rateLimiter.reset).not.toHaveBeenCalled()
     })
   })
 

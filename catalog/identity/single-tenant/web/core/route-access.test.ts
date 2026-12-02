@@ -1,27 +1,28 @@
 import { describe, expect, it } from "vitest"
 
 import { resolveAccess } from "./resolve-access"
-import { IDENTITY_ROUTE_ACCESS } from "./route-access"
+import { identityRouteAccess } from "./route-access"
 import { makeCurrentUser } from "./session.fixture"
 
-describe("IDENTITY_ROUTE_ACCESS", () => {
-  it("mantém raiz e login públicos e o início autenticado (paridade v0.2)", () => {
-    expect(IDENTITY_ROUTE_ACCESS["/"]).toEqual({ kind: "public" })
-    expect(IDENTITY_ROUTE_ACCESS["/entrar"]).toEqual({ kind: "public" })
-    expect(IDENTITY_ROUTE_ACCESS["/inicio"]).toEqual({ kind: "authenticated" })
+const ROUTES = { HOME: "/", LOGIN: "/acesso", INICIO: "/painel" }
+const access = identityRouteAccess(ROUTES)
+
+describe("identityRouteAccess", () => {
+  it("chaveia pelos paths do app, não por literais da entrada", () => {
+    expect(Object.keys(access).sort()).toEqual(["/", "/acesso", "/painel"])
+    expect(access[ROUTES.HOME]).toEqual({ kind: "public" })
+    expect(access[ROUTES.LOGIN]).toEqual({ kind: "public" })
+    expect(access[ROUTES.INICIO]).toEqual({ kind: "authenticated" })
   })
 
-  it("reproduz requireAnon: visitante entra no login, logado é barrado da rota autenticada", () => {
-    expect(resolveAccess(null, IDENTITY_ROUTE_ACCESS["/entrar"])).toBe("allow")
-    expect(resolveAccess(null, IDENTITY_ROUTE_ACCESS["/inicio"])).toBe("anon")
+  it("visitante entra no login e é barrado da rota autenticada", () => {
+    expect(resolveAccess(null, access[ROUTES.LOGIN]!)).toBe("allow")
+    expect(resolveAccess(null, access[ROUTES.INICIO]!)).toBe("anon")
   })
 
-  it("reproduz requireAccess: logado sem permissão alguma ainda alcança o início", () => {
-    const user = makeCurrentUser({
-      accessProfile: "admin",
-      permissions: [],
-    })
+  it("logado sem permissão alguma ainda alcança o início", () => {
+    const user = makeCurrentUser({ accessProfile: "admin", permissions: [] })
 
-    expect(resolveAccess(user, IDENTITY_ROUTE_ACCESS["/inicio"])).toBe("allow")
+    expect(resolveAccess(user, access[ROUTES.INICIO]!)).toBe("allow")
   })
 })

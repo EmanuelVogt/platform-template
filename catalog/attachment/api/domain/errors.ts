@@ -21,6 +21,7 @@ const MESSAGES = {
   uploadInterruptedTitle: "Envio interrompido",
   uploadInterruptedDetail: "A conexão caiu antes de o envio terminar.",
   uploadNotConfirmable: "Anexo inválido para este envio",
+  storageUnavailable: "Storage temporariamente indisponível",
 } as const
 
 export { MESSAGES as ATTACHMENT_MESSAGES }
@@ -142,5 +143,17 @@ export class UploadNotConfirmableError extends DomainError {
 
   constructor() {
     super(MESSAGES.uploadNotConfirmable)
+  }
+}
+
+/** Timeout/abort do client S3 ou storage não configurado — estado transitório;
+ *  reconectar a um bucket remoto pede folga maior que a do pool. */
+export class StorageUnavailableError extends DomainError {
+  readonly status = 503
+  readonly type = `${TYPE_BASE}/storage-unavailable`
+  override readonly retryAfterSeconds = 5
+
+  constructor() {
+    super(MESSAGES.storageUnavailable)
   }
 }

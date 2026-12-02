@@ -33,9 +33,6 @@
   "apps/api/src/shared/infra/redis/redis.provider.spec.ts": {
     "no-harness-literal": 1
   },
-  "apps/api/src/shared/infra/storage/s3-storage.adapter.spec.ts": {
-    "no-unsafe-cast": 2
-  },
   "apps/api/src/shared/kernel/access/access.guard.spec.ts": {
     "no-unsafe-cast": 1
   },
@@ -157,6 +154,9 @@
   "module:attachment/application/use-cases/upload-attachments-batch/upload-attachments-batch.use-case.spec.ts": {
     "no-unsafe-cast": 8
   },
+  "module:attachment/infrastructure/storage/s3-storage.adapter.spec.ts": {
+    "no-unsafe-cast": 2
+  },
   "module:audit/__e2e__/audit-product-extension.e2e-spec.ts": {
     "no-harness-literal": 2
   },
@@ -180,7 +180,6 @@
     "no-harness-literal": 1
   },
   "module:identity/__e2e__/auth-login.e2e-spec.ts": {
-    "no-harness-literal": 1,
     "no-local-helper": 1
   },
   "module:identity/__e2e__/auth-reset-token-logging.e2e-spec.ts": {
@@ -288,7 +287,7 @@
   "module:identity/application/use-cases/login/login.use-case.spec.ts": {
     "no-from-props": 3,
     "typed-deps": 1,
-    "no-harness-literal": 21
+    "no-harness-literal": 15
   },
   "module:identity/application/use-cases/logout/logout.use-case.spec.ts": {
     "typed-deps": 1,

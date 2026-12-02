@@ -9,7 +9,6 @@ const BASE_ENV = {
   DATABASE_URL: "postgres://u:p@localhost:5432/db",
   DATABASE_SSL: "disable",
   WEB_ORIGIN: "http://localhost:5173",
-  REDIS_URL: "redis://localhost:6379",
 } as NodeJS.ProcessEnv
 
 describe("messagePackFor", () => {

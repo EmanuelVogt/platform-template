@@ -52,13 +52,16 @@ export class CsrfGuard implements CanActivate {
 
     this.assertSameOrigin(req)
 
-    // double-submit só em rota autenticada: rotas @Public (login/forgot/reset)
-    // não têm sessionId nem token CSRF ainda — o Origin-check já as cobre.
+    // double-submit em rota autenticada e em rota pública/@OptionalAuth que chega
+    // com sessão resolvida (o SPA reflete o token em toda mutação). Sem sessão
+    // (login/forgot/reset pré-login) não há token ainda — o Origin-check cobre.
     const requirement = this.reflector.getAllAndOverride<
       AccessRequirement | undefined
     >(ACCESS_REQUIREMENT, [context.getHandler(), context.getClass()])
     const isPublic = requirement?.kind === "public"
-    if (this.cfg.COOKIE_SAMESITE === "none" && !isPublic) {
+    const hasSession =
+      (req as Request & { sessionId?: string }).sessionId != null
+    if (this.cfg.COOKIE_SAMESITE === "none" && (!isPublic || hasSession)) {
       this.assertDoubleSubmit(req)
     }
     return true
@@ -77,8 +80,7 @@ export class CsrfGuard implements CanActivate {
 
   // Só roda em SameSite=none: o token é HMAC sobre o sessionId (PK da sessão)
   // resolvido pelo AuthMiddleware (req.sessionId), o MESMO valor que o emissor
-  // assina. Só se aplica a mutações autenticadas — rotas @Public pré-login não
-  // têm sessionId e não carregam token CSRF ainda.
+  // assina. Rotas públicas sem sessão não carregam token CSRF ainda.
   private assertDoubleSubmit(req: Request): void {
     const sessionId = (req as Request & { sessionId?: string }).sessionId
     const token = req.headers["x-csrf-token"]

@@ -20,16 +20,15 @@ export function testDatabaseUrl(): string {
 }
 
 /**
- * `env()` é memoizado e exige WEB_ORIGIN/REDIS_URL, que o processo de teste de
+ * `env()` é memoizado e exige WEB_ORIGIN, que o processo de teste de
  * integração nunca define — por isso valida uma cópia local com `parseEnv`,
- * suprindo os 3 campos obrigatórios sem tocar no cache global.
+ * suprindo os campos obrigatórios sem tocar no cache global.
  */
 function testConnectionEnv(): Env {
   return parseEnv({
     ...process.env,
     DATABASE_URL: testDatabaseUrl(),
     WEB_ORIGIN: process.env.WEB_ORIGIN ?? "http://localhost:5173",
-    REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379",
   })
 }
 

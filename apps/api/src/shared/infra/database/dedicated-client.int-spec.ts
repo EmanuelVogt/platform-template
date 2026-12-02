@@ -25,7 +25,6 @@ function connectionEnv(): Env {
     ...process.env,
     DATABASE_URL: testDatabaseUrl(),
     WEB_ORIGIN: process.env.WEB_ORIGIN ?? "http://localhost:5173",
-    REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379",
   })
 }
 
@@ -290,7 +289,6 @@ describe("clients dedicados (integração)", () => {
           ...process.env,
           DATABASE_URL: "postgres://u:p@127.0.0.1:1/indisponivel",
           WEB_ORIGIN: process.env.WEB_ORIGIN ?? "http://localhost:5173",
-          REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379",
         })
       )
       const spy = vi.spyOn(foraDoAr, "create")

@@ -132,6 +132,19 @@ describe("paridade do CsrfGuard", () => {
     expect(guard("none").canActivate(context)).toBe(true)
   })
 
+  it("exige double-submit em rota pública quando já há sessão resolvida", () => {
+    const context = contextFor(
+      {
+        method: "POST",
+        headers: { origin: WEB_ORIGIN },
+        sessionId: "session-1",
+      },
+      { [ACCESS_REQUIREMENT]: { kind: "public" } }
+    )
+
+    expect(() => guard("none").canActivate(context)).toThrow(ForbiddenException)
+  })
+
   it("dispensa a checagem de Origin em rota máquina-a-máquina", () => {
     const context = contextFor(
       { method: "POST", headers: {} },

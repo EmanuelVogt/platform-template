@@ -6,8 +6,8 @@ applySharedTestEnv()
 
 // Roda antes do test framework em cada worker: aponta o app para os containers.
 process.env.DATABASE_URL = containerPostgresUri()
-// Redis efêmero do globalSetup: parte limpo a cada run (sem fail-open por
-// ausência de Redis, sem estado de rate-limit vazando entre runs).
+// Redis efêmero do globalSetup: o e2e exercita o limiter com Redis e parte
+// limpo a cada run (sem estado de rate-limit vazando entre runs).
 process.env.REDIS_URL = containerRedisUri()
 // Fila de espera do pool larga no e2e: há prova de rajada (51 downloads
 // simultâneos, sockets do storage) que estouraria o teto fail-closed padrão
@@ -16,8 +16,9 @@ process.env.REDIS_URL = containerRedisUri()
 process.env.DATABASE_POOL_MAX_WAITING = "200"
 process.env.OTEL_EXPORTER_OTLP_ENDPOINT = ""
 process.env.OTEL_SDK_DISABLED = "true"
-// Storage dummy: o StorageModule valida no boot (fail-fast em prod). O storage
-// real nunca é exercitado no e2e — quem testa download faz override do OBJECT_STORAGE.
+// Storage dummy: o .env de dev pode trazer credencial real de bucket, que o boot
+// leria. O storage real nunca é exercitado no e2e — quem testa download faz
+// override do OBJECT_STORAGE.
 process.env.STORAGE_ACCESS_KEY_ID = "test-key"
 process.env.STORAGE_SECRET_ACCESS_KEY = "test-secret"
 process.env.STORAGE_BUCKET = "test-bucket"

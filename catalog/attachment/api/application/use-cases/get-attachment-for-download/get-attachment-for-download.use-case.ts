@@ -1,9 +1,5 @@
 import { Inject } from "@nestjs/common"
 
-import {
-  OBJECT_STORAGE,
-  type ObjectStoragePort,
-} from "../../../../../shared/infra/storage/object-storage.port"
 import { RequestContext } from "../../../../../shared/kernel/context/request-context"
 import { Traced } from "../../../../../shared/kernel/tracing/traced.decorator"
 import { NonTransactional } from "../../../../../shared/kernel/transactional/transactional.decorator"
@@ -18,6 +14,10 @@ import {
   ATTACHMENT_REPOSITORY,
   type AttachmentRepository,
 } from "../../../domain/ports/attachment.repository"
+import {
+  OBJECT_STORAGE,
+  type ObjectStoragePort,
+} from "../../../domain/ports/object-storage.port"
 
 import type { UploadProfileName } from "../../../domain/upload-profiles"
 

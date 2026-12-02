@@ -17,9 +17,8 @@ at the root.
   (`development` / `disable`). If an installed module declares its own required variable with
   no default (e.g. `identity`'s `BREACH_CHECK_ENABLED`), `module add` appends it to
   `.env.example` and it needs a real value before the app boots.
-- Storage vars are provider-neutral (`STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`,
-  `STORAGE_BUCKET`, `STORAGE_ENDPOINT`, `STORAGE_REGION` — see `.env.example`); without them
-  boot succeeds and the first storage call throws `StorageUnavailable`.
+- `REDIS_URL` is optional: without it rate limits hold per instance only. The compose Redis
+  keeps local dev on the same path as production.
 
 ## Bring up the infra
 

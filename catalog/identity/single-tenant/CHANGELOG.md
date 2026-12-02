@@ -4,6 +4,17 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [3.2.0]
+
+### Changed
+
+- Login throttle only counts failures and no longer lets a third party lock a known account: tight buckets per IP+account (`LOGIN_ACCOUNT_IP_MAX_FAILURES`, 10) and per IP (`LOGIN_IP_MAX_FAILURES`, 100), plus a soft per-account ceiling (`LOGIN_ACCOUNT_MAX_FAILURES`, default 10 -> 100) over every IP; success resets account and IP+account. A tripped bucket answers 401 like a wrong password (dummy verify, no 429, no `Retry-After`). Advisory: ADV-20261202-09.
+- `CsrfGuard` requires the double-submit under SameSite=none on `@Public`/`@OptionalAuth` mutations when a session is resolved. Advisory: ADV-20261202-09.
+- Config refuses `COOKIE_SECURE=false` in production or with `COOKIE_SAMESITE=none`, and `CSRF_SECRET` equal to `PASSWORD_PEPPER` (in production also the `troque-por…` placeholder). Advisory: ADV-20261202-09.
+- Web: `IDENTITY_ROUTE_ACCESS` becomes `identityRouteAccess(ROUTES)` (keyed by the app's route paths, not `/entrar`/`/inicio`); `sessionKeys` reuses the Kubb keys (no `all`); the Next recipe uses the v6 `registerAppGuard`/`register.ts` seams instead of `access-slot.tsx`. Advisory: ADV-20261202-10.
+
+- `@RateLimit` and the login throttle no longer pass `critical`: the kernel limiter now falls back to its per-instance window for every key when Redis fails, so no route is unbounded during an outage (before, the 19 non-critical routes, `confirm-email-change` and `validate-email-change` included, failed open). `route-access.parity.spec.ts` now asserts that every unauthenticated auth route is rate-limited. Pair it with the template v6 kernel: on an older kernel every limited route would fail open, and the v6 kernel rejects `critical`. Advisory: ADV-20261202-05.
+
 ## [3.1.4]
 
 ### Fixed

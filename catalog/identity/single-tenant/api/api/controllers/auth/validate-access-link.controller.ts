@@ -19,7 +19,7 @@ export class ValidateAccessLinkController {
   @ApiOperation({ operationId: "validateAccessLink" })
   @Public()
   @Get("access-link")
-  @RateLimit({ limit: 20, windowSeconds: 60, critical: true })
+  @RateLimit({ limit: 20, windowSeconds: 60 })
   @HttpCode(HttpStatus.OK)
   @ListQuery(validateAccessLinkQuerySchema)
   @ApiOkResponse({ type: AccessLinkInfoDto })

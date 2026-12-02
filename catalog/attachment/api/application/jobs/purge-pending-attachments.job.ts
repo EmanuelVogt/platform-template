@@ -1,10 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common"
 
 import {
-  OBJECT_STORAGE,
-  type ObjectStoragePort,
-} from "../../../../shared/infra/storage/object-storage.port"
-import {
   type AppLogger,
   LoggerFactory,
 } from "../../../../shared/kernel/logging/logger.factory"
@@ -15,6 +11,10 @@ import {
   ATTACHMENT_REPOSITORY,
   type AttachmentRepository,
 } from "../../domain/ports/attachment.repository"
+import {
+  OBJECT_STORAGE,
+  type ObjectStoragePort,
+} from "../../domain/ports/object-storage.port"
 
 // Antes do decorator, que resolve a spec no registry ao avaliar a classe.
 registerMaintenanceJob({

@@ -21,6 +21,7 @@ function sameHost(a: string, b: string): boolean {
 /** Schema das env vars consumidas pelo módulo identity (auth). */
 export const identityConfigSchema = z
   .object({
+    NODE_ENV: z.string().optional(),
     // --- rede / cookie ---
     // Declarada uma única vez, no env do kernel: as duas fontes divergiam.
     WEB_ORIGIN: webOriginSchema,
@@ -63,8 +64,16 @@ export const identityConfigSchema = z
       .default(2592000), // 30d
     SESSION_MAX_PER_USER: z.coerce.number().int().positive().default(20),
 
-    // --- throttle de login por conta (o teto vale somando todos os IPs) ---
-    LOGIN_ACCOUNT_MAX_FAILURES: z.coerce.number().int().positive().default(10),
+    // --- throttle de login (só falhas contam; o sucesso zera conta e IP+conta) ---
+    // Teto por IP+conta e por IP: apertados. Teto global da conta (soma de todos
+    // os IPs): folgado, para que um IP isolado não tranque o dono.
+    LOGIN_ACCOUNT_IP_MAX_FAILURES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10),
+    LOGIN_IP_MAX_FAILURES: z.coerce.number().int().positive().default(100),
+    LOGIN_ACCOUNT_MAX_FAILURES: z.coerce.number().int().positive().default(100),
     LOGIN_ACCOUNT_WINDOW_SECONDS: z.coerce
       .number()
       .int()
@@ -167,6 +176,38 @@ export const identityConfigSchema = z
       message:
         "DEVICE_COOKIE_NAME com prefixo __Host-/__Secure- exige COOKIE_SECURE=true",
       path: ["COOKIE_SECURE"],
+    }
+  )
+
+  // Sem Secure o browser descarta o cookie de SameSite=none; em produção o
+  // cookie de sessão sem Secure trafega em claro.
+  .refine(
+    (c) =>
+      c.COOKIE_SECURE ||
+      (c.COOKIE_SAMESITE !== "none" && c.NODE_ENV !== "production"),
+    {
+      message:
+        "COOKIE_SECURE=false só é aceito fora de produção e sem COOKIE_SAMESITE=none",
+      path: ["COOKIE_SECURE"],
+    }
+  )
+  // O mesmo valor nos dois HMAC/pepper: vazar um compromete o outro.
+  .refine((c) => c.CSRF_SECRET !== c.PASSWORD_PEPPER, {
+    message: "CSRF_SECRET deve ser diferente de PASSWORD_PEPPER",
+    path: ["CSRF_SECRET"],
+  })
+
+  // O placeholder do .env.example em produção é segredo público.
+  .refine(
+    (c) =>
+      c.NODE_ENV !== "production" ||
+      ![c.PASSWORD_PEPPER, c.CSRF_SECRET].some((v) =>
+        v?.startsWith("troque-por")
+      ),
+    {
+      message:
+        "PASSWORD_PEPPER/CSRF_SECRET ainda têm o placeholder do .env.example (troque-por…)",
+      path: ["PASSWORD_PEPPER"],
     }
   )
 

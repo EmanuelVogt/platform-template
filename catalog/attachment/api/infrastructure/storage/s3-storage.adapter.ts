@@ -9,10 +9,10 @@ import {
 } from "@aws-sdk/client-s3"
 import { Upload } from "@aws-sdk/lib-storage"
 
-import { StorageUnavailableError } from "./storage-unavailable.error"
+import { StorageUnavailableError } from "../../domain/errors"
 
-import type { ObjectStoragePort } from "./object-storage.port"
-import type { StorageConfig } from "./storage.config"
+import type { StorageConfig } from "../../attachment.config"
+import type { ObjectStoragePort } from "../../domain/ports/object-storage.port"
 import type { Readable } from "node:stream"
 
 /** Rejeita SDK `TimeoutError`/`AbortError` como indisponibilidade do storage. */

@@ -11,14 +11,14 @@ const MODULES_DIR = join(__dirname, "..", "modules")
 // entrada do catálogo carrega as suas na própria cópia deste guard.
 const ALLOWLIST = new Set<string>([])
 
-// Não aceita `.run(` genérico de propósito: `ctx.run(`/`als.run(` não provam
-// transação nenhuma. Nenhum use case depende dessa fresta hoje — ela é um
-// buraco aberto esperando alguém pisar, não uma isenção em uso.
+// Não aceita `.run(` (nem `txManager.run(`) como prova: `ctx.run(`/`als.run(` não
+// provam transação, e `txManager.run` num método sem decorator esconde a tx curta.
+// Quem faz IO externo e abre tx explícita declara `@NonTransactional("motivo")`.
 // `@NonTransactional("motivo")` é a isenção que a entrada declara no próprio
 // use case — o kernel não pode listar caminho de módulo na allowlist acima. Só
 // vale com motivo literal: `@NonTransactional()` continua reprovando.
 const TX_MARKER =
-  /@Transactional\(|@ReadOnly\(|@NonTransactional\(\s*"[^"]+"\s*\)|txManager\.run\(|txm\.run\(/
+  /@Transactional\(|@ReadOnly\(|@NonTransactional\(\s*"[^"]+"\s*\)/
 
 function useCaseFiles(): string[] {
   return listFiles(
@@ -60,11 +60,14 @@ describe("transactional-coverage — todo use case declara participação em tx"
       expect(TX_MARKER.test("await engine.run(input)")).toBe(false)
     })
 
-    it("aceita os quatro marcadores que provam transação", () => {
+    it("recusa txManager.run/txm.run sem decorator", () => {
+      expect(TX_MARKER.test("await this.txManager.run(() => fn())")).toBe(false)
+      expect(TX_MARKER.test("await this.txm.run(() => fn())")).toBe(false)
+    })
+
+    it("aceita os marcadores que provam transação", () => {
       expect(TX_MARKER.test("  @Transactional()")).toBe(true)
       expect(TX_MARKER.test("  @ReadOnly()")).toBe(true)
-      expect(TX_MARKER.test("await this.txManager.run(() => fn())")).toBe(true)
-      expect(TX_MARKER.test("await this.txm.run(() => fn())")).toBe(true)
     })
 
     it("aceita @NonTransactional com motivo e recusa a isenção muda", () => {

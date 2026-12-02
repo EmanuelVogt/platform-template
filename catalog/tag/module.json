@@ -1,6 +1,6 @@
 {
   "name": "tag",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "description": "Central de tags administrativas: CRUD, lixeira/restore/purge e contagem de uso agregada de consumidores registrados.",
   "dependsOn": [{ "name": "identity", "range": ">=3.0.0 <4.0.0" }],
   "apiModule": { "export": "TagModule", "path": "modules/tag/tag.module" },

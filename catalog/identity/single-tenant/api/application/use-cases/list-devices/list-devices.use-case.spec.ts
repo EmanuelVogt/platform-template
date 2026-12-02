@@ -37,6 +37,7 @@ describe("ListDevicesUseCase", () => {
     const clock = { now: () => now }
     const config = {
       SESSION_IDLE_TTL_SECONDS: 100,
+      SESSION_REMEMBER_IDLE_TTL_SECONDS: 150,
       SESSION_ABSOLUTE_TTL_SECONDS: 200,
     } as unknown as IdentityConfig
 
@@ -47,7 +48,7 @@ describe("ListDevicesUseCase", () => {
       config
     ).execute({})
 
-    expect(listActiveByUser).toHaveBeenCalledWith("u-1", now, 100, 200)
+    expect(listActiveByUser).toHaveBeenCalledWith("u-1", now, 100, 150, 200)
     expect(out.devices[0]).toMatchObject({
       id: "d-1",
       current: true,

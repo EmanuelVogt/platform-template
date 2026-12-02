@@ -1,6 +1,6 @@
 {
   "name": "attachment",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "description": "Upload, download e log de acesso de anexos, com perfis de upload genéricos (avatar, access-link-avatar, document, image, multi).",
   "dependsOn": [
     { "name": "identity", "range": ">=3.0.0 <4.0.0" },

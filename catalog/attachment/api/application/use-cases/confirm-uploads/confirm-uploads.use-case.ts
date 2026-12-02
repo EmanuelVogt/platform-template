@@ -6,6 +6,7 @@ import {
 } from "../../../../../shared/infra/storage/object-storage.port"
 import { Traced } from "../../../../../shared/kernel/tracing/traced.decorator"
 import { TransactionManager } from "../../../../../shared/kernel/transactional/transaction-manager"
+import { NonTransactional } from "../../../../../shared/kernel/transactional/transactional.decorator"
 import { UseCase } from "../../../../../shared/kernel/use-case/use-case.decorator"
 import { Attachment } from "../../../domain/attachment.entity"
 import {
@@ -35,6 +36,7 @@ export class ConfirmUploadsUseCase {
     private readonly txManager: TransactionManager
   ) {}
 
+  @NonTransactional("IO no storage fora de tx; a escrita abre tx curta própria")
   @Traced({ name: "attachment.confirmUploads" })
   async execute(input: ConfirmUploadsInput): Promise<void> {
     if (input.ids.length === 0) return

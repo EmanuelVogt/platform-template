@@ -30,6 +30,7 @@ import type { NextFunction, Request, Response } from "express"
 /** Config consumida pelo middleware (cookie + TTLs de sessão) — subset de IdentityConfig. */
 export interface AuthMiddlewareConfig extends CookieConfig {
   SESSION_IDLE_TTL_SECONDS: number
+  SESSION_REMEMBER_IDLE_TTL_SECONDS: number
   SESSION_ABSOLUTE_TTL_SECONDS: number
   SESSION_TOUCH_INTERVAL_SECONDS: number
 }
@@ -87,7 +88,7 @@ export class AuthMiddleware implements NestMiddleware {
       session === null ||
       session.isExpired(
         now,
-        this.cfg.SESSION_IDLE_TTL_SECONDS,
+        this.idleTtlOf(session),
         this.cfg.SESSION_ABSOLUTE_TTL_SECONDS
       )
     ) {
@@ -123,9 +124,15 @@ export class AuthMiddleware implements NestMiddleware {
     )
     if (session.props.lastSeenAt > touchBefore) return
     const nextExpiresAt = new Date(
-      now.getTime() + this.cfg.SESSION_IDLE_TTL_SECONDS * 1000
+      now.getTime() + this.idleTtlOf(session) * 1000
     )
     await this.sessions.touch(session.props.id, now, nextExpiresAt, touchBefore)
+  }
+
+  private idleTtlOf(session: Session): number {
+    return session.props.rememberMe
+      ? this.cfg.SESSION_REMEMBER_IDLE_TTL_SECONDS
+      : this.cfg.SESSION_IDLE_TTL_SECONDS
   }
 
   private async lookup(tokenHash: string): Promise<Session | null> {

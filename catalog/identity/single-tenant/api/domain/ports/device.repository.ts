@@ -22,6 +22,7 @@ export interface DeviceRepository {
     userId: string,
     now: Date,
     idleTtlSeconds: number,
+    rememberIdleTtlSeconds: number,
     absoluteTtlSeconds: number
   ): Promise<DeviceWithActivity[]>
   /** Apaga por id com escopo pelo dono. Cascade derruba as sessões. RowCount. */

@@ -72,6 +72,7 @@ describe("RateLimiterOutageListener", () => {
     })
     const brokenPrimary: RateLimiter = {
       consume: () => Promise.reject(new Error("redis fora")),
+      peek: () => Promise.reject(new Error("redis fora")),
       reset: () => Promise.reject(new Error("redis fora")),
     }
     const limiter = new ResilientRateLimiter(

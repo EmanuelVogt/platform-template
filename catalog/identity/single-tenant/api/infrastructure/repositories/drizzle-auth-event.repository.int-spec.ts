@@ -365,16 +365,16 @@ describe("DrizzleAuthEventRepository (int)", () => {
         generate: vi.fn(),
         hashOf: vi.fn().mockReturnValue("email-hash"),
       }
-      // Primeira chamada = bucket do IP (liberado); a segunda é o bucket
-      // IP+conta, o que este bloco exercita.
+      // O bucket do IP é só lido (peek, liberado); o consumo exercitado aqui
+      // é o do IP+conta.
       const rateLimiter = {
-        consume: vi
+        consume: vi.fn().mockResolvedValue({
+          allowed: rateLimiterAllowed,
+          retryAfterSeconds: 30,
+        }),
+        peek: vi
           .fn()
-          .mockResolvedValueOnce({ allowed: true, retryAfterSeconds: 0 })
-          .mockResolvedValue({
-            allowed: rateLimiterAllowed,
-            retryAfterSeconds: 30,
-          }),
+          .mockResolvedValue({ allowed: true, retryAfterSeconds: 0 }),
         reset: vi.fn().mockResolvedValue(undefined),
       }
       const clock = { now: () => new Date("2026-05-30T00:00:00.000Z") }

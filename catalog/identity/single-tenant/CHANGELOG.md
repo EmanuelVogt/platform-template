@@ -4,6 +4,12 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [3.2.0]
+
+### Changed
+
+- `@RateLimit` and the login throttle no longer pass `critical`: the kernel limiter now falls back to its per-instance window for every key when Redis fails, so no route is unbounded during an outage (before, the 19 non-critical routes, `confirm-email-change` and `validate-email-change` included, failed open). `route-access.parity.spec.ts` now asserts that every unauthenticated auth route is rate-limited. Pair it with the template v6 kernel: on an older kernel every limited route would fail open, and the v6 kernel rejects `critical`. Advisory: ADV-20261202-05.
+
 ## [3.1.4]
 
 ### Fixed

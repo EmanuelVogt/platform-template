@@ -205,8 +205,8 @@ export class IdentityModule implements NestModule {
       global: true,
       // Sem forwardRef: num módulo dinâmico o forwardRef chega cru ao container
       // (addDynamicModules) e gera uma SEGUNDA instância do módulo alvo.
-      // RateLimitModule (@Global) provê RATE_LIMITER = composite resiliente;
-      // o kernel não registra o guard, a ordem com o CSRF é decidida aqui.
+      // RateLimitModule (@Global) provê RATE_LIMITER; o kernel não registra o
+      // guard, a ordem com o CSRF é decidida aqui.
       imports: [RateLimitModule],
       controllers: CONTROLLERS,
       providers: [

@@ -81,9 +81,9 @@ describe("RateLimiterOutageListener", () => {
       silentLoggerFactory
     )
 
-    await limiter.consume("login:acct:a@b.test", 10, 900, { critical: true })
-    await limiter.consume("login:acct:a@b.test", 10, 900, { critical: true })
-    await limiter.consume("login:acct:c@d.test", 10, 900, { critical: true })
+    await limiter.consume("login:acct:a@b.test", 10, 900)
+    await limiter.consume("login:acct:a@b.test", 10, 900)
+    await limiter.consume("login:acct:c@d.test", 10, 900)
 
     expect(t.authEvents.record).toHaveBeenCalledTimes(1)
   })

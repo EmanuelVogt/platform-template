@@ -77,13 +77,12 @@ export class LoginUseCase
 
     // Bucket por conta ANTES do lookup: força bruta distribuída (N IPs, um
     // e-mail) e enumeração caem no mesmo 429, porque nada antes dele depende de
-    // o e-mail existir. `critical` mantém o teto valendo com o Redis fora.
+    // o e-mail existir.
     const accountKey = `login:acct:${email}`
     const account = await this.rateLimiter.consume(
       accountKey,
       this.config.LOGIN_ACCOUNT_MAX_FAILURES,
-      this.config.LOGIN_ACCOUNT_WINDOW_SECONDS,
-      { critical: true }
+      this.config.LOGIN_ACCOUNT_WINDOW_SECONDS
     )
     if (!account.allowed) {
       await this.recordBurst(ctx, email, account.retryAfterSeconds, "account")
@@ -94,8 +93,7 @@ export class LoginUseCase
     const gate = await this.rateLimiter.consume(
       `login:${ctx.ip ?? "noip"}:${email}`,
       LOGIN_RATE_LIMIT,
-      LOGIN_RATE_WINDOW_SECONDS,
-      { critical: true }
+      LOGIN_RATE_WINDOW_SECONDS
     )
     if (!gate.allowed) {
       await this.recordBurst(ctx, email, gate.retryAfterSeconds, "ip")

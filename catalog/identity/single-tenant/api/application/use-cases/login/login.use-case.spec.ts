@@ -204,8 +204,7 @@ describe("LoginUseCase", () => {
         1,
         ACCOUNT_KEY,
         10,
-        900,
-        { critical: true }
+        900
       )
       expect(t.users.findByEmail).not.toHaveBeenCalled()
       expect(t.hasher.verify).not.toHaveBeenCalled()
@@ -313,16 +312,14 @@ describe("LoginUseCase", () => {
       )
     })
 
-    it("o burst por IP é critical — o teto sobrevive à queda do Redis", async () => {
+    it("o burst por IP consome a chave IP+conta com o teto fixo", async () => {
       const t = makeDeps()
       await t.uc.execute({
         email: "ana@example.com",
         password: "ok",
         rememberMe: false,
       })
-      expect(t.rateLimiter.consume).toHaveBeenNthCalledWith(2, IP_KEY, 30, 60, {
-        critical: true,
-      })
+      expect(t.rateLimiter.consume).toHaveBeenNthCalledWith(2, IP_KEY, 30, 60)
     })
   })
 

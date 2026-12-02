@@ -43,7 +43,7 @@ export class LoginController {
   @ApiOperation({ operationId: "login" })
   @Public()
   @Post("login")
-  @RateLimit({ limit: 30, windowSeconds: 60, critical: true })
+  @RateLimit({ limit: 30, windowSeconds: 60 })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: CurrentUserResponseDto })
   async handle(

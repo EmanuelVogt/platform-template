@@ -1,6 +1,6 @@
 import { join } from "node:path"
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { createTestPool } from "../shared/test/int/db"
 
@@ -28,7 +28,12 @@ describe("runMigrations (integração)", () => {
     const run = runMigrations(pool, FOLDER).then(() => {
       done = true
     })
-    await new Promise((r) => setTimeout(r, 300))
+    await vi.waitFor(async () => {
+      const { rowCount } = await pool.query(
+        "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND wait_event = 'advisory'"
+      )
+      expect(rowCount).toBeGreaterThan(0)
+    })
     expect(done).toBe(false)
     await holder.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID])
     holder.release()

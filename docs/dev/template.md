@@ -54,20 +54,11 @@ Conflicts show up as regular `<<<<<<<` markers; resolve them, run `pnpm check` a
 tests, and commit. To jump to a specific version: `copier update --vcs-ref vX.Y.Z`.
 To see what would change without touching the disk: `copier update --pretend --diff`.
 
-### The agent routine (`template-update` skill)
+### The agent routine
 
-`pnpm platform status` prints the installed template version (`_commit`), the latest
-stable `v*` tag on the source (`git ls-remote`, 8s timeout, `--offline` to skip), the
-installed entries from the lock and the pending advisories — `--json` for an agent. The
-`template-behind` session-start hook runs the same check (one `ls-remote` per 24h per
-machine, cached in the OS temp dir) and names the skill when the product is behind.
-
-The skill applies **one tag per cycle** in a worktree: `copier update --vcs-ref <tag>`,
-the conflict rules of the ownership table above (platform path → template side; generated
-files and lockfiles → regenerate, never merge), the `### Child migration steps` of that
-version in [`template-changelog.md`](template-changelog.md), `pnpm install`, the gates,
-one commit. Then the stale entries (`port-module-update`) and the pending advisories, one
-commit each. Push, tag and deploy stay the user's acts.
+The `template-update` skill owns it (one tag per cycle; `pnpm platform status` for the state).
+The conflict rule is the ownership table above: platform path → template side; generated
+files and lockfiles → regenerate. Push, tag and deploy stay the user's acts.
 
 ## Module catalog
 
@@ -77,17 +68,9 @@ entry, README, versioning and the raw-web rule are in
 [`docs/catalog/catalog.md`](../catalog/catalog.md); here is only what the product uses
 day to day.
 
-### Commands (`pnpm platform <cmd>`)
+### Commands
 
-| Command                                                                                                | What it does                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `module add <entry> [--variant v] [--with-deps] [--dry-run] [--force] [--rollback] [--allow-untagged]` | copies the entry into the product, generates the migrations, runs `pnpm contract` and the entry's tests; writes `.platform-modules.lock`                                                                                                                                                                                                                            |
-| `module adopt <entry> [--variant v] [--version x.y.z]`                                                 | records in the lock an entry the product already had before the catalog existed (migration from v0.2) — without copying any file                                                                                                                                                                                                                                    |
-| `module list`                                                                                          | compares the lock version with the catalog HEAD                                                                                                                                                                                                                                                                                                                     |
-| `module update <entry>`                                                                                | copies nothing — prints the instructions of the `port-module-update` skill (porting is an agent's job, not a script's)                                                                                                                                                                                                                                              |
-| `status [--json] [--offline]`                                                                          | template installed vs latest stable tag, entries in the lock, pending advisories — the entry point of the `template-update` skill                                                                                                                                                                                                                                   |
-| `feedback <draft.md> [--submit [--comment <n>]] [--json]`                                              | validates a platform-feedback draft (platform-owned paths only, secret and product-identity scan, version stamp); prints the `gh issue create` command + prefilled URL, or with `--submit` files it upstream (comments on `#<n>` with `--comment`), then deletes the draft and its `.issue.md` and prints the URL — the agent's own act (`platform-feedback` skill) |
-| `--help`, `-h` (or no command)                                                                         | prints the usage with every command and exits 0                                                                                                                                                                                                                                                                                                                     |
+`pnpm platform --help` lists every command.
 
 `module add` also deletes the template-only files (`TEMPLATE_ONLY_FILES` in `apply.mjs`) — guards
 that only hold while no entry is installed, such as `template-kernel-only.spec.ts` (KRN-01) and the
@@ -103,14 +86,7 @@ copied files (with hash) and generated migrations. `apps/api/src/platform-module
 
 ### Advisories
 
-A retroactive fix to an entry is born as `docs/advisories/ADV-YYYYMMDD-NN.md` in the
-template repository (frontmatter with id, type, affected entry, version range, severity
-and detection command, plus the reference to the entry's `CHANGELOG.md`). The product
-receives the file via `copier update`; a session-start hook cross-checks the lock against
-the affected version range and warns which advisories have not been applied yet — ledger
-in `docs/advisories/APPLIED.md`, also never rewritten by hand. Rule of the template
-repository: **a fix in `catalog/**` without a corresponding advisory is not accepted\*\* (the
-platform's commit-msg hook).
+Format, ledger (`docs/advisories/APPLIED.md`) and detection: [`docs/advisories/README.md`](../advisories/README.md).
 
 ### Porting an entry update
 
@@ -126,8 +102,7 @@ the command), renders a kernel-only product in a throwaway directory, installs e
 in topological order and runs the tests; it is the catalog's pre-tag gate (minutes — it is
 not a commit hook). It simulates the kernel at the latest `## vX.Y.Z` of
 `docs/dev/template-changelog.md`; a product always reads the catalog at its own kernel tag,
-so this run is the proof every entry installs on that kernel (AD-033 superseded: no
-per-entry kernel range). Run the gate before the tag, not after: `v2.0.0` was cut without it and
+so this run is the proof every entry installs on that kernel. Run the gate before the tag, not after: `v2.0.0` was cut without it and
 shipped entries no 2.x child could install (issue #9).
 
 ### Recipe: `/docs` protected by login
@@ -142,7 +117,7 @@ module. A product that needs the login back:
 3. Covers the behavior with a product-owned e2e test — the template no longer ships an
    authenticated `/docs` test.
 
-## Migrations (AD-015)
+## Migrations
 
 - Kernel: `apps/api/drizzle/migrations/0000_kernel_baseline.sql` (+ snapshot) and
   `0001_kernel_outbox_notify.sql`; `NNNN_kernel_<slug>` numbering continues from there.

@@ -11,27 +11,11 @@ repository's public face — [`.github/README.md`](.github/README.md), `.github/
 `LICENSE`; the generated product gets its own `README.md` and `AGENTS.md`/`CLAUDE.md` and
 decides its own license.
 
-## Generating a product
-
-The step-by-step for template consumers is in the [README](.github/README.md). The
-repository is public: `copier` and `module add` clone over HTTPS, no SSH key needed.
+Generating a product: see the [README](.github/README.md). Publishing a version: the
+`template-release` skill.
 
 Supported dev platforms: macOS, Linux, WSL2 on Windows. Native Windows is not supported —
 `scripts/sync-agent-skills.mjs` mirrors the agent skills via symlinks.
-
-```
-pipx install copier              # or uv tool install copier
-copier copy --trust gh:EmanuelVogt/platform-template ./my-product
-```
-
-## Publishing a version
-
-Every change products should receive becomes a semver tag. Write the version's section at
-the top of `docs/dev/template-changelog.md`, then run `pnpm platform release --push`: it runs
-the preflight, pushes `main` and dispatches `template-release.yml` for that commit. The tag is cut by
-`template-release.yml` after the full gate — never locally — and the same job publishes the GitHub
-Release, taking that version's changelog section as its notes. The product updates with
-`copier update` (see `docs/dev/template.md`).
 
 ## Testing the template
 

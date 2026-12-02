@@ -72,7 +72,7 @@ test("docker-compose.yml api service: host mapping and container port agree", ()
   const compose = read("docker-compose.yml")
   const apiBlock = compose.slice(compose.indexOf("\n  api:"))
   const match = apiBlock.match(
-    /ports:\s*\n\s*- "\$\{API_HOST_PORT:-(\d+)\}:(\d+)"/
+    /ports:\s*\n\s*- "127\.0\.0\.1:\$\{API_HOST_PORT:-(\d+)\}:(\d+)"/
   )
   assert.ok(match, "docker-compose.yml: api service port mapping not found")
   const [, hostPort, containerPort] = match

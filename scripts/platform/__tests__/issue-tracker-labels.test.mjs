@@ -34,7 +34,7 @@ test("BRAND-03 — the area-label placeholder is discovered with `gh label list`
 
 test("BRAND-03 — the area-label rule stays a closed list, with an explicit no-fit escape hatch", () => {
   const text = content()
-  assert.match(text, /Three axes, all closed lists/)
+  assert.match(text, /Closed lists/)
   assert.match(text, /\*\*Area\*\* \(one per issue, closed list\)/)
   assert.match(text, /None fits → issue with no area label/)
 })

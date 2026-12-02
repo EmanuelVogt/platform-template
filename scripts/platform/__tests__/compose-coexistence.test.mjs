@@ -18,8 +18,8 @@ test("every host port in docker-compose.yml is overridable from the root .env", 
     ([, mapping]) => mapping
   )
   assert.deepEqual(mappings, [
-    "${POSTGRES_HOST_PORT:-5432}:5432",
-    "${REDIS_HOST_PORT:-6379}:6379",
-    "${API_HOST_PORT:-3000}:3000",
+    "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432",
+    "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379",
+    "127.0.0.1:${API_HOST_PORT:-3000}:3000",
   ])
 })

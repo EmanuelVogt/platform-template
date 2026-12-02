@@ -1,7 +1,7 @@
 {
   "totals": {
     "files": 338,
-    "sites": 2159
+    "sites": 2157
   },
   "files": [
     {
@@ -42,12 +42,10 @@
     {
       "file": "apps/api/src/docs/docs.spec.ts",
       "titles": [
-        "produção sem DOCS_ENABLED → não monta",
-        "produção com DOCS_ENABLED=true → monta",
-        "não-produção sem DOCS_ENABLED → monta",
-        "não-produção com DOCS_ENABLED=true → monta"
+        "DOCS_ENABLED=false → não monta",
+        "DOCS_ENABLED=true → monta"
       ],
-      "count": 4
+      "count": 2
     },
     {
       "file": "apps/api/src/modules/module-boundaries.spec.ts",

@@ -75,7 +75,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   Session (cookie, not JWT), CSRF, rate limiting and the permission catalog live in the policy-providing entry.
 - **Idempotency.** `Idempotency-Key` is optional (absent → no dedupe; a domain constraint guards duplicates) and the
   **only** header accepted as caller input: the same key and payload replay the stored response, a reused key with a
-  different payload is rejected, a stored server failure (5xx, 429) is retryable, and so is an `in_progress` row orphaned by a crash (reclaimed after 5 minutes). Never on GET or a pure-overwrite PUT.
+  different payload is rejected, a stored server failure (5xx, 429) is retryable, and so is an `in_progress` row orphaned by a crash (reclaimed once older than the server `requestTimeout` plus 5 minutes, which is the ceiling for one request). Never on GET or a pure-overwrite PUT.
 - **Contract.** Schemas in `api/contracts/` yield DTOs (`createZodDto`) and use-case types (`z.infer`). One document
   (`openapi-config.ts`) serves `/docs` and the export; `@Public` routes get `security: []`. Transport headers
   (`Origin`, `X-CSRF-Token`, `X-Correlation-Id`) are **never** operation parameters — the api-client interceptor adds

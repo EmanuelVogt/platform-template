@@ -10,6 +10,7 @@ import { bootstrapProduct } from "./bootstrap.product"
 import { mountDocs, shouldMountDocs } from "./docs/docs"
 import { buildOpenApiDocument } from "./openapi/openapi-config"
 import { env } from "./shared/config/env"
+import { HTTP_REQUEST_TIMEOUT_MS } from "./shared/config/http-limits"
 import { RequestContext } from "./shared/kernel/context/request-context"
 import { createRequestContextMiddleware } from "./shared/kernel/context/request-context.middleware"
 import { LoggerFactory } from "./shared/kernel/logging/logger.factory"
@@ -57,7 +58,7 @@ export async function createApp(): Promise<INestApplication> {
   const server = app.getHttpServer() as {
     requestTimeout: number
   }
-  server.requestTimeout = 30 * 60 * 1000
+  server.requestTimeout = HTTP_REQUEST_TIMEOUT_MS
 
   // Popula o RequestContext (ALS) antes de qualquer handler.
   app.use(createRequestContextMiddleware(app.get(RequestContext)))

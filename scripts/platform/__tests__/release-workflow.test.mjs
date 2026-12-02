@@ -25,7 +25,7 @@ test("dispatch-only: template-release.yml dispara por workflow_dispatch com inpu
 
 test("uma release por vez: concurrency release enfileira, nunca cancela", () => {
   const { concurrency } = readWorkflow()
-  assert.equal(concurrency.group, "release")
+  assert.equal(concurrency.group, "template-release")
   assert.equal(concurrency["cancel-in-progress"], false)
 })
 

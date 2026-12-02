@@ -196,8 +196,8 @@ and no floor, so the inner loop does not depend on Docker.
 
 ## CI
 
-`.github/workflows/ci.yml` runs the same commands as the pre-push gate, split into independent
-jobs so one red job never masks another: `quality`, `test-unit`, a `contract` job (fails on a dirty
+`full-suite.yml` (called by `ci.yml`) runs the same commands as the pre-push gate, split into
+independent jobs so one red job never masks another: `quality`, `test-unit`, a `contract` job (fails on a dirty
 `openapi.json`) and the Docker-bound `test-coverage` (carries int and e2e, declares its own
 services). `turbo.json` stays free of any `test*` task (AD-028) — tests run outside Turbo.
 

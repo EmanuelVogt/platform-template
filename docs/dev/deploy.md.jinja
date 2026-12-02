@@ -123,7 +123,7 @@ fast-forwarded to it by `pnpm release`. Images are built once and promoted, neve
 | Stage | Trigger | Runs | Produces |
 | --- | --- | --- | --- |
 | pre-push | `git push` | migrations journal → typecheck → lint → harness | blocks the push |
-| `ci.yml` | PR, push `develop` | `pnpm test`; on push `develop`: build both images | `:sha-<commit>` + `:staging`, staging redeploy |
+| `ci.yml` | PR, push `develop` | full suite (lint, typecheck, contract, tests); on push `develop`: build both images | `:sha-<commit>` + `:staging`, staging redeploy |
 | `release.yml` | push `production`, `workflow_dispatch` | `full-suite.yml` (lint, typecheck, builds, contract check, `pnpm test`, coverage, e2e) | tag `vX.Y.Z` (git-cliff), same digest retagged `:vX.Y.Z` + `:production`, production redeploy, GitHub Release, `CHANGELOG.md` commit on `develop` |
 
 `pnpm release` (`scripts/promote.mjs`) previews the commits and the bumped version, then

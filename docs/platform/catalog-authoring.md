@@ -84,7 +84,7 @@ it first; this file covers the rest, for whoever works inside this repository.
   commit's message must carry the trailer `Advisory: none — <reason>`; otherwise it fails
   (exit 1) with the rule printed. Two triggers, one module: the lefthook **commit-msg** hook in
   `lefthook-local.yml` (local commit, staged files) and the `gates` job of
-  `.github/workflows/ci.yml`, which calls
+  `.github/workflows/template-ci.yml`, which calls
   `--range <base>..<head>` and judges **each commit of the PR by its own message** — a trailer
   in the last commit does not exempt the previous ones.
 - **`pnpm catalog:check [entry…]`** (`scripts/platform/catalog-check.mjs`) is not a git hook

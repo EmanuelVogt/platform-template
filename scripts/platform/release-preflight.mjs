@@ -146,6 +146,18 @@ export async function runPreflight({
 
   const tagCheck = exec("git", ["tag", "-l", `v${version}`], { cwd: repoRoot })
   if (tagCheck.stdout.trim().length > 0) {
+    const tagged = exec("git", ["rev-list", "-n", "1", `v${version}`], {
+      cwd: repoRoot,
+    }).stdout.trim()
+    const head = exec("git", ["rev-parse", "HEAD"], {
+      cwd: repoRoot,
+    }).stdout.trim()
+    if (tagged.length > 0 && tagged === head) {
+      log(
+        `release-preflight — OK: v${version} já aponta para este commit; retomando uma release pela metade`
+      )
+      return EXIT_CODES.OK
+    }
     log(
       `release-preflight — a tag "v${version}" já existe (nada novo para liberar)`
     )

@@ -31,6 +31,7 @@ const auditText = (text, overrides = {}) =>
 test("os stems vêm do `_exclude` em tempo de execução, nunca escritos à mão", () => {
   assert.deepEqual([...excludedWorkflowStems()].sort(), [
     "format",
+    "template-ci",
     "template-release",
   ])
   const withoutRelease = readExcludes().filter(
@@ -38,7 +39,7 @@ test("os stems vêm do `_exclude` em tempo de execução, nunca escritos à mão
   )
   assert.deepEqual(
     [...excludedWorkflowStems(withoutRelease)],
-    ["format"],
+    ["template-ci", "format"],
     "tirar a entrada do `_exclude` tem de tirar o stem — senão a lista está embutida (AUD-08)"
   )
   assert.deepEqual(

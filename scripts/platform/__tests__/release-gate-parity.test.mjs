@@ -4,6 +4,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { parse as parseYaml } from "yaml"
+import { discoverEntries } from "../lib/entries.mjs"
 
 // GT10 — a v2.4.0 saiu com um defeito que só afetava `web_stack=next` enquanto a
 // própria corrida de release reportava 8/8 verde: o template-release.yml nunca rodava
@@ -32,6 +33,10 @@ import { parse as parseYaml } from "yaml"
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.join(TESTS_DIR, "../../..")
 const CI_PATH = path.join(ROOT_DIR, ".github/workflows/ci.yml")
+const TEMPLATE_CI_PATH = path.join(
+  ROOT_DIR,
+  ".github/workflows/template-ci.yml"
+)
 const FULL_SUITE_PATH = path.join(ROOT_DIR, ".github/workflows/full-suite.yml")
 const RELEASE_PATH = path.join(
   ROOT_DIR,
@@ -134,9 +139,41 @@ function findMissingMatrixDimensions(ciJobs, releaseJobs) {
 const ciWorkflow = readWorkflow(CI_PATH)
 const ci = {
   ...ciWorkflow,
-  jobs: { ...readWorkflow(FULL_SUITE_PATH).jobs, ...ciWorkflow.jobs },
+  jobs: {
+    ...readWorkflow(FULL_SUITE_PATH).jobs,
+    ...ciWorkflow.jobs,
+    ...readWorkflow(TEMPLATE_CI_PATH).jobs,
+  },
 }
 const release = readWorkflow(RELEASE_PATH)
+
+test("C8: a matriz `entry` do ci e do release é exatamente o conjunto de entradas de catalog/", () => {
+  const discovered = discoverEntries(path.join(ROOT_DIR, "catalog"))
+    .map(
+      (dir) =>
+        JSON.parse(readFileSync(path.join(dir, "module.json"), "utf8")).name
+    )
+    .filter((name, index, all) => all.indexOf(name) === index)
+    .sort()
+  for (const [label, jobs] of [
+    ["template-ci.yml", ci.jobs],
+    ["template-release.yml", release.jobs],
+  ]) {
+    assert.deepEqual(
+      [...jobs.catalog.strategy.matrix.entry].sort(),
+      discovered,
+      `${label}: matriz entry diverge de catalog/`
+    )
+    assert.ok(
+      jobs["catalog-all"],
+      `${label}: falta a perna que instala todas as entradas juntas`
+    )
+    const run = jobs["catalog-all"].steps.map((step) => step.run ?? "").join()
+    for (const name of discovered) {
+      assert.match(run, new RegExp(`\\b${name}\\b`), `${label}: ${name}`)
+    }
+  }
+})
 
 test("GT10: a premissa do guard continua válida — há job de matriz com web_stack no ci.yml e `tag` gateia jobs no template-release.yml", () => {
   const withWebStack = Object.keys(ci.jobs).filter((name) =>

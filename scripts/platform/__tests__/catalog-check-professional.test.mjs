@@ -143,9 +143,12 @@ test("runCatalogCheck(identity) contra o catálogo real: module add só para o f
 // Nada assertava `matrix.entry` antes deste teste — só `matrix.web_stack`
 // (catalog-check.test.mjs:906-937) — então perder uma entrada da lista aqui
 // não quebrava nada sozinho.
-test("ci.yml carrega professional na matriz entry: do job catalog (IDENT-02)", () => {
+test("template-ci.yml carrega professional na matriz entry: do job catalog (IDENT-02)", () => {
   const workflow = parseYaml(
-    readFileSync(path.join(repoRoot, ".github", "workflows", "ci.yml"), "utf8")
+    readFileSync(
+      path.join(repoRoot, ".github", "workflows", "template-ci.yml"),
+      "utf8"
+    )
   )
 
   const catalogJob = workflow.jobs.catalog

@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-node-access -- inspeciona a árvore de elementos React, não o DOM */
 import { render, screen } from "@testing-library/react"
 import Script from "next/script"
 import { afterEach, describe, expect, it, vi } from "vitest"

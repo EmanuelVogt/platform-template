@@ -1,6 +1,6 @@
 /// <reference types="vite/types/importMeta.d.ts" />
 import { composeStories, setProjectAnnotations } from "@storybook/react"
-import { describe, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import preview from "../../../.storybook/preview"
 
@@ -28,6 +28,8 @@ describe("design proposals", () => {
   useMswServer()
 
   it.each(proposals)("renders %s", async (_name, Story) => {
-    await renderStory(Story)
+    const { container } = await renderStory(Story)
+
+    expect(container).not.toBeEmptyDOMElement()
   })
 })

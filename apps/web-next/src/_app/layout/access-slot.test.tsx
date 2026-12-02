@@ -1,15 +1,9 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import { ROUTES } from "@/shared/config/routes"
 
 import { AccessGuard, resolveRouteAccess } from "./access-slot"
-
-const mockUsePathname = vi.fn()
-
-vi.mock("next/navigation", () => ({
-  usePathname: () => mockUsePathname(),
-}))
 
 describe("resolveRouteAccess", () => {
   it("retorna a entrada declarada para uma rota pública conhecida", () => {
@@ -24,8 +18,7 @@ describe("resolveRouteAccess", () => {
 })
 
 describe("AccessGuard", () => {
-  it("renderiza os children (no-op) para a rota atual", () => {
-    mockUsePathname.mockReturnValue(ROUTES.HOME)
+  it("renderiza os children (no-op)", () => {
     render(
       <AccessGuard>
         <span>conteúdo protegido</span>

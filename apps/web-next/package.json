@@ -25,7 +25,7 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
-    "@next/eslint-plugin-next": "^15.5.23",
+    "@next/eslint-plugin-next": "^16.3.2",
     "@storybook/addon-docs": "10.6.7",
     "@storybook/nextjs-vite": "10.6.7",
     "@storybook/react": "10.6.7",

@@ -56,7 +56,7 @@ describe("stories smoke", () => {
   it.each(composedStories)("renders %s", async (_name, Story) => {
     const { container } = await renderStory(Story)
 
-    expect(container.textContent).not.toBe("")
+    expect(container).not.toBeEmptyDOMElement()
   })
 
   it.each([
@@ -85,7 +85,7 @@ describe("stories smoke", () => {
 
     await renderStory(Story)
 
-    expect((await screen.findByText("served by msw")).textContent).toBe(
+    expect(await screen.findByText("served by msw")).toHaveTextContent(
       "served by msw"
     )
   })

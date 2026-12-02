@@ -140,13 +140,13 @@ leaks stack, SQL or paths; the `correlationId` is shown in support and toast sur
 - **Bootstrap.** `src/_app/config/api-client.ts` exposes `setupApiClient` (the body of the Vite
   `configureApiClient`) and `src/_app/config/query-client.ts` the `QueryClient` with the same
   defaults. `src/_app/providers/app-providers.tsx` (`"use client"`) calls `setupApiClient` once
-  at module scope and mounts `QueryClientProvider` + `CrossTabLogout`. Env is parsed from
+  at module scope (a 401 clears the cache and hard-navigates to login unless `registerUnauthorizedExemption` exempts it) and mounts `QueryClientProvider` + `CrossTabLogout`. Env is parsed from
   `process.env` (`NEXT_PUBLIC_API_URL`) with Zod in `shared/config/env.ts`, failing fast at boot.
   `next.config.ts`: `output: "standalone"`, `reactStrictMode: true`.
 - **Access control.** Same single source, `shared/config/route-access.ts`: a `ROUTE_ACCESS`
   table keyed by `RoutePath`. `AccessGuard` (`src/_app/layout/access-slot.tsx`, `"use client"`)
   wraps `children` in `src/_app/layout/root-layout.tsx` (`AppProviders → ProductShell →
-  AccessGuard → children`) and reads the route via `usePathname()`. There is no `staticData` or
+  AccessGuard → children`) (a no-op the identity entry replaces). There is no `staticData` or
   module augmentation in the App Router, so a route missing from the table is not a typecheck
   error: `resolveRouteAccess(pathname)` returns `{ kind: "authenticated" }` for an unknown path
   — **fail-closed**, matching AD-017. `can(user, key)` / `useCan()` and nav follow the Vite
@@ -207,7 +207,7 @@ leaks stack, SQL or paths; the `correlationId` is shown in support and toast sur
 1. A layer imports only from layers below it: `app → pages → widgets → features → entities → shared`.
 2. A slice never imports a sibling slice; shared code moves up or down.
 3. Deep import from the defining file; aggregating `index` barrels are forbidden.
-4. `@platform/api-client` only in `entities/<resource>/api/`; exception: the transport client in `app/`.
+4. `@platform/api-client/hooks/*` only in `entities/<resource>/api/`; `/client` only in `app/`. Gate: lint `no-restricted-imports`.
 5. Server state = TanStack Query; never duplicated in `useState` or a global store.
 6. Forms: `useForm` + `zodResolver` with the api-client schema when the form shape equals the body.
 7. A mutation invalidates queries through the entity's query keys.
@@ -216,7 +216,7 @@ leaks stack, SQL or paths; the `correlationId` is shown in support and toast sur
 10. Never edit `generated/`; regenerate with `pnpm contract`.
 11. Env is parsed with Zod in `shared/config/env.ts`, failing fast at boot.
 12. Code splitting per page.
-13. api-client imports by symbol (`/hooks/*`, `/zod/*`, `/models/*`), never from the package root.
+13. api-client imports by symbol (`/hooks/*`, `/zod/*`, `/models/*`), the package root does not exist. Gate: lint `no-restricted-imports`.
 14. Transport headers belong to the api-client interceptor; `Idempotency-Key` is the caller's, per operation.
 15. Lint: `import-x` + `unused-imports` + `boundaries` — layer direction and sibling slice are lint errors; `*.keys.ts` is the declared exception; no-barrel is review.
 16. Router = TanStack Router with routes in `app/router/` (Vite) or the Next App Router with `app/` re-exporting `src/_pages/` (Next).

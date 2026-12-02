@@ -2,6 +2,8 @@ import nextPlugin from "@next/eslint-plugin-next"
 import boundaries from "eslint-plugin-boundaries"
 import tseslint from "typescript-eslint"
 
+import { apiClientBoundary } from "./api-client-boundary.js"
+
 function allowTypes(...types) {
   return types.map((type) => ({ to: { element: { type } } }))
 }
@@ -48,7 +50,7 @@ export const fsdNextConfig = tseslint.config(
         {
           default: "disallow",
           message:
-            "FSD: {{ from.type }} não pode importar {{ to.type }} daqui (camada acima ou slice irmão) — docs/front/front-arch.md, Regras de Ouro 1-2",
+            "FSD: {{ from.type }} não pode importar {{ to.type }} daqui (camada acima ou slice irmão) — frontend-architecture handbook, Golden Rules 1-2",
           policies: [
             { from: fromType("app"), allow: allowTypes("_app", "_pages") },
             {
@@ -91,10 +93,8 @@ export const fsdNextConfig = tseslint.config(
       ],
     },
   },
-  // `flatConfig.coreWebVitals` já embute as regras de `recommended` (spread
-  // interno no pacote) — `configs["core-web-vitals"]` é a variante legada
-  // eslintrc (usa `extends` de string), incompatível com tseslint.config().
-  nextPlugin.flatConfig.coreWebVitals
+  ...apiClientBoundary(["app/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"]),
+  nextPlugin.configs["core-web-vitals"]
 )
 
 export default fsdNextConfig

@@ -1,7 +1,5 @@
 "use client"
 
-import { usePathname } from "next/navigation"
-
 import { ROUTE_ACCESS } from "@/shared/config/route-access"
 import type { RouteAccess } from "@/shared/config/route-access.types"
 import type { RoutePath } from "@/shared/config/routes"
@@ -17,10 +15,7 @@ export function resolveRouteAccess(pathname: string): RouteAccess {
   return { kind: "authenticated" }
 }
 
-// No-op: só lê o acesso declarado da rota atual. A recipe do módulo de
-// identidade substitui este arquivo pelo guard real.
+// No-op: a recipe do módulo de identidade substitui este arquivo pelo guard real.
 export function AccessGuard({ children }: { children: ReactNode }) {
-  const pathname = usePathname()
-  resolveRouteAccess(pathname)
   return <>{children}</>
 }

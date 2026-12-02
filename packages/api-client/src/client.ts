@@ -116,6 +116,18 @@ instance.interceptors.response.use(
   }
 )
 
+let onUnauthorizedHandler: ConfigureClientOptions["onUnauthorized"]
+
+instance.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      onUnauthorizedHandler?.({ url: error.config?.url })
+    }
+    return Promise.reject(error)
+  }
+)
+
 export type ConfigureClientOptions = {
   baseURL: string
   /** Chamado em todo 401. Recebe a `url` da request que falhou para o caller
@@ -129,23 +141,12 @@ export type ConfigureClientOptions = {
 
 /**
  * Configura o client em runtime (chamado no bootstrap do front).
- * Define a baseURL e instala o interceptor de 401 → callback (limpa cache/redireciona).
+ * Define a baseURL e o callback de 401 (limpa cache/redireciona).
  */
 export function configureClient(options: ConfigureClientOptions): void {
   instance.defaults.baseURL = options.baseURL
   csrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME
-  const onUnauthorized = options.onUnauthorized
-  if (onUnauthorized) {
-    instance.interceptors.response.use(
-      (response) => response,
-      (error: unknown) => {
-        if (axios.isAxiosError(error) && error.response?.status === 401) {
-          onUnauthorized({ url: error.config?.url })
-        }
-        return Promise.reject(error)
-      }
-    )
-  }
+  onUnauthorizedHandler = options.onUnauthorized
 }
 
 /**

@@ -1,6 +1,7 @@
 import { join } from "node:path"
 
 import { loadDotenvForDev } from "../shared/config/load-dotenv"
+import { dedicatedConfig } from "../shared/infra/database/connection-config"
 import { createPool } from "../shared/infra/database/drizzle.provider"
 
 import { runMigrations } from "./run-migrations"
@@ -15,7 +16,7 @@ async function main(): Promise<void> {
   loadDotenvForDev()
   const pool = createPool()
   try {
-    await runMigrations(pool, MIGRATIONS_FOLDER)
+    await runMigrations(pool, MIGRATIONS_FOLDER, dedicatedConfig("migrate"))
     console.info("[migrate] migrations aplicadas")
   } finally {
     await pool.end()

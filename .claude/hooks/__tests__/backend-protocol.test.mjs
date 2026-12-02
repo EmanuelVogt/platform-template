@@ -239,7 +239,7 @@ test("cross-module-deep-import blocks a deep import, allows facades", () => {
     'import { R } from "src/modules/other/domain/entities/r"\n'
   )
   assert.equal(bad.code, 2)
-  assert.match(bad.stderr, /cross-module-deep-import \(Golden Rule 5, 30\)/)
+  assert.match(bad.stderr, /cross-module-deep-import \(Golden Rule 2\)/)
   assert.equal(
     writeRule(file, 'import { F } from "src/modules/other/api/facades/f"\n')
       .code,
@@ -283,7 +283,7 @@ test("root-connection blocks DRIZZLE, allows DrizzleExecutor type", () => {
 test("console blocks console.log", () => {
   const bad = writeRule(modFile("application/a.ts"), "console.log(1)\n")
   assert.equal(bad.code, 2)
-  assert.match(bad.stderr, /console \(Golden Rule 19\)/)
+  assert.match(bad.stderr, /console \(Golden Rule 7\)/)
   assert.equal(
     writeRule(modFile("application/a.ts"), "// console.log(1)\n").code,
     0

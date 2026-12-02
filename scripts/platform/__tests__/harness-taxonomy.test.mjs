@@ -14,7 +14,7 @@ const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), "utf8")
 // unrelated to any pilot's domain — same exemption `audience-contract.mjs`
 // gives the skills tree. The template-owned P0 sites are the agent-harness
 // skill (docs/agents/harness.md's replacement, plan-02 T3).
-const TAXONOMY_FILES = [".agents/skills/agent-harness/SKILL.md"]
+const TAXONOMY_FILES = [".agents/skills/ca-full-cycle/SKILL.md"]
 
 test("no P0-taxonomy site names booking/availability domain rules", () => {
   for (const rel of TAXONOMY_FILES) {

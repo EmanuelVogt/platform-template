@@ -287,7 +287,7 @@ const RULES = {
   },
   cross: {
     id: "cross-module-deep-import",
-    ref: "Golden Rule 5, 30",
+    ref: "Golden Rule 2",
     fix: "another module is reached only through its api/facades or api/events",
   },
   shared: {
@@ -302,17 +302,17 @@ const RULES = {
   },
   console: {
     id: "console",
-    ref: "Golden Rule 19",
+    ref: "Golden Rule 7",
     fix: "use the injected pino logger, not console",
   },
   emit: {
     id: "direct-emit",
-    ref: "Golden Rule 13",
+    ref: "Golden Rule 5",
     fix: "publish through OutboxPublisher.publish inside @Transactional; listen with OnEvent",
   },
   result: {
     id: "result-either",
-    ref: "Golden Rule 25",
+    ref: "Golden Rule 8",
     fix: "throw a DomainError; no Result/Either types",
   },
   forward: {
@@ -322,7 +322,7 @@ const RULES = {
   },
   repoTx: {
     id: "repository-tx-param",
-    ref: "Golden Rule 18",
+    ref: "Golden Rule 6",
     fix: "repositories take no tx parameter; they use the injected TransactionManager",
   },
   useCaseTx: {

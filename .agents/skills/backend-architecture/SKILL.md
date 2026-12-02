@@ -1,6 +1,6 @@
 ---
 name: backend-architecture
-description: Backend architecture handbook for apps/api — module anatomy, layer boundaries, HTTP edge, transactions, outbox and the conformance specs that enforce them. Use when writing or reviewing apps/api code, deciding where logic belongs (domain/application/infrastructure/api), wiring a use case, event, transaction or migration, or checking a change against the Golden Rules.
+description: Backend handbook for apps/api: module anatomy, layer boundaries, HTTP edge, transactions, outbox, conformance specs, Golden Rules. Use when writing or reviewing apps/api code or deciding where backend logic belongs.
 ---
 
 # Backend architecture
@@ -171,35 +171,14 @@ specs of this table when an agent that edited `apps/api/src` stops, and keeps it
 
 ## Golden Rules
 
-1. A controller only receives input, calls the use case and returns a DTO.
-2. A use case never returns an entity — always a DTO via view/mapper. Holds for facades too.
-3. A repository never returns a raw row — always an entity via the persistence mapper.
-4. `domain/` imports no NestJS, Drizzle, Zod, `RequestContext` or logger — only itself and `shared/kernel`.
-5. Modules talk only via facade or event — never a foreign repository, use case, port or **table**; even a read-only read of a foreign schema goes through the owner's facade. Exception: code outside `src/modules/`.
-6. Every route: `@ApiTags`, unique `operationId`; `/v1` comes from boot.
-7. Zod is the source of truth of the HTTP contract.
-8. The frontend never writes an HTTP client — `@platform/api-client`.
-9. A view or mapper transforms; it never decides a rule.
-10. **Default = facade.** An event only with ≥ 2 consumers or legitimate decoupling.
-11. Events are past facts (`invoice.paid`).
-12. Event contracts: existing fields immutable; only add optional fields; bump `EVENT_VERSION` when incompatible.
-13. An event leaves via `OutboxPublisher.publish` inside `@Transactional`; direct `EventEmitter.emit` is **forbidden** — the kernel dispatcher is the only emitter.
-14. Event payloads are serializable (no `Date`, no class instances).
-15. Transactional handler: `markIfNew` first, inside `@Transactional`. IO handler: `wasProcessed` → IO → `markIfNew`, no tx.
-16. A mutating route with an external effect or aggregate creation = `@Idempotent`.
-17. `@Transactional` on multi-repository writes. External IO **never** inside the transaction — `onCommit` or an event.
-18. A repository takes no `tx` in its signature. It reads from `TransactionManager`.
-19. Logger via `LoggerFactory.forModule`. `console.*` is forbidden (lint error; only a declared CLI script).
-20. `RequestContext` over ALS. Never in a signature.
-21. `application/` depends on ports. `infrastructure/` implements them.
-22. Cross-module: facade (point fact), BFF (detail), MV/view + ADR (aggregate), facade aggregator (listing).
-23. Structural decision or exception: an AD entry in `.ca-plans/DECISIONS.md` (`domain-modeling` skill).
-24. `RequestContext` provides the actor, `correlationId` and `tenantId`. Never in a signature.
-25. `throw` is the only error path. No `Result<T>`/`Either`.
-26. `eventId` is a ULID. `traceparent` travels in the outbox envelope.
-27. One Postgres schema per module (`pgSchema('<module>')`). No cross-schema join without an ADR.
-28. `@Idempotent` is backed by the `_kernel` store: `(scope, key)` key, request hash, response snapshot, status, expiry.
-29. Entities are immutable: a transition returns a new instance; `Props` are `readonly` and frozen (shallow, on purpose).
-30. A facade re-exports every type it returns; a consumer never deep-imports another module, not even for a type.
-31. A new table enters the aggregator `src/db/schema.ts` in the same commit.
-32. Never a second pool connection inside a transaction: root only via `outsideTransaction()` outside one; `requires_new` or post-commit inside.
+Each rule names its gate; the sections above carry the rest.
+
+1. A controller only receives input, calls the use case and returns a DTO; a use case never returns an entity; a repository never returns a raw row. Gate: review.
+2. Modules talk only through a facade or event, never a foreign repository, use case, port or table; a facade re-exports every type it returns. Gate: `module-boundaries` spec, hook.
+3. One Postgres schema per module; a new table enters `src/db/schema.ts` in the same commit. Gate: `schema-completeness` spec.
+4. `domain/` imports no NestJS, Drizzle, Zod, `RequestContext` or logger. Gate: hook, lint.
+5. An event leaves only via `OutboxPublisher.publish` inside `@Transactional`; never `EventEmitter.emit`. Gate: hook.
+6. `@Transactional` on multi-repository writes; external IO and a second pool connection never inside the transaction; a repository takes no `tx` parameter. Gate: `transactional-coverage` spec, hook.
+7. Logger via `LoggerFactory.forModule`; no `console.*`. Gate: lint, hook.
+8. `throw` is the only error path; no `Result<T>`/`Either`. Gate: hook.
+9. A mutating route with an external effect or aggregate creation is `@Idempotent`. Gate: review.

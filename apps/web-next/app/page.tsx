@@ -1,1 +1,1 @@
-export { default, metadata } from "@/_pages/home/ui/home-page"
+export { default } from "@/_pages/home/ui/index-redirect"

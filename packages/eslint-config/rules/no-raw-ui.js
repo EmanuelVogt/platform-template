@@ -3,6 +3,7 @@ import path from "node:path"
 
 const RAW_ELEMENTS = new Set(["button", "input", "select", "textarea"])
 const EXEMPT_ATTRIBUTES = new Set(["href", "to"])
+const LINK_TARGET_SUFFIX = /Href$/
 const NON_COMPONENT_FILE = /\.(stories|test|spec)\.tsx$/
 const LITERAL_COLOR =
   /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:rgb|rgba|hsl|hsla)\(/i
@@ -16,12 +17,39 @@ function kitHasComponent(kitDir) {
   )
 }
 
-function insideExemptAttribute(ancestors) {
-  return ancestors.some(
-    (ancestor) =>
-      ancestor.type === "JSXAttribute" &&
-      ancestor.name.type === "JSXIdentifier" &&
-      EXEMPT_ATTRIBUTES.has(ancestor.name.name)
+function isLinkTarget(name) {
+  return EXEMPT_ATTRIBUTES.has(name) || LINK_TARGET_SUFFIX.test(name)
+}
+
+function propertyKeyName(property) {
+  if (property.computed) {
+    return undefined
+  }
+  if (property.key.type === "Identifier") {
+    return property.key.name
+  }
+  return typeof property.key.value === "string" ? property.key.value : undefined
+}
+
+function isLinkTargetValue(node) {
+  const value = node.type === "TemplateElement" ? node.parent : node
+  const owner = value.parent
+  return (
+    owner?.type === "Property" &&
+    owner.value === value &&
+    isLinkTarget(propertyKeyName(owner) ?? "")
+  )
+}
+
+function insideExemptAttribute(node, ancestors) {
+  return (
+    isLinkTargetValue(node) ||
+    ancestors.some(
+      (ancestor) =>
+        ancestor.type === "JSXAttribute" &&
+        ancestor.name.type === "JSXIdentifier" &&
+        isLinkTarget(ancestor.name.name)
+    )
   )
 }
 
@@ -63,7 +91,7 @@ export const noRawUi = {
       if (!match) {
         return
       }
-      if (insideExemptAttribute(context.sourceCode.getAncestors(node))) {
+      if (insideExemptAttribute(node, context.sourceCode.getAncestors(node))) {
         return
       }
       context.report({

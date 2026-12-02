@@ -19,6 +19,7 @@ Breaking: products get a release model (issue #34). Work lands on `develop`, a p
 7. **Storybook theme seams (#37).** `.storybook/preview.product.tsx` may export `productParameters`, deep-merged over the template's (so `docs.theme` works next to `docs.page`); a new `.storybook/manager.product.ts` sets the manager theme. Both ship as no-ops under `_skip_if_exists`; decorators-only seam files keep working.
 8. **design-catalog summaries (#38).** A component's summary comes from the JSDoc of an exported declaration or one named in an `export { … }` list, and never spans two comments.
 9. **Portable run-log `mktemp` (#39).** Agents and skills create run logs with `mktemp "${TMPDIR:-/tmp}/<name>.XXXXXX"` (GNU and BSD), so a failed `mktemp -t` no longer leaves a stray `.log` at the cwd; a harness test guards the pattern.
+10. **`no-raw-ui` ignores URL fragments (#42).** A string that is the value of an object property keyed `href`/`to`, or of a JSX attribute or property named `*Href`, is no longer reported as a literal color (`{ href: "#feed" }`, `<Nav itemHref="#feed" />`); `{ color: "#feed" }` is still reported.
 
 ### Also in this release
 

@@ -56,6 +56,12 @@ ruleTester.run("no-raw-ui", noRawUi, {
     },
     { code: `<a href="#fff">top</a>`, options: withKit },
     { code: `<Link to="#abc123" />`, options: withKit },
+    { code: `<a href="#feed" />`, options: withKit },
+    { code: `const a = { href: "#feed" }`, options: withKit },
+    { code: `const a = { "to": "#feed" }`, options: withKit },
+    { code: "const a = { href: `#feed` }", options: withKit },
+    { code: `<Nav itemHref="#feed" />`, options: withKit },
+    { code: `const a = { itemHref: "#feed" }`, options: withKit },
     { code: `import x from "#ffffff"`, options: withKit },
     { code: `const id = "#ab"`, options: withKit },
     {
@@ -109,6 +115,26 @@ ruleTester.run("no-raw-ui", noRawUi, {
     },
     {
       code: "const c = `border-[#12345678]`",
+      options: withKit,
+      errors: literalColor,
+    },
+    {
+      code: `const a = { color: "#feed" }`,
+      options: withKit,
+      errors: literalColor,
+    },
+    {
+      code: `<Box style={{ color: "#fff" }} />`,
+      options: withKit,
+      errors: literalColor,
+    },
+    {
+      code: `<Nav itemColor="#feed" />`,
+      options: withKit,
+      errors: literalColor,
+    },
+    {
+      code: `const a = { href: { color: "#feed" } }`,
       options: withKit,
       errors: literalColor,
     },

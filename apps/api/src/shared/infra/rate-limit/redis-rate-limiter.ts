@@ -47,6 +47,36 @@ export class RedisRateLimiter implements RateLimiter {
     }
   }
 
+  async peek(
+    key: string,
+    limit: number,
+    windowSeconds: number
+  ): Promise<RateLimitResult> {
+    const nowMs = Date.now()
+    const windowMs = windowSeconds * 1000
+    const redisKey = `ratelimit:${key}`
+    const alive = await this.redis.zrangebyscore(
+      redisKey,
+      `(${nowMs - windowMs}`,
+      "+inf",
+      "WITHSCORES",
+      "LIMIT",
+      0,
+      limit
+    )
+    if (alive.length / 2 < limit) {
+      return { allowed: true, retryAfterSeconds: 0 }
+    }
+    const oldest = Number(alive[1])
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(
+        1,
+        Math.ceil((oldest + windowMs - nowMs) / 1000)
+      ),
+    }
+  }
+
   async reset(key: string): Promise<void> {
     await this.redis.del(`ratelimit:${key}`)
   }

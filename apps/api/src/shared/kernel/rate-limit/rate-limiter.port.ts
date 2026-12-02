@@ -15,6 +15,12 @@ export interface RateLimiter {
     limit: number,
     windowSeconds: number
   ): Promise<RateLimitResult>
+  /** Lê o bucket sem consumir slot: `allowed` é "ainda abaixo do limite". */
+  peek(
+    key: string,
+    limit: number,
+    windowSeconds: number
+  ): Promise<RateLimitResult>
   reset(key: string): Promise<void>
 }
 

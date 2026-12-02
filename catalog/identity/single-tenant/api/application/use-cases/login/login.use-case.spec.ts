@@ -27,6 +27,13 @@ function limiterDenying(denied: Record<string, number>) {
           : { allowed: true, retryAfterSeconds: 0 }
       )
     ),
+    peek: vi.fn((key: string) =>
+      Promise.resolve(
+        key in denied
+          ? { allowed: false, retryAfterSeconds: denied[key]! }
+          : { allowed: true, retryAfterSeconds: 0 }
+      )
+    ),
     reset: vi.fn().mockResolvedValue(undefined),
   }
 }
@@ -81,6 +88,7 @@ function makeDeps(over: Record<string, any> = {}) {
   }
   const rateLimiter = over.rateLimiter ?? {
     consume: vi.fn().mockResolvedValue({ allowed: true, retryAfterSeconds: 0 }),
+    peek: vi.fn().mockResolvedValue({ allowed: true, retryAfterSeconds: 0 }),
     reset: vi.fn().mockResolvedValue(undefined),
   }
   const authEvents = over.authEvents ?? {
@@ -241,14 +249,36 @@ describe("LoginUseCase", () => {
       )
     })
 
-    it("consome IP, IP+conta e conta, nessa ordem, com a janela única", async () => {
+    it("lê o IP e consome IP+conta e conta, nessa ordem, com a janela única", async () => {
       const t = makeDeps()
       await attempt(t, "ok")
+      expect(t.rateLimiter.peek.mock.calls).toEqual([[IP_BUCKET_KEY, 100, 900]])
       expect(t.rateLimiter.consume.mock.calls).toEqual([
-        [IP_BUCKET_KEY, 100, 900],
         [IP_KEY, 10, 900],
         [ACCOUNT_KEY, 100, 900],
       ])
+    })
+
+    it("o bucket do IP só consome em senha errada", async () => {
+      const failing = makeDeps({
+        hasher: {
+          verify: vi.fn().mockResolvedValue(false),
+          needsRehash: () => false,
+          hash: vi.fn(),
+        },
+      })
+      await expect(attempt(failing, "wrong")).rejects.toBeInstanceOf(
+        InvalidCredentialsError
+      )
+      expect(
+        failing.rateLimiter.consume.mock.calls.map((c: unknown[]) => c[0])
+      ).toContain(IP_BUCKET_KEY)
+
+      const ok = makeDeps()
+      await attempt(ok, "ok")
+      expect(
+        ok.rateLimiter.consume.mock.calls.map((c: unknown[]) => c[0])
+      ).not.toContain(IP_BUCKET_KEY)
     })
 
     it("IP esgotado não consome o teto global da conta (atacante isolado não tranca o dono)", async () => {

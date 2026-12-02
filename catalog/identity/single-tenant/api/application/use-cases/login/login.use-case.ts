@@ -3,6 +3,7 @@ import { Inject, type OnModuleInit } from "@nestjs/common"
 import { CLOCK, type Clock } from "../../../../../shared/kernel/clock/clock"
 import { RequestContext } from "../../../../../shared/kernel/context/request-context"
 import { OutboxPublisher } from "../../../../../shared/kernel/outbox/outbox.publisher"
+import { ipBucketOf } from "../../../../../shared/kernel/rate-limit/ip-bucket"
 import {
   RATE_LIMITER,
   type RateLimiter,
@@ -70,19 +71,19 @@ export class LoginUseCase
     const ctx = this.ctx.get()
 
     // Três buckets ANTES do lookup e do argon2 (nada antes depende de o e-mail
-    // existir). Do mais barato de abusar ao mais caro: um IP isolado só esgota o
-    // próprio IP e o par IP+conta, nunca o teto global da conta, então um
-    // terceiro não tranca o dono. Negar em qualquer um é indistinguível de senha
-    // errada (401, verify dummy p/ o mesmo custo de tempo).
+    // existir) e só falhas contam. IP+conta e conta consomem na entrada e o
+    // sucesso os devolve; o do IP (/64 em IPv6) só é lido na entrada e consome
+    // quando a senha falha, então logins válidos atrás de um NAT não o esgotam.
+    // Um IP isolado só esgota o próprio IP e o par IP+conta, nunca o teto global
+    // da conta. Negar em qualquer um é indistinguível de senha errada (401,
+    // verify dummy p/ o mesmo custo de tempo).
+    const ip = ipBucketOf(ctx.ip)
+    const ipKey = `login:ip:${ip}`
     const accountKey = `login:acct:${email}`
-    const accountIpKey = `login:${ctx.ip ?? "noip"}:${email}`
+    const accountIpKey = `login:${ip}:${email}`
     const window = this.config.LOGIN_ACCOUNT_WINDOW_SECONDS
+    const ipLimit = this.config.LOGIN_IP_MAX_FAILURES
     const buckets = [
-      {
-        key: `login:ip:${ctx.ip ?? "noip"}`,
-        limit: this.config.LOGIN_IP_MAX_FAILURES,
-        scope: "ip",
-      },
       {
         key: accountIpKey,
         limit: this.config.LOGIN_ACCOUNT_IP_MAX_FAILURES,
@@ -94,22 +95,29 @@ export class LoginUseCase
         scope: "account",
       },
     ] as const
-    for (const bucket of buckets) {
+    const ipGate = await this.rateLimiter.peek(ipKey, ipLimit, window)
+    let denied: { retryAfterSeconds: number; scope: string } | null =
+      ipGate.allowed
+        ? null
+        : { retryAfterSeconds: ipGate.retryAfterSeconds, scope: "ip" }
+    for (const bucket of denied ? [] : buckets) {
       const result = await this.rateLimiter.consume(
         bucket.key,
         bucket.limit,
         window
       )
       if (!result.allowed) {
-        await this.recordBurst(
-          ctx,
-          email,
-          result.retryAfterSeconds,
-          bucket.scope
-        )
-        await this.hasher.verify(input.password, this.dummyHash)
-        throw new InvalidCredentialsError()
+        denied = {
+          retryAfterSeconds: result.retryAfterSeconds,
+          scope: bucket.scope,
+        }
+        break
       }
+    }
+    if (denied) {
+      await this.recordBurst(ctx, email, denied.retryAfterSeconds, denied.scope)
+      await this.hasher.verify(input.password, this.dummyHash)
+      throw new InvalidCredentialsError()
     }
 
     const now = this.clock.now()
@@ -130,13 +138,15 @@ export class LoginUseCase
       !passwordOk ||
       (this.config.REQUIRE_EMAIL_VERIFICATION && !user.props.emailVerified)
     ) {
+      await this.rateLimiter.consume(ipKey, ipLimit, window)
       await this.recordFailure(user, email, ctx)
       throw new InvalidCredentialsError()
     }
 
     const output = await this.succeed(user, input, ctx, now)
     // O sucesso devolve o que a tentativa consumiu: só falhas contam. O bucket
-    // do IP não zera (quem tem uma conta própria não pode apagar a pulverização).
+    // do IP só consome em falha e nunca zera (quem tem uma conta própria não
+    // pode apagar a pulverização).
     await this.rateLimiter.reset(accountKey)
     await this.rateLimiter.reset(accountIpKey)
     return output
@@ -146,7 +156,7 @@ export class LoginUseCase
     ctx: RequestContextStore,
     email: string,
     retryAfterSeconds: number,
-    scope: "ip" | "account_ip" | "account"
+    scope: string
   ): Promise<void> {
     await this.authEvents.record(
       authEventOf(ctx, {

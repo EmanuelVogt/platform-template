@@ -3,6 +3,7 @@ import { Reflector } from "@nestjs/core"
 
 import { TooManyRequestsError } from "../errors/too-many-requests.error"
 
+import { ipBucketOf } from "./ip-bucket"
 import { RATE_LIMIT_KEY } from "./rate-limit.decorator"
 import { RATE_LIMITER } from "./rate-limiter.port"
 
@@ -34,7 +35,7 @@ export class RateLimitGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request>()
     const routeKey =
       (req.route?.path as string | undefined) ?? req.originalUrl.split("?")[0]
-    const key = `ip:${req.ip ?? "unknown"}:${routeKey}`
+    const key = `ip:${ipBucketOf(req.ip)}:${routeKey}`
 
     const { allowed, retryAfterSeconds } = await this.limiter.consume(
       key,

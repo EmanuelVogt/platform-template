@@ -60,6 +60,16 @@ describe("RedisRateLimiter (int)", () => {
     await container.stop()
   })
 
+  it("peek lê o bucket sem consumir slot", async () => {
+    await limiter.consume("pk", 2, 60)
+    expect((await limiter.peek("pk", 2, 60)).allowed).toBe(true)
+    expect((await limiter.peek("pk", 2, 60)).allowed).toBe(true)
+    await limiter.consume("pk", 2, 60)
+    const full = await limiter.peek("pk", 2, 60)
+    expect(full.allowed).toBe(false)
+    expect(full.retryAfterSeconds).toBeGreaterThanOrEqual(1)
+  })
+
   it("permite até o limite e bloqueia depois", async () => {
     const key = "ip:1.2.3.4:login"
     const r1 = await limiter.consume(key, 2, 60)

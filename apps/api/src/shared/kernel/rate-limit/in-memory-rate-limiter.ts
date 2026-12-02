@@ -56,6 +56,29 @@ export class InMemoryRateLimiter implements RateLimiter {
     return Promise.resolve({ allowed: false, retryAfterSeconds })
   }
 
+  peek(
+    key: string,
+    limit: number,
+    windowSeconds: number
+  ): Promise<RateLimitResult> {
+    const nowMs = this.clock.now().getTime()
+    const windowMs = windowSeconds * 1000
+    const alive = (this.hits.get(key) ?? []).filter(
+      (at) => at > nowMs - windowMs
+    )
+    if (alive.length < limit) {
+      return Promise.resolve({ allowed: true, retryAfterSeconds: 0 })
+    }
+    const oldest = alive[0] ?? nowMs
+    return Promise.resolve({
+      allowed: false,
+      retryAfterSeconds: Math.max(
+        1,
+        Math.ceil((oldest + windowMs - nowMs) / 1000)
+      ),
+    })
+  }
+
   reset(key: string): Promise<void> {
     this.hits.delete(key)
     return Promise.resolve()

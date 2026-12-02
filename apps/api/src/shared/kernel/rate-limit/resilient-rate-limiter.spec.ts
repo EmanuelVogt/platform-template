@@ -12,12 +12,13 @@ type Emitted = { name: string; payload: unknown }
 function makeHarness(): {
   limiter: ResilientRateLimiter
   fallback: InMemoryRateLimiter
-  primary: { consume: Mock; reset: Mock }
+  primary: { consume: Mock; peek: Mock; reset: Mock }
   emitted: Emitted[]
   warns: Warn[]
 } {
   const primary = {
     consume: vi.fn().mockResolvedValue({ allowed: true, retryAfterSeconds: 0 }),
+    peek: vi.fn().mockResolvedValue({ allowed: true, retryAfterSeconds: 0 }),
     reset: vi.fn().mockResolvedValue(undefined),
   }
   const fallback = new InMemoryRateLimiter()

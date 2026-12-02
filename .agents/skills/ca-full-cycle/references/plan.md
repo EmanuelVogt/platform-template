@@ -25,7 +25,7 @@ status), one line each.
   a guess. The map line reserves its scope; the detail waits. A later segment invalidated by an
   earlier QA costs one map-line edit, not a re-plan.
 - Segment k+1 needs no new gate — the brief already confirmed every AC; each segment's QA is the
-  human contact. `RUNS.md` gets one entry per segment.
+  human contact.
 - The common case stays common: one shippable slice → one `plan.md`, none of this ceremony.
 
 ## 1. Tasks
@@ -141,7 +141,6 @@ Statuses (`pending → running → done <hash> | stopped <reason>`) live in the 
 `running` and the wave's start HEAD are written in the pre-dispatch edit; hashes, close status and
 the wave's dispatch metrics (tokens/duration from the completion notifications — the run report's
 raw data) at wave close. The orchestrator is the only writer of `.ca-plans/` during Implement.
-Cap ≤ ~10 kB.
 
 ## 4. Proceed
 

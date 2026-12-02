@@ -25,9 +25,9 @@ The card holds the process (AC evidence check, self-run Final gate, discriminati
 single write of `review.md`, scope containment). The orchestrator only routes the outcome:
 
 - **PASS with no commit after the Final gate** → non-P0: set `Status: QA` in `plan.md`, go to
-  § 2. P0: go to § 1b first.
+  § 2.
 - **PASS reached after fix rounds** → one closing Final-gate run first (the orchestrator,
-  directly, log-on-disk): green → `Status: QA` (P0: § 1b first); red → the failures are new gaps
+  directly, log-on-disk): green → `Status: QA`; red → the failures are new gaps
   and the loop continues (they count toward the 3). Without this, everything committed after the
   last full run ships to the human on a stale green.
 - **FAIL** → ranked gaps become fix tasks, clustered and dispatched like any wave (wave verifier
@@ -36,45 +36,6 @@ single write of `review.md`, scope containment). The orchestrator only routes th
   Final-gate re-run. Bounded to 3 fix→re-review rounds, then escalate with the verdict.
 - **A verdict ending in `HANDOFF:` is not final** — dispatch a continuation Reviewer with the
   evidence-file path (card § _Turn budget_); never route a partial verdict to QA.
-
-## 1b. P0 second review — cross-model, read-only (standing user rule, 2026-09-25)
-
-A P0 feature gets a **second independent read by a different model family** between the
-Reviewer's PASS and QA — the first Reviewer is fresh but shares the workers' family, and correlated
-blind spots survive fresh context. On this machine that harness is **Codex CLI**; any harness whose
-model is not the author's family qualifies. It reads and probes, never fixes, never mutates the
-tree, never owns the fix loop — the fix loop stays here, with the same Reviewer. One pass per run.
-
-Orchestrator, after the PASS (and after the closing gate when there were fix rounds):
-
-1. Write a `## Handoff` in `plan.md` (implement.md § _Pause / blocked_): `Paused: <date> — P0
-second review in <harness>` · `Next: triage review.md "## Second Review" per review.md § 1b`.
-2. Tell the user, in their language, that the P0 second review runs in the other harness and
-   comes back here for triage; suggest a fresh window. Print ONE ready-to-paste block:
-
-```
-Second review (P0, cross-model) of feature <slug> — checkout <abs path>, branch <branch>.
-Card first, whole: <abs path>/.agents/skills/ca-full-cycle/references/cards/second-reviewer.md.
-Truth: .ca-plans/<slug>/research.md (ACs + proofs). First Reviewer's report:
-.ca-plans/<slug>/review.md — re-derive, do not trust. Commit range <first>..HEAD.
-Riskiest ACs per the brief: <AC-nn, AC-mm>. Already killed by the sensor: <file:line list>.
-You are read-only: append ONE "## Second Review" section to review.md, nothing else on disk,
-then print the resume prompt the card ends with.
-```
-
-3. On resume: delete the Handoff, read `## Second Review`, triage every finding — one route each,
-   logged as one line next to it in `review.md`:
-   - **Confirmed defect vs an AC** → gap: fix tasks, wave verifier, **the same first Reviewer
-     resumed** on the affected rows (§ 1 FAIL route; counts toward its 3 rounds). The second
-     reviewer never re-checks — the closing gate and the resumed Reviewer do.
-   - **The brief never promised it** → the § 3 "new or changed behavior" route, or one line in
-     `research.md` Out of Scope; never absorbed silently as a fix.
-   - **Rejected** → one line with the evidence that refutes it (`file:line`). A rejection with no
-     evidence is a confirmation.
-4. Then `Status: QA`. Section absent on resume (harness unavailable, user skipped it) → one line
-   in `review.md`: `Second review: skipped — <reason>`, and proceed; ask once at most, never block
-   QA on it twice. Closeout (§ 4) reports it: `second review: <n> findings / <k> confirmed |
-skipped`.
 
 ## 2. QA handoff — the human returns
 
@@ -164,21 +125,10 @@ hook blocks it.
    back to § 3, the finding is real.
 2. `plan.md` header → `Status: Done`; `review.md` QA Log closed with the final round, every
    finding line carrying its § 3.5 marker.
-3. **Run report** — append one entry to `.ca-plans/RUNS.md` from what the run already recorded
-   (wave-row metrics + `Started:`); a number the harness never surfaced is `n/a`, never invented:
-
-   ```
-   ## <slug>[ · plan-NN] — Done <date>
-   Wall: <start> → <end> (<duration>) · waves <n> · clusters <n> · tasks <n> · fix rounds <n> · QA rounds <n>
-   Sub-agents: <k> dispatches — low <n> (~<tok>) · mid <n> (~<tok>) · high <n> (~<tok>)
-   Main window: <tok | n/a> · Est. cost: ~$<x> [est — from current public prices]
-   [P0: Second review: <harness> — <n> findings / <k> confirmed | skipped — <reason>]
-   ```
-
-4. Segmented run (`research.md` § Segments): mark this segment's line, then author the next
+3. Segmented run (`research.md` § Segments): mark this segment's line, then author the next
    segment's plan (plan.md § 0) — the confirmed brief is the standing authorization; the next
    human contact is that segment's QA.
-5. One closing line: commit range, AC count delivered, the issues filed from `Findings:` during the
+4. One closing line: commit range, AC count delivered, the issues filed from `Findings:` during the
    run (`#<n>` list, or none), anything consciously left in Assumptions or Out of Scope that the
    user may want as a next run.
 

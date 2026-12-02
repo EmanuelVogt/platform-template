@@ -6,10 +6,10 @@ filho roda `pnpm platform module add attachment`.
 
 ## Contrato
 
-| Método | Path | operationId | Eventos | Use case / facade |
-| --- | --- | --- | --- | --- |
-| POST | `/v1/attachments/uploads` | `uploadAttachments` | — | `UploadAttachmentsBatchUseCase` |
-| GET | `/v1/attachments/{id}` | `downloadAttachment` | — | `GetAttachmentForDownloadUseCase` |
+| Método | Path                      | operationId          | Eventos | Use case / facade                 |
+| ------ | ------------------------- | -------------------- | ------- | --------------------------------- |
+| POST   | `/v1/attachments/uploads` | `uploadAttachments`  | —       | `UploadAttachmentsBatchUseCase`   |
+| GET    | `/v1/attachments/{id}`    | `downloadAttachment` | —       | `GetAttachmentForDownloadUseCase` |
 
 A entrada não publica nem consome eventos de domínio.
 
@@ -96,11 +96,11 @@ via `pnpm vitest run --project api apps/api/src/modules/attachment` no app filho
 
 Os helpers de teste da entrada ficam em `api/testing/` — `inMemoryStorage`, `makeAttachment`,
 `PNG_1PX` e `seedAttachment`. Nenhuma outra entrada os importa hoje; o e2e desta entrada consome
-`seedUser`/`seedEmail`/`fakeMailer` de `identity/api/testing/` (§ *Dependências*).
+`seedUser`/`seedEmail`/`fakeMailer` de `identity/api/testing/` (§ _Dependências_).
 
 ## Dependências
 
-- `dependsOn`: `identity` (`>=2.0.0 <3.0.0`) — `list-attachment-access-log.use-case.ts` injeta
+- `dependsOn`: `identity` (`>=3.0.0 <5.0.0`) — `list-attachment-access-log.use-case.ts` injeta
   `UserDirectoryFacade` (de `modules/identity/api/facades/user-directory.facade`, montada
   globalmente pelo `IdentityModule`) para resolver o nome do ator de cada entrada do log. Esta
   entrada também liga `PROFILE_IMAGE_STORE`, a porta de imagem de perfil que mora no kernel e

@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [1.1.2]
+
+### Changed
+
+- `dependsOn` widens `identity` to `>=3.0.0 <5.0.0` (identity 4.0.0 only removes web exports this entry never used); no functional change.
+
 ## [1.1.1]
 
 ### Changed

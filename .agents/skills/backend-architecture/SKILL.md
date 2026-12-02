@@ -158,7 +158,7 @@ fails the PR. Pre-push: `db:check:journal` → typecheck → `pnpm test:coverage
 projects (`api`, `api-int`, `api-e2e`, `web`) against real Postgres and Redis — it needs Docker, and a coverage floor
 below the calibrated one aborts the push (AD-027). e2e snapshots the exported `openapi.json`; a public facade gets a
 shape snapshot. In Claude Code the harness enforces this earlier: `backend-protocol` refuses an `apps/api` edit until the
-agent has loaded this handbook and blocks the write-time subset of the rules below; `backend-conformance` runs the
+agent has loaded this handbook and blocks the write-time subset of the rules below on production `.ts` (not specs or tests); `backend-conformance` runs the
 specs of this table when an agent that edited `apps/api/src` stops, and keeps it working while they fail.
 
 | Spec                                                       | Lives in                    | Enforces                                                                                                                 |

@@ -15,11 +15,7 @@ const sessionId = () => `rem-${process.pid}-${Date.now()}-${counter++}`
 
 function edit(session, filePath, extra = {}) {
   const agentKey = extra.agent_id ?? "main"
-  for (const key of [
-    "backend-architecture",
-    "comment-policy",
-    "design-system",
-  ]) {
+  for (const key of ["comment-policy", "design-system"]) {
     created.push(
       join(tmpdir(), `platform-reminder-${session}-${agentKey}-${key}`)
     )
@@ -36,30 +32,19 @@ function edit(session, filePath, extra = {}) {
     : null
 }
 
-test("an apps/api edit injects the backend and comment reminders", () => {
+test("an apps/api edit injects the comment reminder and no backend reminder", () => {
   const context = edit(
     sessionId(),
     "/repo/apps/api/src/modules/foo/api/foo.controller.ts"
   )
-  assert.match(context, /backend-architecture/)
   assert.match(context, /comments default to ZERO/)
+  assert.doesNotMatch(context, /backend-architecture/)
 })
 
 test("an apps/web edit injects the frontend reminder only", () => {
   const context = edit(sessionId(), "/repo/apps/web/src/widgets/a.tsx")
   assert.match(context, /frontend-architecture/)
   assert.doesNotMatch(context, /backend-architecture/)
-})
-
-test("a catalog api path gets the backend reminder", () => {
-  assert.match(
-    edit(sessionId(), "/repo/catalog/identity/single-tenant/api/api/x.ts"),
-    /backend-architecture/
-  )
-  assert.match(
-    edit(sessionId(), "/repo/catalog/notification/api/application/x.ts"),
-    /backend-architecture/
-  )
 })
 
 test("the second edit of the same session and agent is silent", () => {
@@ -80,7 +65,7 @@ test("a different agent in the same session gets the reminder again", () => {
 
 test("backslash paths are normalized", () => {
   assert.match(
-    edit(sessionId(), "C:\\repo\\apps\\api\\src\\a.ts"),
-    /backend-architecture/
+    edit(sessionId(), "C:\\repo\\apps\\web\\src\\a.tsx"),
+    /frontend-architecture/
   )
 })

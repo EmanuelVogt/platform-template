@@ -43,7 +43,7 @@
     },
     {
       "name": "CSRF_SECRET",
-      "example": "troque-por-32-caracteres-aleatorios-ou-mais",
+      "example": "troque-por-outro-segredo-aleatorio-de-32-ou-mais",
       "required": false,
       "doc": "HMAC do double-submit. Obrigatório quando COOKIE_SAMESITE=none."
     },
@@ -108,16 +108,28 @@
       "doc": "Sessões simultâneas por usuário; a mais antiga cai."
     },
     {
-      "name": "LOGIN_ACCOUNT_MAX_FAILURES",
+      "name": "LOGIN_ACCOUNT_IP_MAX_FAILURES",
       "example": "10",
       "required": false,
-      "doc": "Falhas de login toleradas por conta dentro da janela, somando todos os IPs de origem."
+      "doc": "Tentativas de login toleradas por par IP+conta dentro da janela; o sucesso zera."
+    },
+    {
+      "name": "LOGIN_IP_MAX_FAILURES",
+      "example": "100",
+      "required": false,
+      "doc": "Tentativas de login toleradas por IP (todas as contas) dentro da janela, contra pulverização."
+    },
+    {
+      "name": "LOGIN_ACCOUNT_MAX_FAILURES",
+      "example": "100",
+      "required": false,
+      "doc": "Teto global por conta dentro da janela, somando todos os IPs; folgado para um IP isolado não trancar o dono. O sucesso zera."
     },
     {
       "name": "LOGIN_ACCOUNT_WINDOW_SECONDS",
       "example": "900",
       "required": false,
-      "doc": "Janela deslizante do throttle de login por conta."
+      "doc": "Janela deslizante dos três buckets de throttle de login."
     },
     {
       "name": "RESET_TOKEN_TTL_SECONDS",

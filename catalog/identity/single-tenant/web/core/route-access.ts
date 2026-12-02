@@ -9,15 +9,23 @@ export type RouteAccess =
   | { kind: "authenticated" }
   | { kind: "permission"; key: PermissionKey }
 
-/** Rotas que esta entrada contribui — união exata (não `string`) para que o
- *  indexador de `IDENTITY_ROUTE_ACCESS` não precise de `| undefined`. */
-export type IdentityRoutePath = "/" | "/entrar" | "/inicio"
+/** Paths que a entrada precisa conhecer — os do `ROUTES` do app (no Vite, vindos
+ *  de `VITE_ROUTE_*`). A entrada não os fixa: o app é a fonte. */
+export type IdentityRoutes = {
+  HOME: string
+  LOGIN: string
+  INICIO: string
+}
 
-/** Fragmento do mapa rota → acesso que a entrada identity contribui. O app
- *  filho mescla este objeto com os fragmentos das outras entradas e com as
- *  rotas de produto. */
-export const IDENTITY_ROUTE_ACCESS: Record<IdentityRoutePath, RouteAccess> = {
-  "/": { kind: "public" },
-  "/entrar": { kind: "public" },
-  "/inicio": { kind: "authenticated" },
+/** Fragmento do mapa rota → acesso que a entrada identity contribui, chaveado
+ *  pelos paths do app (`identityRouteAccess(ROUTES)`). O app filho mescla este
+ *  objeto com os fragmentos das outras entradas e com as rotas de produto. */
+export function identityRouteAccess(
+  routes: IdentityRoutes
+): Record<string, RouteAccess> {
+  return {
+    [routes.HOME]: { kind: "public" },
+    [routes.LOGIN]: { kind: "public" },
+    [routes.INICIO]: { kind: "authenticated" },
+  }
 }

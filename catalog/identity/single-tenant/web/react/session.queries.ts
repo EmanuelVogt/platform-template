@@ -1,12 +1,17 @@
-import { getSession } from "@platform/api-client/hooks/useGetSession"
+import {
+  getSession,
+  getSessionQueryKey,
+} from "@platform/api-client/hooks/useGetSession"
+import { listDevicesQueryKey } from "@platform/api-client/hooks/useListDevices"
 import { useLogin as useLoginMutation } from "@platform/api-client/hooks/useLogin"
 import { useLogout as useLogoutMutation } from "@platform/api-client/hooks/useLogout"
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 
+/** Reusa as keys geradas pelo Kubb: com a key escrita à mão, `useGetSession` e
+ *  a invalidação por hook gerado nunca acertariam este cache. */
 export const sessionKeys = {
-  all: ["session"] as const,
-  current: () => [...sessionKeys.all, "current"] as const,
-  devices: () => [...sessionKeys.all, "devices"] as const,
+  current: () => getSessionQueryKey(),
+  devices: () => listDevicesQueryKey(),
 }
 
 /** Fonte única do `user`. `retry: false` → 401 é "anon", falha rápido;

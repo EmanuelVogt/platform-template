@@ -12,10 +12,7 @@ import { Transactional } from "../../../../../shared/kernel/transactional/transa
 import { UseCase } from "../../../../../shared/kernel/use-case/use-case.decorator"
 import { NotificationRequested } from "../../../../notification/api/events/notification-requested.event"
 import { User } from "../../../domain/entities/user.entity"
-import {
-  InvalidCredentialsError,
-  RateLimitedError,
-} from "../../../domain/errors"
+import { InvalidCredentialsError } from "../../../domain/errors"
 import {
   AUTH_EVENT_REPOSITORY,
   type AuthEventRepository,
@@ -40,9 +37,6 @@ import { toUserView } from "../../views"
 import type { LoginInput, LoginOutput } from "./types"
 import type { RequestContextStore } from "../../../../../shared/kernel/context/request-context"
 import type { UseCase as UseCaseContract } from "../../../../../shared/kernel/use-case/use-case"
-
-const LOGIN_RATE_LIMIT = 30
-const LOGIN_RATE_WINDOW_SECONDS = 60
 
 @UseCase()
 export class LoginUseCase
@@ -75,29 +69,47 @@ export class LoginUseCase
     const email = input.email.trim().toLowerCase()
     const ctx = this.ctx.get()
 
-    // Bucket por conta ANTES do lookup: força bruta distribuída (N IPs, um
-    // e-mail) e enumeração caem no mesmo 429, porque nada antes dele depende de
-    // o e-mail existir.
+    // Três buckets ANTES do lookup e do argon2 (nada antes depende de o e-mail
+    // existir). Do mais barato de abusar ao mais caro: um IP isolado só esgota o
+    // próprio IP e o par IP+conta, nunca o teto global da conta, então um
+    // terceiro não tranca o dono. Negar em qualquer um é indistinguível de senha
+    // errada (401, verify dummy p/ o mesmo custo de tempo).
     const accountKey = `login:acct:${email}`
-    const account = await this.rateLimiter.consume(
-      accountKey,
-      this.config.LOGIN_ACCOUNT_MAX_FAILURES,
-      this.config.LOGIN_ACCOUNT_WINDOW_SECONDS
-    )
-    if (!account.allowed) {
-      await this.recordBurst(ctx, email, account.retryAfterSeconds, "account")
-      throw new RateLimitedError(account.retryAfterSeconds)
-    }
-
-    // Rate-limit ANTES do argon2 (gate barato — §8). Chave composta IP+conta.
-    const gate = await this.rateLimiter.consume(
-      `login:${ctx.ip ?? "noip"}:${email}`,
-      LOGIN_RATE_LIMIT,
-      LOGIN_RATE_WINDOW_SECONDS
-    )
-    if (!gate.allowed) {
-      await this.recordBurst(ctx, email, gate.retryAfterSeconds, "ip")
-      throw new InvalidCredentialsError()
+    const accountIpKey = `login:${ctx.ip ?? "noip"}:${email}`
+    const window = this.config.LOGIN_ACCOUNT_WINDOW_SECONDS
+    const buckets = [
+      {
+        key: `login:ip:${ctx.ip ?? "noip"}`,
+        limit: this.config.LOGIN_IP_MAX_FAILURES,
+        scope: "ip",
+      },
+      {
+        key: accountIpKey,
+        limit: this.config.LOGIN_ACCOUNT_IP_MAX_FAILURES,
+        scope: "account_ip",
+      },
+      {
+        key: accountKey,
+        limit: this.config.LOGIN_ACCOUNT_MAX_FAILURES,
+        scope: "account",
+      },
+    ] as const
+    for (const bucket of buckets) {
+      const result = await this.rateLimiter.consume(
+        bucket.key,
+        bucket.limit,
+        window
+      )
+      if (!result.allowed) {
+        await this.recordBurst(
+          ctx,
+          email,
+          result.retryAfterSeconds,
+          bucket.scope
+        )
+        await this.hasher.verify(input.password, this.dummyHash)
+        throw new InvalidCredentialsError()
+      }
     }
 
     const now = this.clock.now()
@@ -123,9 +135,10 @@ export class LoginUseCase
     }
 
     const output = await this.succeed(user, input, ctx, now)
-    // Só o sucesso zera o bucket da conta: as falhas de todos os IPs somam até
-    // alguém provar que é o dono.
+    // O sucesso devolve o que a tentativa consumiu: só falhas contam. O bucket
+    // do IP não zera (quem tem uma conta própria não pode apagar a pulverização).
     await this.rateLimiter.reset(accountKey)
+    await this.rateLimiter.reset(accountIpKey)
     return output
   }
 
@@ -133,7 +146,7 @@ export class LoginUseCase
     ctx: RequestContextStore,
     email: string,
     retryAfterSeconds: number,
-    scope: "account" | "ip"
+    scope: "ip" | "account_ip" | "account"
   ): Promise<void> {
     await this.authEvents.record(
       authEventOf(ctx, {

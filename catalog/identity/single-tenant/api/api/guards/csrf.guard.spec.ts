@@ -178,4 +178,17 @@ describe("CsrfGuard — SameSite=none (double-submit ancorado no sessionId)", ()
       )
     ).toBe(true)
   })
+
+  it("rota @Public/@OptionalAuth COM sessão resolvida exige o double-submit", () => {
+    const guard = makeGuard(csrf, cfg, true)
+    expect(() =>
+      guard.canActivate(
+        makeContext({
+          method: "POST",
+          origin: cfg.WEB_ORIGIN,
+          sessionId,
+        })
+      )
+    ).toThrow(ForbiddenException)
+  })
 })

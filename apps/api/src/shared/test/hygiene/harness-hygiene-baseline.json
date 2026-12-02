@@ -180,7 +180,6 @@
     "no-harness-literal": 1
   },
   "module:identity/__e2e__/auth-login.e2e-spec.ts": {
-    "no-harness-literal": 1,
     "no-local-helper": 1
   },
   "module:identity/__e2e__/auth-reset-token-logging.e2e-spec.ts": {
@@ -288,7 +287,7 @@
   "module:identity/application/use-cases/login/login.use-case.spec.ts": {
     "no-from-props": 3,
     "typed-deps": 1,
-    "no-harness-literal": 21
+    "no-harness-literal": 15
   },
   "module:identity/application/use-cases/logout/logout.use-case.spec.ts": {
     "typed-deps": 1,

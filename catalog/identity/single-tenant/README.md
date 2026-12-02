@@ -263,7 +263,9 @@ Variáveis de ambiente (campo `env` do `module.json`, anexadas ao `.env.example`
 `module add`). Obrigatórias: `WEB_ORIGIN`, `PASSWORD_PEPPER` (≥32 caracteres),
 `BREACH_CHECK_MODE` (`fail_open` | `fail_closed`, sem default de propósito) e
 `BREACH_CHECK_ENABLED` (sem default: esquecer de configurar não pode virar "não checa
-vazamento"). `CSRF_SECRET` passa a ser obrigatória quando `COOKIE_SAMESITE=none`. As demais
+vazamento"). `CSRF_SECRET` passa a ser obrigatória quando `COOKIE_SAMESITE=none`. O boot recusa
+`COOKIE_SECURE=false` em produção ou com `COOKIE_SAMESITE=none`, e `CSRF_SECRET` igual a
+`PASSWORD_PEPPER`. As demais
 (cookie, TTLs de sessão e token, throttle de login por conta, cooldowns, parâmetros do argon2,
 teto de hashes em voo, política de senha, retenção da trilha, seed do usuário master) têm
 default e estão documentadas uma a uma no `module.json`.
@@ -278,15 +280,16 @@ rota e sem componente**; tela, roteador e store são receitas abaixo.
 - `session.types.ts` — `CurrentUser`, derivado do DTO gerado (`CurrentUserResponseDto["user"]`).
 - `permissions.ts` — `PermissionKey` e `can(user, key)`; `master` é curinga (AD-004).
 - `route-access.ts` — `RouteAccess` (`public` | `authenticated` | `permission`) e
-  `IDENTITY_ROUTE_ACCESS`, o fragmento do mapa rota → acesso que a entrada contribui
-  (`/` e `/entrar` públicos, `/inicio` autenticado).
+  `identityRouteAccess(ROUTES)`, o fragmento do mapa rota → acesso que a entrada contribui
+  (`HOME` e `LOGIN` públicos, `INICIO` autenticado), chaveado pelos paths do `ROUTES` do app
+  (no Vite, vindos de `VITE_ROUTE_*`): a entrada não fixa nenhum path.
 - `resolve-access.ts` — `resolveAccess(user, access)` → `"allow" | "anon" | "forbidden"`. Função
   pura, testada em `*.test.ts`, que substitui os guards `requireAccess`/`requireAnon` da v0.2.
 - `session.fixture.ts` — `makeCurrentUser()` para os testes do child.
 
 `web/react` (soma `@tanstack/react-query`):
 
-- `session.queries.ts` — `sessionKeys`, `sessionQueryOptions` (fonte única do `user`:
+- `session.queries.ts` — `sessionKeys` (reusa as keys geradas pelo Kubb), `sessionQueryOptions` (fonte única do `user`:
   `retry: false`, `staleTime: Infinity`), `useSession`, `useLogin` (injeta o usuário no cache no
   sucesso) e `useLogout` (limpa o cache).
 - `use-can.ts` — `useCan()`, versão reativa do `can`.
@@ -332,7 +335,7 @@ export async function requireAccess(
 }
 ```
 
-O `access` da rota vem do `staticData` do match ou de `IDENTITY_ROUTE_ACCESS[path]`. Mande o
+O `access` da rota vem do `staticData` do match ou de `identityRouteAccess(ROUTES)[path]`. Mande o
 `forbidden` para uma rota `authenticated` (nunca para uma rota por permissão), senão o redirect
 entra em laço. Para a tela de login, a v0.2 usava `requireAnon`: com sessão no cache, redirecione
 para o destino logado em vez de renderizar o formulário.
@@ -340,12 +343,16 @@ para o destino logado em vez de renderizar o formulário.
 Registre o guard uma vez, no bootstrap da entidade:
 
 ```ts
+import { identityRouteAccess } from "@/entities/identity/core/route-access"
 import { registerAppGuard } from "@/app/router/shell"
+import { ROUTES } from "@/shared/config/routes"
+
+const routeAccess = identityRouteAccess(ROUTES)
 
 registerAppGuard(({ queryClient, pathname }) =>
   requireAccess(
     queryClient,
-    IDENTITY_ROUTE_ACCESS[pathname] ?? { kind: "authenticated" },
+    routeAccess[pathname] ?? { kind: "authenticated" },
     pathname
   )
 )
@@ -357,36 +364,96 @@ trataria toda checagem de sessão como logout; `AppProviders` (`@/app/providers/
 aceita um `ProductProviders` opcional para providers de contexto do produto. Nenhum dos três
 exige editar `shell.tsx`, `main.tsx` ou `app-providers.tsx`.
 
-### Receita: Next.js (`middleware.ts` + `src/_app/layout/access-slot.tsx`)
+### Receita: Next.js (`middleware.ts` + guard registrado em `src/_app/product/register.ts`)
 
 O `middleware` roda no edge, sem o cache do React Query: ele só decide o que dá para decidir
-pelo cookie de sessão — presença do cookie contra `ROUTE_ACCESS[pathname]`. A checagem
-de permissão fica no `AccessGuard` de `src/_app/layout/access-slot.tsx`, que já tem a sessão:
+pelo cookie de sessão — presença do cookie contra `ROUTE_ACCESS[pathname]`. A checagem de
+permissão fica no guard do cliente, que tem a sessão. Nenhum arquivo da plataforma é editado: o
+guard entra pelo seam `registerAppGuard` e o registro vai em `register.ts` (arquivo do produto).
 
 ```ts
+// middleware.ts
 import { NextResponse } from "next/server"
 
 import { ROUTE_ACCESS } from "@/shared/config/route-access"
+import { ROUTES } from "@/shared/config/routes"
 
 import type { NextRequest } from "next/server"
 
 export function middleware(request: NextRequest) {
-  const access = ROUTE_ACCESS[request.nextUrl.pathname] ?? {
+  const access = ROUTE_ACCESS[
+    request.nextUrl.pathname as keyof typeof ROUTE_ACCESS
+  ] ?? {
     kind: "authenticated",
   }
   const hasSession = request.cookies.has(
     process.env.NEXT_PUBLIC_SESSION_COOKIE_NAME!
   )
   if (access.kind !== "public" && !hasSession) {
-    return NextResponse.redirect(new URL("/entrar", request.url))
+    return NextResponse.redirect(new URL(ROUTES.LOGIN, request.url))
   }
   return NextResponse.next()
 }
 ```
 
-No `AccessGuard` de `src/_app/layout/access-slot.tsx`, busque `GET /v1/auth/session` no servidor
-e aplique `resolveAccess(user, access)` — `forbidden` vira `notFound()` ou um redirect; `anon` vira
-redirect para o login. Nunca confie só no middleware: cookie presente não é sessão válida.
+```tsx
+// src/entities/identity/react/app-guard.tsx
+"use client"
+
+import { usePathname, useRouter } from "next/navigation"
+import { useEffect } from "react"
+
+import { resolveAccess } from "@/entities/identity/core/resolve-access"
+import { useSession } from "@/entities/identity/react/session.queries"
+import { ROUTE_ACCESS } from "@/shared/config/route-access"
+import { ROUTES } from "@/shared/config/routes"
+import { useAuthStore } from "@/shared/store/auth.store"
+
+import type { RouteAccess } from "@/entities/identity/core/route-access"
+import type { ReactNode } from "react"
+
+export function AppGuard({ children }: { children: ReactNode }) {
+  const pathname = usePathname()
+  const router = useRouter()
+  const session = useSession()
+  // Rota fora de ROUTE_ACCESS falha fechada: exige sessão.
+  const access: RouteAccess = (ROUTE_ACCESS as Record<string, RouteAccess>)[
+    pathname
+  ] ?? { kind: "authenticated" }
+  const decision = session.isPending
+    ? "pending"
+    : resolveAccess(session.data?.user ?? null, access)
+
+  useEffect(() => {
+    if (decision === "anon") {
+      useAuthStore.getState().setRedirectIntent(pathname)
+      router.replace(ROUTES.LOGIN)
+    } else if (decision === "forbidden") {
+      router.replace(ROUTES.INICIO)
+    }
+  }, [decision, pathname, router])
+
+  return decision === "allow" ? children : null
+}
+```
+
+```ts
+// src/_app/product/register.ts
+import { registerUnauthorizedExemption } from "@/_app/config/unauthorized"
+import { registerAppGuard } from "@/_app/product/seams"
+import { AppGuard } from "@/entities/identity/react/app-guard"
+
+registerAppGuard(AppGuard)
+// O 401 do probe de sessão é "anônimo", não logout.
+registerUnauthorizedExemption(
+  ({ url }) => url?.endsWith("/v1/auth/session") ?? false
+)
+```
+
+O guard fica dentro de `AppProviders` (embrulha `ProductShell` e as páginas), então `useSession`
+já tem o `QueryClientProvider`. Mande o `forbidden` para uma rota `authenticated` (nunca para
+uma por permissão), senão o redirect entra em laço. Nunca confie só no middleware: cookie
+presente não é sessão válida.
 
 ### Receita: formulário de login
 

@@ -365,8 +365,8 @@ describe("DrizzleAuthEventRepository (int)", () => {
         generate: vi.fn(),
         hashOf: vi.fn().mockReturnValue("email-hash"),
       }
-      // Primeira chamada = bucket por conta (429 explícito); a segunda é o gate
-      // IP+conta, o que este bloco exercita. Liberar a conta isola o gate.
+      // Primeira chamada = bucket do IP (liberado); a segunda é o bucket
+      // IP+conta, o que este bloco exercita.
       const rateLimiter = {
         consume: vi
           .fn()
@@ -403,7 +403,7 @@ describe("DrizzleAuthEventRepository (int)", () => {
       )
     }
 
-    it("gate IP+conta estourado (login.use-case.ts:91) grava rate_limited_burst fora da tx", async () => {
+    it("bucket IP+conta estourado grava rate_limited_burst fora da tx", async () => {
       const uc = makeLoginUseCase(false, true)
       await uc.onModuleInit()
       await expect(
@@ -421,7 +421,7 @@ describe("DrizzleAuthEventRepository (int)", () => {
       expect(rows[0]?.eventType).toBe("rate_limited_burst")
     })
 
-    it("senha incorreta (login.use-case.ts:124) grava login_failed fora da tx", async () => {
+    it("senha incorreta grava login_failed fora da tx", async () => {
       const uc = makeLoginUseCase(true, false)
       await uc.onModuleInit()
       await expect(

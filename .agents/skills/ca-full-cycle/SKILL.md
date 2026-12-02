@@ -63,10 +63,10 @@ orchestrator reads its current phase reference whole.
 
 No ceremony table — the task count decides, after Plan:
 
-| Plan size            | Implement                                                                        | Wave verifier            | Reviewer                                      |
-| -------------------- | -------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------- |
-| **≤3 tasks** (light) | Inline in the planning window, per-task cycle, gates via the log-on-disk pattern | One, after the last task | Always — mid tier when non-P0, high otherwise |
-| **4+ tasks**         | Workers, one per cluster, waves in parallel                                      | One per wave             | Always — high tier by default                 |
+| Plan size            | Implement                                                                        | Wave verifier            | Reviewer                  |
+| -------------------- | -------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
+| **≤3 tasks** (light) | Inline in the planning window, per-task cycle, gates via the log-on-disk pattern | One, after the last task | Always — mid (high on P0) |
+| **4+ tasks**         | Workers, one per cluster, waves in parallel                                      | One per wave             | Always — mid (high on P0) |
 
 ## .ca-plans Structure
 
@@ -184,8 +184,6 @@ harness_). The one thing a foreign window does own past Implement is the **P0 se
   block on it; `/model` is the user's.
 - **Implement**: the expensive window orchestrates; cheap workers type. Payloads ≤ ~150 words,
   summaries ≤1.5 kB — every character a sub-agent returns is paid on every later orchestrator turn.
-- **Review**: one high-tier fresh read of the whole diff beats three mid-tier passes over slices —
-  it is the last independent check before a human sees the work.
 
 ## Progress Band
 

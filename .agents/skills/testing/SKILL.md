@@ -93,7 +93,7 @@ through its `index.ts` only. RULE C: no module vocabulary — a schema is a stri
 `allowAllRateLimiter`, `cookieHeader`/`cookieValue`, `drainOutbox` (polls a `Pollable[]`, default
 the kernel's own dispatcher — a module passes its via `DELIVERY_DISPATCHERS(app)`),
 `expectProblem`, `waitFor`. `shared/test/parity/contract-snapshot.ts` exports
-`expectContractSubset`, used by every entry's `contract.parity.spec.ts` (§ *Parity suites*).
+`expectContractSubset`, used by every entry's `contract.parity.spec.ts` (§ _Parity suites_).
 
 **Runner plumbing** — `apps/api/test/setup/`, wires vitest itself; a spec never imports it.
 
@@ -135,11 +135,11 @@ breaks the suite before it breaks a consumer.
 
 ## The api's three layers
 
-| Layer | Scope | Postgres |
-| --- | --- | --- |
-| unit `*.spec.ts` | one class, or the module graph without a query | none |
-| integration `*.int-spec.ts` | one provider against real SQL | testcontainers |
-| e2e `*.e2e-spec.ts` | HTTP in, response out, through the real app | testcontainers |
+| Layer                       | Scope                                          | Postgres       |
+| --------------------------- | ---------------------------------------------- | -------------- |
+| unit `*.spec.ts`            | one class, or the module graph without a query | none           |
+| integration `*.int-spec.ts` | one provider against real SQL                  | testcontainers |
+| e2e `*.e2e-spec.ts`         | HTTP in, response out, through the real app    | testcontainers |
 
 `vitest.integration.mts` starts **one** Postgres container and one Redis in `globalSetup` and hands
 the URIs to both projects via `provide`/`inject` — integration and e2e share the same instance.
@@ -151,12 +151,12 @@ process fork (`isolate: true`, the default), so the heap does not pile up across
 
 ## What the configuration replaces
 
-| Replaced | Why |
-| --- | --- |
-| module stub for `@scalar/nestjs-api-reference` | the package is pure ESM and loads natively under Vite's SSR — no stub, no transform exclusion list |
-| env channel for the container URIs (variable read from the process) | `provide`/`inject` — nothing on disk, nothing inherited by the child process |
-| process recycling per file in e2e | `isolate: true` (default) + `pool: "forks"` — a fresh fork per file avoids heap build-up without recycling anything |
-| coverage report via an external tool | Vitest's native `v8` provider |
+| Replaced                                                            | Why                                                                                                                 |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| module stub for `@scalar/nestjs-api-reference`                      | the package is pure ESM and loads natively under Vite's SSR — no stub, no transform exclusion list                  |
+| env channel for the container URIs (variable read from the process) | `provide`/`inject` — nothing on disk, nothing inherited by the child process                                        |
+| process recycling per file in e2e                                   | `isolate: true` (default) + `pool: "forks"` — a fresh fork per file avoids heap build-up without recycling anything |
+| coverage report via an external tool                                | Vitest's native `v8` provider                                                                                       |
 
 ## Conventions
 
@@ -183,45 +183,32 @@ argument — and has no concrete-value assertion alongside it, unless the body d
 thrown, so a matcher argument makes the assertion weaker, not stronger — the rule treats it the
 same as the no-argument form. `max-nested-callbacks: 4`.
 
-## Pre-push gate
+## Gates
 
-`lefthook.yml` runs `migrations → typecheck → catalog-typecheck → test-coverage` on `pre-push`
-(the `catalog-typecheck` step lives in `lefthook-local.yml`, outside the product's copy); any red
-step — a coverage floor below the calibrated one included — aborts the push.
-
-`test-coverage` runs `pnpm test:coverage`: it starts Postgres and Redis in `globalSetup` and
-measures the four projects (`api`, `api-int`, `api-e2e`, `web`) in a single pass — which is why
-pre-push and CI need a Docker daemon. `pnpm test` stays on the two unit projects, with no container
-and no floor, so the inner loop does not depend on Docker.
-
-## CI
-
-`.github/workflows/ci.yml` runs the same commands as the pre-push gate, split into independent
-jobs so one red job never masks another: `quality`, `test-unit`, a `contract` job (fails on a dirty
-`openapi.json`) and the Docker-bound `test-coverage` (carries int and e2e, declares its own
-services). `turbo.json` stays free of any `test*` task (AD-028) — tests run outside Turbo.
+The pre-push and CI gates are described once, in [`dev-workflow`](../dev-workflow/SKILL.md) § Gates;
+the coverage run is not part of pre-push. `pnpm test:coverage` starts Postgres and Redis in
+`globalSetup` and measures the four projects (`api`, `api-int`, `api-e2e`, `web`) in one pass, so it
+needs a Docker daemon; `pnpm test` stays on the two unit projects, with no container and no floor.
+`turbo.json` stays free of any `test*` task (AD-028) — tests run outside Turbo.
 
 ## Coverage exclusions (table)
 
-| Excluded | Why |
-| --- | --- |
-| `**/*.spec.ts`, `**/*.int-spec.ts`, `**/*.e2e-spec.ts`, `**/*.test.{ts,tsx}` | the tests themselves |
-| `**/*.d.ts`, `**/*.fixture.ts` | no executable logic |
-| `apps/api/src/main.ts` | process bootstrap |
-| `apps/api/src/db/**` | CLI scripts |
-| `apps/web/src/main.tsx` | process bootstrap |
-| `**/shared/test/**` | test harness |
-| `apps/api/test/**` | e2e lives outside `src/**` |
-| `apps/api/src/openapi/export-openapi.ts` | CLI entry point (same nature as `apps/api/src/db/**`); the document builder it wraps stays in the denominator |
-| `apps/api/src/shared/config/coverage-metric/*.sample.ts` | fixtures of the coverage-metric contract, measured by its own nested run — `if-else.sample.ts` is required to stay uncovered here |
+| Excluded                                                                     | Why                                                                                                                               |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `**/*.spec.ts`, `**/*.int-spec.ts`, `**/*.e2e-spec.ts`, `**/*.test.{ts,tsx}` | the tests themselves                                                                                                              |
+| `**/*.d.ts`, `**/*.fixture.ts`                                               | no executable logic                                                                                                               |
+| `apps/api/src/main.ts`                                                       | process bootstrap                                                                                                                 |
+| `apps/api/src/db/**`                                                         | CLI scripts                                                                                                                       |
+| `apps/web/src/main.tsx`                                                      | process bootstrap                                                                                                                 |
+| `**/shared/test/**`                                                          | test harness                                                                                                                      |
+| `apps/api/test/**`                                                           | e2e lives outside `src/**`                                                                                                        |
+| `apps/api/src/openapi/export-openapi.ts`                                     | CLI entry point (same nature as `apps/api/src/db/**`); the document builder it wraps stays in the denominator                     |
+| `apps/api/src/shared/config/coverage-metric/*.sample.ts`                     | fixtures of the coverage-metric contract, measured by its own nested run — `if-else.sample.ts` is required to stay uncovered here |
 
 One bar, 90 on every metric: a global threshold plus a 90 per glob (`apps/api/src/**`,
 `apps/web/src/**`) — statements, branches, functions and lines alike (AD-027). A floor is never
-lowered to make a push pass; the way past a red gate is covering the code. The api now clears the
-bar on all four metrics — statements 96.69 % (965/998), branches 95.33 % (449/471), functions
-94.92 % (280/295), lines 96.84 % (920/950), measured on 2026-08-22 — so `pnpm test:coverage` is
-green and the pre-push gate enforces the floor instead of reporting a known failure. `pnpm test`
-stays the Docker-free inner loop.
+lowered to make a gate pass; the way past a red gate is covering the code. `pnpm test` stays the
+Docker-free inner loop.
 
 ## Performance
 

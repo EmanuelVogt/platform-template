@@ -20,7 +20,7 @@ pnpm test | test:coverage | test:int | test:e2e | test:db
 pnpm vitest run --project api|web <path>   run one file/dir, skip the full suite
 pnpm contract               Zod → openapi.json → Kubb client
 pnpm contract:consumers     which screens consume an operationId/route
-pnpm contract:diff          readable pt-BR summary of an openapi.json change
+pnpm contract:diff          readable summary of an openapi.json change
 pnpm skills:sync            re-link .claude/skills → .agents/skills
 pnpm harness:test           the Claude Code hook tests (.claude/hooks/__tests__) — seconds, no Docker
 pnpm platform module add    install a catalog entry into this product
@@ -83,10 +83,10 @@ carries code only.
 Run artifacts are written in **English** — every file under `.ca-plans/`, including
 `DECISIONS.md` entries and Handoff, lessons, and the feature slug itself — and so is every
 payload to a worker, scout, runner, wave verifier or Reviewer. Agents are the only readers, and
-each artifact is re-read on every turn for the life of the run; pt-BR is for the chat reply,
-never for disk. A decision discussed in pt-BR is recorded in English; only a product string (UI
+each artifact is re-read on every turn for the life of the run; the product locale is for the chat reply,
+never for disk. A decision discussed in it is recorded in English; only a product string (UI
 label, error message) or a domain term with no English equivalent is quoted as is. The
-`plans-in-english` hook blocks a `.ca-plans/` write that reads as pt-BR prose.
+`plans-in-english` hook blocks a `.ca-plans/` write that reads as non-English prose.
 
 **A handoff says what is left, not what was done.** Every agent that picks up the run re-reads
 the `## Handoff` section of `plan.md` whole — context that doesn't change a decision is a

@@ -41,7 +41,7 @@ Not one of the 4 → badly named/badly structured code, fix the cause.
 
 **Also banned:** TODO without a measurable condition (ok: `// TODO(2026-Q3): remove after the auth migration, issue #142`), comment left stale when editing adjacent code, multi-paragraph block inside a function (extract a function), commented-out code (git keeps it).
 
-**JSDoc/TSDoc:** only on public API (export consumed outside the module/slice) AND when the signature does not cover the contract (idempotency, side effect, ordering, lock). Documents the contract, never the implementation. Text in pt-BR; tags/types in English. Paraphrasing the signature = AI comment, delete.
+**JSDoc/TSDoc:** only on public API (export consumed outside the module/slice) AND when the signature does not cover the contract (idempotency, side effect, ordering, lock). Documents the contract, never the implementation. Text in the product locale (`AGENTS.md`, Two standing rules); tags/types in English. Paraphrasing the signature = AI comment, delete.
 
 ## Documentation
 
@@ -51,7 +51,7 @@ Not one of the 4 → badly named/badly structured code, fix the cause.
 
 - Identifiers vs. comments/docstrings/user-facing errors: see [`AGENTS.md`](../../../AGENTS.md) (Two standing rules).
 - Stack technical terms (`stream`, `cache`, `webhook`, `payload`, `idempotente`, `outbox`): English.
-- Internal logs: pt-BR with English stack terms (`unauthorized`, `forbidden`, `not found`, `timeout`).
+- Internal logs: the product locale with English stack terms (`unauthorized`, `forbidden`, `not found`, `timeout`).
 - Never leak stack traces/SQL/internal paths in a user-facing message.
 
 ## Naming
@@ -101,7 +101,7 @@ Casing table by kind and file naming: back in `../backend-architecture/SKILL.md`
 - Custom classes in `domain/` (`extends DomainError`); the global filter maps → RFC 7807.
 - No swallowing. A `try/catch` that logs and continues needs a written reason (comment case 4).
 - `unknown` in catch, always narrowing; re-throw what you did not handle.
-- User-facing: pt-BR, no stack/SQL/path. `correlationId` in the envelope (RFC 7807 on the back).
+- User-facing: the product locale, no stack/SQL/path. `correlationId` in the envelope (RFC 7807 on the back).
 - Logs: pass `{ err }`, never `err.message` (loses the stack).
 
 ## Async

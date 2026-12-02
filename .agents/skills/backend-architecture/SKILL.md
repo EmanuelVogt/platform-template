@@ -81,7 +81,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   (`Origin`, `X-CSRF-Token`, `X-Correlation-Id`) are **never** operation parameters — the api-client interceptor adds
   them. Pipeline: edit schema → `pnpm contract` (root `openapi.json` + Kubb client) → `turbo typecheck` with the web;
   CI fails on an uncommitted `openapi.json`. A contract change breaks on the **front**, never in the api.
-- **Errors (RFC 7807).** A custom error extends the kernel `DomainError` (pt-BR `title`/`detail`, opt-in
+- **Errors (RFC 7807).** A custom error extends the kernel `DomainError` (`title`/`detail` in the product locale, opt-in
   `retryAfterSeconds` and extension members). `type` is `<base>/<module>/<english-slug>`; the module's `TYPE_BASE` **is
   its folder name** (`error-namespace`); 403 and 503 have a single kernel home. `ProblemDetailsFilter` renders every
   error as `application/problem+json` with `correlationId`, `instance` without query string, `Retry-After` on 429/503,
@@ -144,7 +144,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
 
 - **Logging.** pino JSON via `LoggerFactory.forModule(scope)`; every line carries request, correlation and causation
   ids, tenant and actor id; `trace_id`/`span_id` come from the instrumentation, never by hand. One line per request;
-  bodies only in development; PII and secrets redacted at every depth. Messages pt-BR with English technical terms;
+  bodies only in development; PII and secrets redacted at every depth. Messages in the product locale with English technical terms;
   event names `domain.subject_action`.
 - **Tracing.** OTel auto-instrumentations; exporters come from env (none → nothing exported, trace ids still reach the
   logs). `@Traced` on use cases and handlers: in-process calls are child spans; an event consumer starts a **new trace
@@ -154,9 +154,8 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
 
 One mould: filesystem sweep, a sanity `it` on the glob, offenders `toEqual([])`, an allowlist with a reason per entry
 and a dead-entry `it`; a new spec lives next to the code it guards; bypassing one without a justified allowlist entry
-fails the PR. Pre-push: `db:check:journal` → typecheck → `pnpm test:coverage`, one Vitest process over the four
-projects (`api`, `api-int`, `api-e2e`, `web`) against real Postgres and Redis — it needs Docker, and a coverage floor
-below the calibrated one aborts the push (AD-027). e2e snapshots the exported `openapi.json`; a public facade gets a
+fails the PR. The gates are in `dev-workflow` § Gates; `pnpm test:coverage` runs one Vitest process over the four projects
+(`api`, `api-int`, `api-e2e`, `web`) against real Postgres and Redis (Docker). e2e snapshots the exported `openapi.json`; a public facade gets a
 shape snapshot. In Claude Code the harness enforces this earlier: `backend-protocol` refuses an `apps/api` edit until the
 agent has loaded this handbook and blocks the write-time subset of the rules below on production `.ts` (not specs or tests); `backend-conformance` runs the
 specs of this table when an agent that edited `apps/api/src` stops, and keeps it working while they fail.

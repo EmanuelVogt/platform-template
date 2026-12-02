@@ -1,18 +1,27 @@
--- Encaixa a tabela `tags` na trilha de auditoria genérica, extraído de
--- apps/api/drizzle/migrations/0003_audit_trail.sql (linha "SELECT audit.attach('tag', 'tags', ...)").
--- audit.attach só existe quando a entrada `audit` está instalada no app filho — dependência de
--- ordem, não de dependsOn (tag não exige audit). O guard abaixo faz este arquivo instalar sem
--- erro num filho sem a entrada `audit`; rodar `platform module add audit` depois não reencaixa
--- retroativamente — reaplique este arquivo manualmente se a ordem de instalação for invertida.
+-- Declara as tabelas desta entrada que vão para a trilha da entrada `audit`. Mesmo mecanismo do
+-- `professional/migrations/custom/01_audit_attach_professional.sql` (AD-032): a entrada auditada
+-- só DECLARA a lista, numa função idempotente; quem a executa é
+-- `audit/migrations/custom/02_attach_module_hooks.sql`, que descobre cada `<schema>.attach_audit()`
+-- via `pg_proc`. A chamada direta a `audit.attach` dependeria da ordem de instalação (tag e audit
+-- dependem só de identity) e deixaria a trilha vazia sem erro. O `PERFORM` final cobre o produto
+-- que já tem audit instalado.
+CREATE OR REPLACE FUNCTION tag.attach_audit()
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF to_regprocedure('audit.attach(text,text,text[],text[])') IS NULL THEN
+    RAISE NOTICE 'entrada audit ausente: tabela tags nao anexada a trilha';
+    RETURN;
+  END IF;
+
+  PERFORM audit.attach('tag', 'tags', '{id}', '{}');
+END;
+$$;
+--> statement-breakpoint
+
 DO $$
 BEGIN
-  IF EXISTS (
-    SELECT 1
-    FROM pg_proc p
-    JOIN pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'audit' AND p.proname = 'attach'
-  ) THEN
-    PERFORM audit.attach('tag', 'tags', '{id}', '{}');
-  END IF;
+  PERFORM tag.attach_audit();
 END;
 $$;

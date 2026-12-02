@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [3.1.2]
+
+### Fixed
+
+- `migrations/custom/01_audit_attach_tags.sql` declares `tag.attach_audit()` (hook run by the `audit` entry) instead of calling `audit.attach` directly, so the `tags` audit trail no longer depends on the install order of `tag` and `audit`. Advisory: ADV-20261202-02.
+
 ## [3.1.1]
 
 ### Changed

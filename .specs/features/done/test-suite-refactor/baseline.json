@@ -1,7 +1,7 @@
 {
   "totals": {
-    "files": 337,
-    "sites": 2154
+    "files": 331,
+    "sites": 2113
   },
   "files": [
     {
@@ -376,54 +376,6 @@
       "count": 3
     },
     {
-      "file": "apps/api/src/shared/infra/storage/null-storage.adapter.spec.ts",
-      "titles": [
-        "put rejeita com StorageUnavailableError",
-        "getStream rejeita com StorageUnavailableError",
-        "head rejeita com StorageUnavailableError",
-        "delete rejeita com StorageUnavailableError",
-        "putStream rejeita com StorageUnavailableError"
-      ],
-      "count": 5
-    },
-    {
-      "file": "apps/api/src/shared/infra/storage/object-storage.port.spec.ts",
-      "titles": [
-        "é um symbol único para injeção"
-      ],
-      "count": 1
-    },
-    {
-      "file": "apps/api/src/shared/infra/storage/s3-storage.adapter.spec.ts",
-      "titles": [
-        "configura o client com a região explícita da config (sem 'auto' hard-coded), path-style, credenciais, requestHandler com timeout/maxSockets",
-        "put envia PutObjectCommand com bucket/key/body/contentType e abortSignal",
-        "put mapeia TimeoutError do SDK pra StorageUnavailableError (503)",
-        "getStream retorna o Body do GetObjectCommand sem passar abortSignal",
-        "head mapeia contentType/sizeBytes/etag da resposta",
-        "head aplica defaults quando a resposta omite os campos",
-        "head retorna null quando o objeto não existe (send rejeita com erro comum)",
-        "head mapeia TimeoutError do SDK pra StorageUnavailableError em vez de null",
-        "delete envia DeleteObjectCommand com a key e abortSignal",
-        "delete mapeia AbortError do SDK pra StorageUnavailableError (503)",
-        "putStream repassa o stream ao bucket com a key e o contentType",
-        "putStream propaga a falha do stream de origem"
-      ],
-      "count": 12
-    },
-    {
-      "file": "apps/api/src/shared/infra/storage/storage.config.spec.ts",
-      "titles": [
-        "parseia env válida",
-        "rejeita endpoint não-URL",
-        "rejeita chave faltando",
-        "aplica os defaults de timeout/sockets quando ausentes",
-        "coage STORAGE_REQUEST_TIMEOUT_MS/STORAGE_MAX_SOCKETS de string pra number",
-        "isStorageConfigured é falso sem nenhuma var STORAGE_* e verdadeiro com apenas uma presente"
-      ],
-      "count": 6
-    },
-    {
       "file": "apps/api/src/shared/kernel/access/access.guard.spec.ts",
       "titles": [
         "libera a rota pública",
@@ -487,15 +439,6 @@
         "capacidade zero recusa desde a primeira aquisição"
       ],
       "count": 6
-    },
-    {
-      "file": "apps/api/src/shared/kernel/collections/set-equal.spec.ts",
-      "titles": [
-        "retorna true para mesmas chaves em ordem diferente",
-        "retorna false quando tamanhos diferem",
-        "conta multiplicidade — duplicatas importam"
-      ],
-      "count": 3
     },
     {
       "file": "apps/api/src/shared/kernel/context/event-context.spec.ts",
@@ -920,11 +863,10 @@
         "lança TooManyRequestsError com o retryAfter do limiter",
         "ignora rota sem @RateLimit",
         "consome a chave ip:<ip>:<rota> com o limite e a janela da metadata",
-        "repassa critical da metadata para o consume",
         "expõe a chave de metadata do kernel",
-        "guarda { limit, windowSeconds, critical } sob a chave do kernel"
+        "guarda { limit, windowSeconds } sob a chave do kernel"
       ],
-      "count": 7
+      "count": 6
     },
     {
       "file": "apps/api/src/shared/kernel/rate-limit/rate-limit.module.spec.ts",
@@ -941,8 +883,7 @@
       "file": "apps/api/src/shared/kernel/rate-limit/resilient-rate-limiter.spec.ts",
       "titles": [
         "repassa o resultado do primário quando ele responde",
-        "primário fora + critical: o fallback enforça o mesmo limite e janela",
-        "primário fora + chave não crítica: libera com retryAfterSeconds 0",
+        "primário fora: o fallback enforça o mesmo limite e janela em toda chave",
         "primeiro erro depois de saudável: um warn e um rate-limiter.degraded",
         "segundo erro na mesma queda não emite nem loga de novo",
         "primeiro sucesso depois da queda descarta o estado local e emite recovered",
@@ -951,7 +892,7 @@
         "reset repassa ao primário e sinaliza recuperação como o consume",
         "reset com o primário fora limpa a chave local e sinaliza a queda"
       ],
-      "count": 10
+      "count": 9
     },
     {
       "file": "apps/api/src/shared/kernel/redaction/sensitive-keys.spec.ts",
@@ -1025,22 +966,6 @@
         "client dedicado que não conecta: skipped com motivo, sem pedir conexão ao pool"
       ],
       "count": 16
-    },
-    {
-      "file": "apps/api/src/shared/kernel/scheduling/weekly-slot.spec.ts",
-      "titles": [
-        "lista os 5 tipos e deriva disponibilidade",
-        "aceita slots válidos",
-        "acusa tipo, dia e janela inválidos",
-        "acusa overlap dentro da mesma classe, mas não entre classes",
-        "subtractSpans recorta janelas",
-        "intersectSpans cruza janelas mantendo semântica semiaberta",
-        "effectiveWindowsByDay = disponibilidade menos bloqueios",
-        "subtractSpans pula corte já consumido por outro e corte fora da janela",
-        "subtractSpans zera a janela quando o corte cobre tudo, sem sobra ao final",
-        "effectiveWindowsByDay preserva dia sem bloqueio e omite dia zerado"
-      ],
-      "count": 10
     },
     {
       "file": "apps/api/src/shared/kernel/tracing/event-trace-propagation.spec.ts",
@@ -1324,11 +1249,10 @@
     {
       "file": "apps/api/test/bootstrap-product.e2e-spec.ts",
       "titles": [
-        "rawBody: true entrega o corpo cru no request, antes do parse do body",
         "o seam do produto roda depois de mountDocs",
         "createApp só resolve depois que o seam do produto termina — logo, sempre antes de listen"
       ],
-      "count": 3
+      "count": 2
     },
     {
       "file": "apps/api/test/health.e2e-spec.ts",
@@ -2911,14 +2835,13 @@
       "file": "catalog/identity/single-tenant/api/application/use-cases/login/login.use-case.spec.ts",
       "titles": [
         "credenciais válidas retornam user + sessionToken raw e criam sessão",
-        "rate-limit estourado lança SEM chamar verify (pré-argon2)",
-        "estouro do bucket da conta é 429 antes do lookup, sem verify",
+        "bucket %s estourado: 401 idêntico a senha errada, verify dummy, sem lookup",
         "e-mail desconhecido é negado de forma idêntica ao existente",
+        "consome IP, IP+conta e conta, nessa ordem, com a janela única",
+        "IP esgotado não consome o teto global da conta (atacante isolado não tranca o dono)",
         "a chave da conta usa o e-mail normalizado — o mesmo do repositório",
-        "login bem-sucedido limpa o bucket da conta",
-        "login falho NÃO limpa o bucket da conta",
-        "os dois buckets negando devolve o 429 da conta (edge case)",
-        "o burst por IP é critical — o teto sobrevive à queda do Redis",
+        "login bem-sucedido zera conta e IP+conta, mas não o bucket do IP",
+        "login falho NÃO zera nenhum bucket",
         "usuário inexistente: roda verify dummy e lança InvalidCredentialsError",
         "conta com lockedUntil: senha correta entra e limpa o lockout",
         "senha errada: grava login_failed FORA da tx e NÃO incrementa lockout",
@@ -2932,7 +2855,7 @@
         "login sem device cookie publica device_new_login",
         "login com device cookie CONHECIDO não publica"
       ],
-      "count": 21
+      "count": 20
     },
     {
       "file": "catalog/identity/single-tenant/api/application/use-cases/logout/logout.use-case.spec.ts",

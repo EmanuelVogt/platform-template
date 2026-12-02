@@ -76,7 +76,6 @@ test("blocks a staged focused test and names file:line", () => {
     assert.equal(status, 2)
     assert.match(stderr, /Commit held/)
     assert.match(stderr, /src\/a\.spec\.ts:2 — focused test/)
-    assert.match(stderr, /PLATFORM_COMMIT_STUBS_OFF=1/)
   })
 })
 
@@ -263,7 +262,7 @@ test("follows `cd <repo> &&` and `git -C <repo>` from another cwd", () => {
   })
 })
 
-test("escape hatch prefix passes, on the user's say-so", () => {
+test("a typed in-command OFF prefix does not bypass the gate", () => {
   withRepo((dir) => {
     put(dir, "src/a.spec.ts", 'it.only("x", () => {});\n')
     assert.equal(
@@ -271,7 +270,7 @@ test("escape hatch prefix passes, on the user's say-so", () => {
         command: "PLATFORM_COMMIT_STUBS_OFF=1 git commit -m x",
         cwd: dir,
       }).status,
-      0
+      2
     )
   })
 })

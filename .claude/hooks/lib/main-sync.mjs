@@ -190,7 +190,6 @@ export const classify = (git, ctx) => {
 // every statement of `command` that lands on or pushes the default branch
 // (`env.main`), following `cd` and `git checkout/switch <branch>` within the command
 export const mainOps = (command, cwd, env) => {
-  const main = env.main ?? FALLBACK_BRANCH
   const ops = []
   let dir = cwd
   const branchOverride = new Map()
@@ -214,7 +213,7 @@ export const mainOps = (command, cwd, env) => {
     if (!LANDING.has(git.sub) && git.sub !== "push") continue
     const branch = branchOverride.get(target) ?? env.branchOf(target)
     const op = classify(git, {
-      main,
+      main: env.main ?? FALLBACK_BRANCH,
       branch,
       containsOriginMain: (ref) => env.containsOriginMain(target, ref),
     })

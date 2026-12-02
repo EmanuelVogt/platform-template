@@ -6,7 +6,7 @@ access guard only; UI kit is the product's choice), HTTP contract via Zod → Op
 generated Kubb client. Generated from `platform-template` — upstream changes arrive via
 `copier update` (see [`docs/dev/template.md`](docs/dev/template.md)); a newer template tag
 or a fix landing on an installed catalog entry surfaces at session start via the
-template-behind and pending-advisories hooks — the routine is the `template-update` skill, run by
+platform-status hook — the routine is the `template-update` skill, run by
 the `template-updater` agent (`.claude/agents/template-updater.md`).
 Version truth for the template itself is the git tag + [`template-changelog.md`](docs/dev/template-changelog.md),
 never `package.json`.

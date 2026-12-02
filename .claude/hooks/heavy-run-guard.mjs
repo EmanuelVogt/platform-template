@@ -20,10 +20,8 @@
 // starting one is still gated, because it competes with a suite in flight.
 // CLI: `node heavy-run-guard.mjs --wait [minutes]` blocks until the machine is
 // free by the same rules (exit 0) or the deadline passes (exit 1, default 10).
-// Overrides: the human, in the main session, prefixes the command with
-// `PLATFORM_HEAVY_GUARD_OFF=1`; inside a subagent the prefix is ignored — the
-// call is never the user's. The same variable in the process environment turns
-// the guard off entirely, for debugging the harness itself.
+// Override: `PLATFORM_HEAVY_GUARD_OFF=1` in the user's own shell environment turns the
+// guard off; typing it in front of a command does nothing.
 // Harness tooling — not app code.
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -191,16 +189,6 @@ const guard = () => {
   const heavy = starter(command)
   if (!heavy) return
 
-  // the human's in-band override — main session only: a subagent's call is
-  // never the user's decision, so the prefix does nothing there. A caller with
-  // no human-typed Bash at all (Codex) marks every call as agent through
-  // PLATFORM_HEAVY_GUARD_CALLER=codex.
-  const inSubagent =
-    Boolean(data.agent_id) ||
-    process.env.PLATFORM_HEAVY_GUARD_CALLER === "codex"
-  if (!inSubagent && new RegExp(`(^|[\\s;&|(])${OVERRIDE}=1\\s`).test(command))
-    return
-
   const state = busy()
   if (state.free) return
 
@@ -213,9 +201,6 @@ wrong in the code.`
 of CPU with nothing wrong in the code — and this is how it runs out of memory.`
 
   const waitCmd = `node "${path.resolve(process.argv[1])}" --wait`
-  const override = inSubagent
-    ? ""
-    : `\n\nTo run it anyway — the user's decision, never the agent's — prefix the command with ${OVERRIDE}=1.`
 
   process.stdout.write(
     JSON.stringify({
@@ -236,7 +221,7 @@ How to proceed:
      it exits 0, repeat this same command: the guard re-evaluates on every call.
   2. While waiting, move on with what does not depend on this command.
   3. If a pinpoint answer is enough, run a single test file instead of the suite.
-  If it is still busy after the wait, report instead of insisting.${override}`,
+  If it is still busy after the wait, report instead of insisting.`,
       },
     })
   )

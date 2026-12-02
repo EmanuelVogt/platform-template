@@ -84,7 +84,7 @@ documented as advisories in `docs/advisories/ADV-YYYYMMDD-NN.md`, with frontmatt
 severity, detect, fix, parity`. The body, in pt-BR, describes context, impact and steps. Once
 tagged, the file is immutable — the child app never deletes or moves advisories. The child keeps
 a ledger in `docs/advisories/APPLIED.md` (`- ADV-… — YYYY-MM-DD — <commit>`), listed in
-`_skip_if_exists` in `copier.yml`. The hook `.claude/hooks/pending-advisories.mjs` prints the
+`_skip_if_exists` in `copier.yml`. The hook `.claude/hooks/platform-status.mjs` prints the
 difference between advisories and ledger, filtered by the versions pinned in the lockfile.
 
 See the full details of the advisory flow in [`../advisories/`](../advisories/).

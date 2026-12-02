@@ -165,9 +165,12 @@ const command = data.tool_input?.command
 if (typeof command !== "string" || !/\bgit\b/.test(command)) process.exit(0)
 
 const cwd = data.cwd || process.cwd()
-const main = mainBranchOf(cwd)
+let mainBranch
 const env = {
-  main,
+  get main() {
+    mainBranch ??= mainBranchOf(cwd)
+    return mainBranch
+  },
   resolve: (from, to) =>
     path.resolve(from, to.replace(/^~(?=\/|$)/, os.homedir())),
   branchOf: (dir) => tryGit(dir, ["symbolic-ref", "--short", "-q", "HEAD"]),
@@ -177,6 +180,7 @@ const env = {
 
 const candidates = mainOps(command, cwd, env)
 if (candidates.length === 0) process.exit(0)
+const main = env.main
 const drift = readDrift(candidates[0].dir, main)
 // re-read after the fetch: "does this branch already carry origin?" needs the fresh ref
 const { block, remind } = decide(mainOps(command, cwd, env), drift, main)

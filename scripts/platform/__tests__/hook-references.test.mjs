@@ -144,8 +144,8 @@ function isKnownHandbookException(relFile, reference) {
   )
 }
 
-test("the harness ships exactly 29 hook files under .claude/hooks (24 hooks + 5 in lib/)", () => {
-  assert.equal(listHookFiles().length, 29)
+test("the harness ships exactly 21 hook files under .claude/hooks (16 hooks + 5 in lib/)", () => {
+  assert.equal(listHookFiles().length, 21)
 })
 
 test("the hook tests ship with the harness and `harness:test` runs them", () => {
@@ -154,6 +154,23 @@ test("the hook tests ship with the harness and `harness:test` runs them", () => 
     name.endsWith(".test.mjs")
   )
   assert.ok(tests.length >= 11, `only ${tests.length} hook test files`)
+  // every hook is exercised by a hooks/__tests__ file (by name) or a scripts/platform one
+  const sources = [
+    ...readdirSync(testsDir).map((name) => path.join(testsDir, name)),
+    ...readdirSync(TESTS_DIR).map((name) => path.join(TESTS_DIR, name)),
+  ]
+    .filter((file) => file.endsWith(".mjs"))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n")
+  for (const hook of listHookFiles().filter(
+    (file) => path.dirname(file) === HOOKS_DIR
+  )) {
+    const name = path.basename(hook, ".mjs")
+    assert.ok(
+      sources.includes(`"${name}"`) || sources.includes(`${name}.mjs`),
+      `hook ${name} has no test`
+    )
+  }
   assert.ok(shippedSet().has(".claude/hooks/__tests__/run-hook.mjs"))
   const manifest = JSON.parse(
     readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")
@@ -231,11 +248,26 @@ test("plans-in-english.mjs and wave-plan-check.mjs are registered; the telemetry
     "delegate-to-subagent",
     "dispatch-log",
     "subagent-model-required",
+    "edit-reminders",
+    "comment-policy",
+    "contract-enum",
+    "claim-evidence",
+    "findings-filed",
+    "session-context-checkpoint",
+    "pending-advisories",
+    "template-behind",
+    "kill-orphan-dev-servers",
+    "no-servers-left-behind",
   ]) {
     assert.doesNotMatch(settings, new RegExp(`${gone}\\.mjs`))
     assert.equal(existsSync(path.join(HOOKS_DIR, `${gone}.mjs`)), false)
   }
   assert.equal(existsSync(path.join(HOOKS_DIR, "plans-in-english.mjs")), true)
+  assert.equal(
+    (settings.match(/docs-stay-lean\.mjs/g) ?? []).length,
+    1,
+    "docs-stay-lean gates Edit/Write only, never Bash"
+  )
   assert.equal(existsSync(path.join(HOOKS_DIR, "wave-plan-check.mjs")), true)
 })
 
@@ -347,16 +379,6 @@ test("no handbook names a conformance spec or helper that does not exist (TOOL-0
   }
 })
 
-test("contract-enum.mjs no longer points at the absent select-options helper or contract-enums spec", () => {
-  const content = readFileSync(
-    path.join(HOOKS_DIR, "contract-enum.mjs"),
-    "utf8"
-  )
-  assert.doesNotMatch(content, /select-options\.ts/)
-  assert.doesNotMatch(content, /enumOptions/)
-  assert.doesNotMatch(content, /contract-enums\.test\.ts/)
-})
-
 test("frontend-architecture skill no longer claims a contract-enums spec gates pre-push and CI", () => {
   const content = readFileSync(
     path.join(
@@ -370,16 +392,6 @@ test("frontend-architecture skill no longer claims a contract-enums spec gates p
   )
   assert.doesNotMatch(content, /contract-enums.*(pre-push|CI)/s)
   assert.doesNotMatch(content, /`contract-enums`\s*(conformance\s*)?spec/)
-})
-
-test("edit-reminders.mjs no longer mandates @workspace/ui, design tokens or Lucide", () => {
-  const content = readFileSync(
-    path.join(HOOKS_DIR, "edit-reminders.mjs"),
-    "utf8"
-  )
-  assert.doesNotMatch(content, /@workspace\/ui/)
-  assert.doesNotMatch(content, /design tokens/)
-  assert.doesNotMatch(content, /Lucide/)
 })
 
 // plan-02's skill name map — the 9 guidance docs that became skills (D-04), and the

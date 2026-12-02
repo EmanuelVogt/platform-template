@@ -178,8 +178,7 @@ leaks stack, SQL or paths; the `correlationId` is shown in support and toast sur
   `shared/lib/`: a pt-BR label per value (mandatory), a badge color (optional); the full record
   makes a new contract member break the build. Divergence is `.override()`, a subset is
   `.pick()` — never a second map. Local schemas use `z.enum(generatedConst)`; pure-UI closed
-  sets stay local literals. Gate: review, with the `contract-enum` harness hook warning at edit
-  time when a hand-written list matches a contract enum exactly.
+  sets stay local literals. Gate: review.
 - A select shows a label, never an id. The kit's `Select` is closed: it takes `items`
   (`{ value, label }` lists, never a record) and renders them itself, so the list on screen and
   the list that resolves the label are the same. A value missing from `items` is resolved by

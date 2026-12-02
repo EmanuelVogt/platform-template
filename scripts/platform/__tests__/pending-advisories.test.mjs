@@ -21,7 +21,7 @@ const HOOK_PATH = path.join(
   REPO_ROOT,
   ".claude",
   "hooks",
-  "pending-advisories.mjs"
+  "platform-status.mjs"
 )
 const FIXTURES_DIR = path.join(TESTS_DIR, "fixtures", "pending-advisories")
 const ADVISORY_FILE_RE = /^ADV-.*\.md$/
@@ -242,27 +242,6 @@ test("kernel com lock presente porém vazio: a linha de kernel aparece, a linha 
     payload.hookSpecificOutput.additionalContext,
     "ADV-20260823-01 bug high kernel"
   )
-})
-
-test("UserPromptSubmit só dispara no primeiro prompt da sessão", () => {
-  const sessionId = randomUUID()
-  const projectDir = path.join(FIXTURES_DIR, "pending")
-
-  const first = runHook({
-    projectDir,
-    hookEventName: "UserPromptSubmit",
-    sessionId,
-  })
-  assert.equal(first.status, 0)
-  assert.notEqual(first.stdout, "")
-
-  const second = runHook({
-    projectDir,
-    hookEventName: "UserPromptSubmit",
-    sessionId,
-  })
-  assert.equal(second.status, 0)
-  assert.equal(second.stdout, "")
 })
 
 test("docs/advisories/ADV-*.md reais parseiam com o parser real (README.md/APPLIED.md ficam fora do glob)", () => {

@@ -25,7 +25,7 @@ world reads.
 - NOT for the product's own business code — that is `creating-issues` § Mode C, in the
   product's tracker.
 - NOT for something a pending advisory already covers (`pnpm platform status`), a newer
-  template tag already fixes (the template-behind hook / `status` output), or a hunch with
+  template tag already fixes (the platform-status hook / `status` output), or a hunch with
   no `file:line` behind it.
 - NOT in the template repository itself — there, fix it directly (PR + tag).
 

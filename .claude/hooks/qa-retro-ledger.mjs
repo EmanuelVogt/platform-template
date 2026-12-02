@@ -36,7 +36,17 @@ if (!texts.some((text) => /Status:\s*Done\b/.test(text))) process.exit(0)
 
 const runDir = dirname(filePath)
 const reviewPath = join(runDir, "review.md")
-if (!existsSync(reviewPath)) process.exit(0)
+if (!existsSync(reviewPath)) {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        additionalContext: `\`Status: Done\` written with no ${reviewPath}: the QA retro was not checked. Write the review's QA Log (ca-full-cycle review.md § 3.5) before closing the run.`,
+      },
+    })
+  )
+  process.exit(0)
+}
 
 const review = readFileSync(reviewPath, "utf8")
 const qaLog = review.split(/^## QA Log\b[^\n]*$/m)[1]?.split(/^## /m)[0] ?? ""

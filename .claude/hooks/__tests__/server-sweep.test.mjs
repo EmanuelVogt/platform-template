@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -70,7 +76,8 @@ const nest = (dir) =>
   `node ${dir}/apps/api/node_modules/.bin/../@nestjs/cli/bin/nest.js start --watch`
 
 const killOrphans = (root, rows, input = { session_id: SESSION }) =>
-  runHook("kill-orphan-dev-servers", input, {
+  runHook("server-sweep", input, {
+    args: ["end"],
     env: {
       CLAUDE_PROJECT_DIR: root,
       PLATFORM_PS_OUTPUT: rows.join("\n"),
@@ -85,7 +92,7 @@ const killedPids = (stdout) =>
       )
     : []
 
-test("kill-orphan-dev-servers: this session's next dev in a worktree and nest in the main checkout", () => {
+test("server-sweep end: this session's next dev in a worktree and nest in the main checkout", () => {
   withWorkspace((root) => {
     const wt = join(root, ".worktrees", "x")
     const { code, stdout } = killOrphans(root, [
@@ -99,7 +106,7 @@ test("kill-orphan-dev-servers: this session's next dev in a worktree and nest in
   })
 })
 
-test("kill-orphan-dev-servers: a server in a .claude/worktrees checkout is still a server", () => {
+test("server-sweep end: a server in a .claude/worktrees checkout is still a server", () => {
   withWorkspace((root) => {
     const wt = join(root, ".claude", "worktrees", "y")
     const { stdout } = killOrphans(root, [
@@ -110,7 +117,7 @@ test("kill-orphan-dev-servers: a server in a .claude/worktrees checkout is still
   })
 })
 
-test("kill-orphan-dev-servers: the pnpm dev wrapper owns the family — one kill per family", () => {
+test("server-sweep end: the pnpm dev wrapper owns the family — one kill per family", () => {
   withWorkspace((root) => {
     const api = join(root, "apps", "api")
     const { stdout } = killOrphans(root, [
@@ -145,7 +152,7 @@ test("kill-orphan-dev-servers: the pnpm dev wrapper owns the family — one kill
   })
 })
 
-test("kill-orphan-dev-servers: skips a server another session or the user's terminal started", () => {
+test("server-sweep end: skips a server another session or the user's terminal started", () => {
   withWorkspace((root) => {
     const wt = join(root, ".worktrees", "x")
     const { code, stdout } = killOrphans(root, [
@@ -158,7 +165,7 @@ test("kill-orphan-dev-servers: skips a server another session or the user's term
   })
 })
 
-test("kill-orphan-dev-servers: skips this session's server in another repository", () => {
+test("server-sweep end: skips this session's server in another repository", () => {
   withWorkspace((root) => {
     withWorkspace((other) => {
       const { stdout } = killOrphans(root, [
@@ -170,7 +177,7 @@ test("kill-orphan-dev-servers: skips this session's server in another repository
   })
 })
 
-test("kill-orphan-dev-servers: skips an unrelated process of this session", () => {
+test("server-sweep end: skips an unrelated process of this session", () => {
   withWorkspace((root) => {
     const { stdout } = killOrphans(root, [
       row(PID, 1, "?", root, SESSION, "vim some-file.ts"),
@@ -180,7 +187,7 @@ test("kill-orphan-dev-servers: skips an unrelated process of this session", () =
   })
 })
 
-test("kill-orphan-dev-servers: a shell or pgrep that mentions vite's entry is never a server; node on the entry is", () => {
+test("server-sweep end: a shell or pgrep that mentions vite's entry is never a server; node on the entry is", () => {
   withWorkspace((root) => {
     const web = join(root, "apps", "web")
     const { code, stdout } = killOrphans(root, [
@@ -210,13 +217,14 @@ test("kill-orphan-dev-servers: a shell or pgrep that mentions vite's entry is ne
   })
 })
 
-test("kill-orphan-dev-servers: no session id, empty or malformed ps output exits 0", () => {
+test("server-sweep end: no session id, empty or malformed ps output exits 0", () => {
   withWorkspace((root) => {
     const line = row(PID, 1, "?", root, SESSION, next(root))
     const noSession = runHook(
-      "kill-orphan-dev-servers",
+      "server-sweep",
       {},
       {
+        args: ["end"],
         env: {
           CLAUDE_PROJECT_DIR: root,
           CLAUDE_CODE_SESSION_ID: "",
@@ -234,25 +242,22 @@ test("kill-orphan-dev-servers: no session id, empty or malformed ps output exits
   })
 })
 
-test("kill-orphan-dev-servers: malformed stdin exits 0 silently", () => {
-  const { code, stdout, stderr } = runHook(
-    "kill-orphan-dev-servers",
-    "not json",
-    {
-      env: {
-        CLAUDE_CODE_SESSION_ID: "",
-        PLATFORM_PS_OUTPUT: "",
-        PLATFORM_KILL_DRY_RUN: "1",
-      },
-    }
-  )
+test("server-sweep end: malformed stdin exits 0 silently", () => {
+  const { code, stdout, stderr } = runHook("server-sweep", "not json", {
+    args: ["end"],
+    env: {
+      CLAUDE_CODE_SESSION_ID: "",
+      PLATFORM_PS_OUTPUT: "",
+      PLATFORM_KILL_DRY_RUN: "1",
+    },
+  })
 
   assert.equal(code, 0)
   assert.equal(stdout, "")
   assert.equal(stderr, "")
 })
 
-test("no-servers-left-behind: sweeps a detached server of this session (Linux tty `?`), never the user's terminal", () => {
+test("server-sweep sweep: sweeps a detached server of this session (Linux tty `?`), never the user's terminal", () => {
   withWorkspace((root) => {
     const session = `${SESSION}-sweep-${process.pid}`
     const env = (rows) => ({
@@ -267,14 +272,14 @@ test("no-servers-left-behind: sweeps a detached server of this session (Linux tt
       agent_type: "general-purpose",
     }
     try {
-      const arm = runHook("no-servers-left-behind", event, {
+      const arm = runHook("server-sweep", event, {
         env: env([]),
         args: ["arm"],
       })
       assert.equal(arm.code, 0)
 
       const sweep = runHook(
-        "no-servers-left-behind",
+        "server-sweep",
         { ...event, agent_transcript_path: "/x/subagents/agent-a1.jsonl" },
         {
           env: env([
@@ -302,7 +307,7 @@ test("no-servers-left-behind: sweeps a detached server of this session (Linux tt
 })
 
 test(
-  "kill-orphan-dev-servers: reads the session id of a live process from /proc",
+  "server-sweep end: reads the session id of a live process from /proc",
   { skip: process.platform !== "linux" },
   async () => {
     const root = makeWorkspace()
@@ -340,9 +345,12 @@ test(
     try {
       await new Promise((resolve) => setTimeout(resolve, 300))
       const { code, stdout } = runHook(
-        "kill-orphan-dev-servers",
+        "server-sweep",
         { session_id: `${SESSION}-live` },
-        { env: { CLAUDE_PROJECT_DIR: root, PLATFORM_KILL_DRY_RUN: "1" } }
+        {
+          args: ["end"],
+          env: { CLAUDE_PROJECT_DIR: root, PLATFORM_KILL_DRY_RUN: "1" },
+        }
       )
 
       assert.equal(code, 0)
@@ -354,3 +362,32 @@ test(
     }
   }
 )
+
+test("server-sweep end: deletes this session's platform-* tmp state and nothing else", () => {
+  const session = `cleanup-${process.pid}-${Date.now()}`
+  const mine = [
+    join(tmpdir(), `platform-backend-protocol-${session}-main`),
+    join(tmpdir(), `platform-backend-conformance-${session}-main.json`),
+    join(tmpdir(), `platform-tripwires-${session}`),
+  ]
+  const others = [
+    join(tmpdir(), `platform-tripwires-${session}x`),
+    join(tmpdir(), `unrelated-${session}`),
+  ]
+  for (const file of [...mine, ...others]) writeFileSync(file, "1")
+  try {
+    const { code } = runHook(
+      "server-sweep",
+      { session_id: session },
+      {
+        args: ["end"],
+        env: { PLATFORM_PS_OUTPUT: "", PLATFORM_KILL_DRY_RUN: "1" },
+      }
+    )
+    assert.equal(code, 0)
+    for (const file of mine) assert.equal(existsSync(file), false, file)
+    for (const file of others) assert.equal(existsSync(file), true, file)
+  } finally {
+    for (const file of [...mine, ...others]) rmSync(file, { force: true })
+  }
+})

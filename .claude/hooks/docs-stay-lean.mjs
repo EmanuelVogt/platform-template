@@ -1,21 +1,15 @@
 #!/usr/bin/env node
-// PreToolUse(Edit|Write|MultiEdit|Bash): handbooks under docs/ and CLAUDE.md /
-// AGENTS.md are manuals — mechanism, commands, the one caveat that bites.
-// Reasoning, rejected alternatives and history belong in the platform's decision
-// log (`.ca-plans/`, a lean one-liner per decision) or a run's own design doc —
-// never inline here.
-// Three checks on the text a write ADDS:
-//   1. growth — an edit may add at most MAX_GROWTH lines net; a new file may
-//      have at most MAX_NEW_FILE lines;
-//   2. rationale prose in a handbook — "por quê", "porque", "descartado",
-//      "optamos"… and headings like "Why…", "Alternatives", "Context";
-//   3. Bash writes into docs/ (heredoc, sed -i, tee, python open(..., 'w')) are
-//      refused so the content always passes through Edit/Write and checks 1–2.
-// Template files keep the `.md.jinja` suffix and count as handbooks too.
-// Ledgers are exempt — they are append-only records, not handbooks, and the cap
-// would make the record impossible: docs/advisories/ has its own format (loader +
-// hook), and docs/dev/template-changelog.md gains a section per release, where a
-// major carries child migration steps (AD-006).
+// PreToolUse(Edit|Write|MultiEdit): handbooks under docs/, .agents/skills/ and CLAUDE.md /
+// AGENTS.md are manuals — mechanism, commands, the one caveat that bites. Reasoning,
+// rejected alternatives and history belong in the decision log (`.ca-plans/`) or a run's
+// own design doc — never inline here.
+// Two checks:
+//   1. growth — the file may grow at most MAX_GROWTH lines net (resulting size minus the
+//      current size); a new file may have at most MAX_NEW_FILE lines;
+//   2. rationale prose in the text the write adds ("porque", "descartado", "optamos"…,
+//      headings like "Why…", "Alternatives", "Context").
+// Template files keep the `.md.jinja` suffix and count as handbooks too. Ledgers are
+// exempt: docs/advisories/ and docs/dev/template-changelog.md are append-only records.
 // A longer text is the user's call: PLATFORM_DOCS_LEAN_OFF=1 for that session.
 // Harness tooling — not app code.
 import { existsSync, readFileSync } from "node:fs"
@@ -29,11 +23,11 @@ const HANDBOOK = new RegExp(
 )
 const FROZEN = /(^|\/)(docs\/advisories\/|docs\/dev\/template-changelog\.md$)/
 
+// JS \b is ASCII-only; Unicode lookarounds end a word correctly ("porquê", "história").
 const RATIONALE_HEADING =
-  /^\s{0,3}#{1,6}\s*(por\s*qu[eê]|o\s+que\s+foi\s+descartado|alternativas?|alternatives?|motiva[çc][ãa]o|motivation|contexto|context|hist[óo]rico|history|racional|rationale|why\b)/imu
-// JS \b is ASCII-only, so "porquê" would never match at a word end; use Unicode lookarounds.
+  /^\s{0,3}#{1,6}\s*(por\s*qu[eê]|o\s+que\s+foi\s+descartado|alternativas?|alternatives?|motiva[çc][ãa]o|motivation|contexto|context|hist[óo]rico|history|racional|rationale|why)(?![\p{L}\p{N}])/imu
 const RATIONALE_PHRASE =
-  /(?<![\p{L}\p{N}])(por\s*qu[eê]|porque|o\s+motivo|descartad[oa]s?|foi\s+decidido|optamos|decidimos|a\s+raz[ãa]o|justificativa|trade-?offs?)(?![\p{L}\p{N}])/iu
+  /(?<![\p{L}\p{N}])(por\s*qu[eê]|porque|o\s+motivo|descartad[oa]s?|foi\s+decidido|optamos|decidimos|a\s+raz[ãa]o|justificativa)(?![\p{L}\p{N}])/iu
 
 let data
 try {
@@ -54,30 +48,8 @@ function block(message) {
   process.exit(2)
 }
 
-if (tool === "Bash") {
-  const cmd = String(input.command ?? "")
-  const docPath = String.raw`(docs/[^\s"']*${DOC}|(CLAUDE|AGENTS)${DOC})`
-  const touchesDocs = new RegExp(String.raw`(^|[\s"'=(])(\./)?${docPath}`).test(
-    cmd
-  )
-  if (!touchesDocs) process.exit(0)
-  const writes =
-    new RegExp(String.raw`(^|[^<>])>{1,2}\s*["']?(\./)?${docPath}`).test(cmd) ||
-    /\bsed\s+(-[a-zA-Z]*i|--in-place)/.test(cmd) ||
-    /\btee\b/.test(cmd) ||
-    new RegExp(String.raw`(?<!git\s)\b(cp|mv)\b[^|;&]*${docPath}`).test(cmd) ||
-    /open\([^)]*['"][wa]\+?['"]/.test(cmd) ||
-    /write_?(text|file)\(/.test(cmd)
-  if (!writes) process.exit(0)
-  block(
-    `Shell write into a handbook blocked — \`${cmd.slice(0, 100)}${cmd.length > 100 ? "…" : ""}\`.\nEdit docs with the Edit/Write tools so the text goes through the lean-docs checks (growth cap ${MAX_GROWTH} lines, no rationale prose in a handbook).`
-  )
-}
-
 const filePath = String(input.file_path ?? "")
-if (FROZEN.test(filePath)) process.exit(0)
-const isHandbook = HANDBOOK.test(filePath)
-if (!isHandbook) process.exit(0)
+if (FROZEN.test(filePath) || !HANDBOOK.test(filePath)) process.exit(0)
 
 const countLines = (s) => (s === "" ? 0 : s.split("\n").length)
 const prose = (s) =>
@@ -87,52 +59,50 @@ const prose = (s) =>
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/\[[^\]]*\]\([^)]*\)/g, " ")
 
-let added = 0
+const current = existsSync(filePath) ? readFileSync(filePath, "utf8") : null
+let resulting = null
 let newText = ""
-let label = ""
 
 if (tool === "Write") {
-  const content = String(input.content ?? "")
-  if (existsSync(filePath)) {
-    const current = readFileSync(filePath, "utf8")
-    added = countLines(content) - countLines(current)
-    newText = content
-    label = `Write grows \`${filePath}\` by ${added} lines (cap ${MAX_GROWTH})`
-  } else {
-    const lines = countLines(content)
-    if (lines > MAX_NEW_FILE) {
-      block(
-        `New handbook \`${filePath}\` has ${lines} lines (cap ${MAX_NEW_FILE}).\nA handbook is mechanism + commands + the caveat that bites. Cut, or split what is reasoning into the decision log (\`.ca-plans/\`) and link it.`
-      )
-    }
-    newText = content
-  }
+  resulting = String(input.content ?? "")
+  newText = resulting
 } else {
   const edits = tool === "MultiEdit" ? (input.edits ?? []) : [input]
-  const parts = []
-  for (const e of edits) {
-    const oldS = String(e?.old_string ?? "")
-    const newS = String(e?.new_string ?? "")
-    added += countLines(newS) - countLines(oldS)
-    parts.push(newS)
+  newText = edits.map((e) => String(e?.new_string ?? "")).join("\n")
+  if (current !== null) {
+    resulting = current
+    for (const e of edits) {
+      const oldS = String(e?.old_string ?? "")
+      const newS = String(e?.new_string ?? "")
+      if (oldS === "" || !resulting.includes(oldS)) continue
+      resulting = e?.replace_all
+        ? resulting.split(oldS).join(newS)
+        : resulting.replace(oldS, () => newS)
+    }
   }
-  newText = parts.join("\n")
-  label = `Edit grows \`${filePath}\` by ${added} lines (cap ${MAX_GROWTH})`
 }
 
-if (added > MAX_GROWTH) {
-  block(
-    `${label}.\nA handbook is mechanism + commands + the caveat that bites. Cut to the lines a reader needs to act; reasoning, history and rejected alternatives go to the decision log \`.ca-plans/\` (link it, don't restate it).`
-  )
+if (current === null) {
+  const lines = countLines(resulting ?? newText)
+  if (lines > MAX_NEW_FILE) {
+    block(
+      `New handbook \`${filePath}\` has ${lines} lines (cap ${MAX_NEW_FILE}).\nA handbook is mechanism + commands + the caveat that bites. Cut, or move the reasoning to the decision log (\`.ca-plans/\`) and link it.`
+    )
+  }
+} else if (resulting !== null) {
+  const growth = countLines(resulting) - countLines(current)
+  if (growth > MAX_GROWTH) {
+    block(
+      `${tool} grows \`${filePath}\` by ${growth} lines (cap ${MAX_GROWTH}).\nA handbook is mechanism + commands + the caveat that bites. Cut to the lines a reader needs to act; reasoning, history and rejected alternatives go to the decision log \`.ca-plans/\` (link it, don't restate it).`
+    )
+  }
 }
 
 const text = prose(newText)
-const heading = text.match(RATIONALE_HEADING)
-const phrase = text.match(RATIONALE_PHRASE)
-if (heading || phrase) {
-  const hit = (heading ?? phrase)[0].trim()
+const hit = (text.match(RATIONALE_HEADING) ?? text.match(RATIONALE_PHRASE))?.[0]
+if (hit) {
   block(
-    `Rationale prose in a handbook blocked — "${hit}" in \`${filePath}\`.\nHandbooks say what to do and how; the why, the rejected alternatives and the history live only in the decision log \`.ca-plans/\` or a run's own design doc. Link it and delete the explanation.`
+    `Rationale prose in a handbook blocked — "${hit.trim()}" in \`${filePath}\`.\nHandbooks say what to do and how; the why, the rejected alternatives and the history live only in the decision log \`.ca-plans/\` or a run's own design doc. Link it and delete the explanation.`
   )
 }
 

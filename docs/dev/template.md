@@ -59,7 +59,7 @@ To see what would change without touching the disk: `copier update --pretend --d
 `pnpm platform status` prints the installed template version (`_commit`), the latest
 stable `v*` tag on the source (`git ls-remote`, 8s timeout, `--offline` to skip), the
 installed entries from the lock and the pending advisories — `--json` for an agent. The
-`template-behind` session-start hook runs the same check (one `ls-remote` per 24h per
+`platform-status` session-start hook runs the same check (one `ls-remote` per 24h per
 machine, cached in the OS temp dir) and names the skill when the product is behind.
 
 The skill applies **one tag per cycle** in a worktree: `copier update --vcs-ref <tag>`,

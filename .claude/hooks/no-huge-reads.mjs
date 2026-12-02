@@ -4,10 +4,12 @@
 // than the peak of a whole session, and keeps being repaid on every following
 // turn. The guard is by size, not by list: it also catches a lockfile, a new
 // snapshot and a fixture nobody foresaw. Reading a range (offset/limit) is
-// still free.
+// still free. Harness and docs files (.agents, .claude, docs, .ca-plans) are exempt: the
+// handbook must be readable whole. A `cat big | head` pipeline is a slice, not a full read.
 // Harness tooling — not app code.
 import { readFileSync, statSync } from "node:fs"
 import path from "node:path"
+import { firstSegment, statements } from "./lib/shell-statements.mjs"
 
 const LIMIT_BYTES = 100_000
 const MAX_LINES = 400
@@ -20,8 +22,10 @@ try {
 }
 
 const cwd = data.cwd || process.cwd()
+const EXEMPT = /^(\.agents|\.claude|docs|\.ca-plans)\//
 const size = (p) => {
   try {
+    if (EXEMPT.test(path.relative(cwd, p))) return 0
     const s = statSync(p)
     return s.isFile() ? s.size : 0
   } catch {
@@ -80,7 +84,9 @@ if (data.tool_name === "Bash") {
   const command = data.tool_input?.command
   if (typeof command !== "string") process.exit(0)
 
-  for (const segment of command.split(/&&|\|\||[;|\n]/)) {
+  for (const statement of statements(command)) {
+    const segment = firstSegment(statement)
+    if (segment !== statement) continue
     const segTokens = segment.trim().split(/\s+/).filter(Boolean)
     if (segTokens.length === 0) continue
     const cmd = path.basename(

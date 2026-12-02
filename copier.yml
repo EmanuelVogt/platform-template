@@ -40,7 +40,7 @@ _exclude:
   # gate de tag do próprio template — assume `_copier_conf.answers_file` ausente
   # e o `.copier-answers.yml.jinja` da raiz; no filho seria inerte, mas não deve
   # nem chegar lá. O filho não ganha workflow de atualização nenhum: ele nunca se
-  # atualiza sozinho — detectar o atraso é automático (hook `template-behind`),
+  # atualiza sozinho — detectar o atraso é automático (hook `platform-status`),
   # aplicar é ato do operador, pela skill `template-update`
   - .github/workflows/template-release.yml
   # gate de formatação do próprio template — o filho herda um `.prettierrc` que

@@ -80,7 +80,7 @@ The 1M window is why: nothing ever forced a break.
   user a **ready-to-paste prompt** for the next session — what to load, checkout and
   branch, the exact next step, the 1–3 constraints that must not be lost. **Never clear
   mid-task** — rebuilding from disk costs more than it saves. The signal comes from
-  `session-context-checkpoint.mjs` and the status line, but the judgement about which exit
+  `reinject-tripwires.mjs` and the status line, but the judgement about which exit
   fits and where the boundary is stays with the agent, never with a hook.
 - **Discovery goes to `repo-scout`, not to the main context.** **87% of all shell output
   is navigation** — 587 search calls and 381 file reads through the shell, against 33 for
@@ -116,7 +116,7 @@ The 1M window is why: nothing ever forced a break.
   Delegation_; workers, wave verifiers and the Reviewer dispatch as
   `Agent(subagent_type: "general-purpose", model: <tier>)` with the card path in the
   payload — there is no per-role agent definition file.
-- **The template update runs in `template-updater`.** The `template-behind` hook tells the
+- **The template update runs in `template-updater`.** The `platform-status` hook tells the
   main window to dispatch `.claude/agents/template-updater.md` (sonnet; opus only with
   `escalation:`) instead of running the `template-update` skill inline: a multi-tag update
   is copier output, conflict diffs and several full gates — all of it absorbed in a
@@ -192,18 +192,12 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
 
 - `.claude/hooks/branch-only-in-worktree.mjs` — blocks branch creation in the main
   checkout. Rule in `.agents/skills/dev-workflow/SKILL.md`.
-- `.claude/hooks/contract-consumers.mjs` — runs `pnpm contract:consumers` when a
-  `*.contract.ts` file is edited. **Claude Code only** — in Cursor and Codex, run the
+- `.claude/hooks/contract-consumers.mjs` — `PostToolUse`: when a `*.contract.ts` file is
+  edited, adds the consuming front files as context (never blocks). **Claude Code only** — in Cursor and Codex, run the
   command by hand. Rule in `.agents/skills/backend-architecture/SKILL.md`.
 - `.claude/hooks/reinject-tripwires.mjs` — re-injects the CLAUDE.md Two standing rules
-  section on the next prompt every ~2 MB of transcript growth, so long sessions don't
+  section on the next prompt once per 60k-token bucket past 120k tokens of context, so long sessions don't
   drift from the initial instructions.
-- `.claude/hooks/edit-reminders.mjs` — on an `apps/web` edit, a pointer to the
-  `frontend-architecture` skill (FSD boundaries, no barrels, the Kubb client; the UI kit is
-  the product's); on any code edit, the comment policy (the backend handbook is not
-  nudged here: `backend-protocol` forces it). Rate-limited per
-  session **and per agent** (a subagent gets its own copy) to once every ~2 MB of
-  transcript instead of every edit.
 - `.claude/hooks/backend-protocol.mjs` — forces the backend protocol on every agent, main
   thread and subagents alike. `mark` (`PostToolUse(Read|Skill)`) records that this agent
   loaded `.agents/skills/backend-architecture/SKILL.md` (a whole Read or the `Skill` tool);
@@ -215,8 +209,10 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
   imports in `domain/`, layer crossings, cross-module deep imports, RULE A, the root
   connection, `console`, `EventEmitter2`, `Result`/`Either`, `forwardRef`, `tx` in a
   repository signature, a use case without a transaction marker) — a violation already in
-  the file never blocks an unrelated edit; `reset` (`SessionStart` `compact|clear`) drops
-  the main thread's marker, since the handbook left the context. Per-agent markers in the
+  the file never blocks an unrelated edit. The same gate requires
+  `frontend-architecture` for production `.ts/.tsx` under `apps/web-vite/src` and
+  `apps/web-next/src`. `reset` (`SessionStart` `compact|clear`) drops
+  the main thread's markers, since the handbooks left the context. Per-agent markers in the
   tmpdir; `PLATFORM_BACKEND_PROTOCOL_OFF=1` disables it. **Claude Code only** — in Cursor
   and Codex the rule is the `AGENTS.md` row.
 - `.claude/hooks/backend-conformance.mjs` — `track` (`PostToolUse(Edit|Write|MultiEdit)`)
@@ -236,20 +232,17 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
   [Token economy](#token-economy); constants at the top of the file). Fires in the main
   thread and inside subagents alike; `PLATFORM_SPECS_LANG_OFF=1` disables it. Rule in
   `.agents/skills/dev-workflow/SKILL.md` and `ca-full-cycle` Critical Rule 6.
-- `.claude/hooks/docs-stay-lean.mjs` — `PreToolUse(Edit|Write|MultiEdit|Bash)`: blocks a
+- `.claude/hooks/docs-stay-lean.mjs` — `PreToolUse(Edit|Write|MultiEdit)`: blocks a
   handbook edit (`docs/` outside `advisories/`, `CLAUDE.md`/`AGENTS.md`, the
-  `.md.jinja` variants included) that grows the file by more than 30 lines or a new handbook
-  over 80 lines, and any shell write into those
-  files (heredoc, `sed -i`, `tee`, `open(…, 'w')`) so the text always passes through
-  Edit/Write. Constants at the top of the file; `PLATFORM_DOCS_LEAN_OFF=1` disables it. Rule
+  `.md.jinja` variants included) that leaves the file more than 30 lines longer or a new
+  handbook over 80 lines, and rationale prose in the added text. Constants at the top of the file; `PLATFORM_DOCS_LEAN_OFF=1` disables it. Rule
   in `.agents/skills/code-quality/SKILL.md` § Documentation.
-- `.claude/hooks/template-behind.mjs` — `SessionStart` and the first `UserPromptSubmit`:
-  in a generated product, compares `.copier-answers.yml`'s `_commit` with the latest
-  stable `v*` tag of `_src_path` (one `git ls-remote` per 24h per machine, cached in the
-  OS temp dir, 8s timeout, silent offline) and names the `template-update` skill when the
-  product is behind. Silent in the template repository. Sibling of
-  `pending-advisories.mjs`, which does the same for catalog advisories. Rule in
-  `docs/dev/template.md`.
+- `.claude/hooks/platform-status.mjs` — `SessionStart`: in a generated product, names the
+  `template-update` skill when `.copier-answers.yml`'s `_commit` is behind the latest stable
+  `v*` tag of `_src_path` (one `git ls-remote` per 24h, cached in the tmpdir, silent
+  offline), adds the kernel advisories of that tag's remote feed, and lists the advisories
+  pending for installed modules (`docs/advisories/APPLIED.md` ledger). Silent in the
+  template repository.
 - `.claude/hooks/wave-plan-check.mjs` — `PostToolUse(Edit|Write|MultiEdit)` on
   `.ca-plans/*/plan*.md`: re-runs two rules of the Wave/Cluster Cross-Check after every write
   of a plan — sibling clusters of one wave share no path (exact, or glob containment), and an
@@ -262,38 +255,11 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
   a `grep`/`head` passes. The message names the cheap path for each known offender.
   **Claude Code only** — in Cursor and Codex the rule is the never-open list in the
   `repo-discovery` skill.
-- `.claude/hooks/session-context-checkpoint.mjs` — warns the agent once the session
-  crosses 120k tokens of context, then every +60k, asking it to reach the next natural
-  boundary and then choose `/compact` (same direction, recent turns still the working
-  set) or `/clear` (new stretch of work or a change of direction — Handoff written, plus
-  a ready-to-paste prompt for the next session in the user's language); at 250k it asks
-  the agent to stop starting new work and hand off now, `/clear` by default. It only
-  measures and reports; it never clears or compacts. Rule in
-  [Token economy](#token-economy).
-- `.claude/hooks/no-servers-left-behind.mjs` — `SubagentStart` (`arm`), `SubagentStop`
-  (`sweep`): an agent leaves no dev server hanging. `arm` records, when the first agent of a
-  batch starts, which servers were already alive; `sweep` terminates, when the last one
-  exits, every family that appeared since — a `pnpm dev` or `nest start --watch` a worker
-  booted and never killed holds the port and keeps compiling until the machine reboots.
-  With a sibling still running the sweep is deferred: a fan-out shares the process table,
-  and only the last agent out tells a leak from a server another worker is still using. An
-  agent that dies without its stop event drops out of the batch after 90 min. Only families
-  carrying this session's `CLAUDE_CODE_SESSION_ID` count — a parallel session's are not its own. Per-session
-  state in the tmpdir (`platform-servers-<session>.json`), never blocks a stop,
-  `PLATFORM_SERVER_SWEEP_OFF=1` disables it — the escape hatch for a server an agent booted
-  for the main thread to use.
-- `.claude/hooks/kill-orphan-dev-servers.mjs` — `SessionEnd`: the backstop of the one
-  above — kills the servers THIS session started (they inherit its `CLAUDE_CODE_SESSION_ID`,
-  read from `/proc/<pid>/environ` on Linux, `ps -E` on macOS) in every checkout sharing the
-  repo's git dir; another session's servers survive. Test seams: `PLATFORM_PS_OUTPUT`,
-  `PLATFORM_KILL_DRY_RUN=1`.
-  Detection in `lib/dev-servers.mjs`, shared by both: a process holding a port or a watcher
-  (vite, `nest start`, `next dev`, a `--watch` tsc/vitest/jest, nodemon/tsx, drizzle studio,
-  `node dist/main`, an attached `docker compose up`), climbing from the leaf to the wrapper
-  that owns the port (`pnpm dev`, `concurrently`) to kill the whole family — SIGTERM on the
-  leaf alone leaves the wrapper respawning it. A one-shot run (`vite build`, `vitest run`)
-  is not a server, and what runs in a **terminal of the main checkout** is the user's and is
-  never touched. **Claude Code only** — in Cursor and Codex, kill the server by hand.
+- `.claude/hooks/server-sweep.mjs` — dev servers of the session: `arm` (`SubagentStart`)
+  records the servers alive, `sweep` (`SubagentStop`) terminates what appeared since when
+  the last agent exits, `end` (`SessionEnd`) terminates every server of the session and
+  deletes its `platform-*-<session_id>*` tmpdir state. `PLATFORM_SERVER_SWEEP_OFF=1`
+  disables it.
 - `.claude/hooks/main-sync-guard.mjs` — `SessionStart` (`--session`), `PreToolUse(Bash)`,
   lefthook `post-commit`/`post-merge` (`--git-hook`): blocks landing on (or pushing) the
   default branch while it is behind origin, and reminds that pushing unpushed work is the
@@ -301,25 +267,19 @@ never recreate `.cursor/skills` — Cursor reads `.agents` directly.
   origin/HEAD, else `main`/`master`), never assumed.
 - `.claude/hooks/heavy-run-guard.mjs` — `PreToolUse(Bash)`: denies a heavy run (test,
   typecheck, lint, build, contract regen, dev, install) while another one is alive or the
-  machine is under load/memory pressure; `--wait` blocks until free. Escape hatch, the
-  user's call only: a `PLATFORM_HEAVY_GUARD_OFF=1` prefix.
+  machine is under load/memory pressure; `--wait` blocks until free. Escape hatch: `PLATFORM_HEAVY_GUARD_OFF=1` in
+  the user's own shell environment (a typed prefix does nothing).
 - `.claude/hooks/commit-no-stubs.mjs` — `PreToolUse(Bash)` on `git commit`: holds a commit
   whose diff adds `.only`, a bare `.skip`/`.todo`, a literal-on-literal `expect`, a "not
   implemented" throw, a lint/ts suppression or an unconditioned `TODO`;
-  `PLATFORM_COMMIT_STUBS_OFF=1` prefix on the user's say-so only.
-- `.claude/hooks/comment-policy.mjs` — `PostToolUse(Edit|Write|MultiEdit)`: blocks a
-  mechanical comment violation (unconditioned `TODO`, `eslint-disable`, banner); any other
-  new comment, and an unsourced narrative one ("usually", "legacy"), comes back as context.
-- `.claude/hooks/claim-evidence.mjs` — `Stop`: re-opens the turn once when the reply states a
-  frequency, history or intent with no source and no hypothesis label;
-  `PLATFORM_CLAIMS_OFF=1` disables it.
-- `.claude/hooks/findings-filed.mjs` — `Stop`: re-opens the turn once when the reply parks a
-  problem or improvement for later ("fora do escopo", "pré-existente", "fica para depois",
-  "out of scope", "follow-up"…) and cites no issue (`#<n>`, `/issues/<n>`) — the agent files
-  it (`creating-issues` § Mode C, or `platform-feedback`) or says in one line why it is not a
-  finding. A sentence naming the user's ledger (Out of Scope, Deferred Ideas, Assumptions,
-  `research.md`, `context.md`) is exempt; `PLATFORM_FINDINGS_OFF=1` disables it. **Claude
-  Code only** — in Cursor and Codex the rule is the `AGENTS.md` row.
+  `PLATFORM_COMMIT_STUBS_OFF=1` in the user's own shell environment only.
+- `.claude/hooks/qa-retro-ledger.mjs` — `PreToolUse(Edit|Write|MultiEdit)` on a run plan
+  `.ca-plans/<run>/plan*.md` that sets `Status: Done`: blocks while a QA Log finding in the
+  sibling `review.md` lacks its retro marker or lesson guard; a missing `review.md` adds a
+  context note. `PLATFORM_RETRO_OFF=1` disables it.
+- `.claude/hooks/release-guard.mjs` — `PreToolUse(Bash)`, template repository only (silent
+  without `catalog/`): blocks hand-cutting or pushing a `vX.Y.Z` tag and `gh release
+create`; `template-release.yml` cuts the tag. `PLATFORM_RELEASE_GUARD_OFF=1` disables it.
 - Tests: `.claude/hooks/__tests__/` — `run-hook.mjs` spawns each hook as Claude Code does;
   `pnpm harness:test`, also a lefthook pre-push step.
 - `.claude/statusline.mjs` — status line showing the session's current context, dim below

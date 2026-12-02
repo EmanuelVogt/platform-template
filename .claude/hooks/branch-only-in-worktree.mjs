@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// PreToolUse(Bash): blocks creating/switching a branch in the main checkout — the
-// "worktree or main" rule (.agents/skills/dev-workflow/SKILL.md). The main directory is
+// PreToolUse(Bash): blocks creating a branch or moving HEAD (`checkout|switch <ref>`) in the
+// main checkout — the "worktree or main" rule (.agents/skills/dev-workflow/SKILL.md). The main directory is
 // shared between agents: moving HEAD there changes the files underneath
 // whoever is working on main in parallel. A new branch only inside a worktree
 // (git worktree add). Harness tooling — not app code.
 import { readFileSync, statSync } from "node:fs"
 import path from "node:path"
+import { firstSegment, statements } from "./lib/shell-statements.mjs"
 
 let data
 try {
@@ -62,7 +63,27 @@ const BRANCH_NON_CREATING = new Set([
   "--edit-description",
 ])
 
-const createsBranch = (tokens, gitIdx) => {
+const currentBranch = (dir) => {
+  for (let current = path.resolve(dir); ; current = path.dirname(current)) {
+    try {
+      const head = readFileSync(path.join(current, ".git", "HEAD"), "utf8")
+      return /^ref: refs\/heads\/(.+)$/m.exec(head)?.[1] ?? null
+    } catch {
+      if (path.dirname(current) === current) return null
+    }
+  }
+}
+
+// `checkout|switch <ref>` without `--` or a flag: the HEAD of the checkout moves
+const movesHead = (rest, target) => {
+  if (rest.includes("--") || rest.some((t) => t.startsWith("-") && t !== "-"))
+    return false
+  const [ref] = rest
+  if (!ref || ref === ".") return false
+  return ref !== currentBranch(target)
+}
+
+const createsBranch = (tokens, gitIdx, cwd) => {
   let i = gitIdx + 1
   let dirOverride = null
   while (i < tokens.length && tokens[i].startsWith("-")) {
@@ -82,6 +103,10 @@ const createsBranch = (tokens, gitIdx) => {
     creates = rest.some(
       (t) => t === "-b" || t === "-B" || t === "--orphan" || /^-[bB]./.test(t)
     )
+    creates ||= movesHead(
+      rest,
+      dirOverride ? path.resolve(cwd, dirOverride) : cwd
+    )
   } else if (sub === "switch") {
     creates = rest.some(
       (t) =>
@@ -91,6 +116,10 @@ const createsBranch = (tokens, gitIdx) => {
         t === "--force-create" ||
         t === "--orphan" ||
         /^-[cC]./.test(t)
+    )
+    creates ||= movesHead(
+      rest,
+      dirOverride ? path.resolve(cwd, dirOverride) : cwd
     )
   } else if (sub === "branch") {
     const hasNonCreating = rest.some((t) =>
@@ -105,8 +134,9 @@ const createsBranch = (tokens, gitIdx) => {
 let cwd = data.cwd || process.cwd()
 const violations = []
 
-for (const segment of command.split(/&&|\|\||[;|\n]/)) {
-  const tokens = segment.trim().split(/\s+/).filter(Boolean)
+for (const statement of statements(command)) {
+  const segment = firstSegment(statement)
+  const tokens = segment.split(/\s+/).filter(Boolean)
   if (tokens.length === 0) continue
   if (tokens[0] === "cd" && tokens[1]) {
     cwd = path.resolve(cwd, tokens[1].replace(/^["']|["']$/g, ""))
@@ -115,7 +145,7 @@ for (const segment of command.split(/&&|\|\||[;|\n]/)) {
   const gitIdx = tokens.findIndex((t) => t === "git" || t.endsWith("/git"))
   if (gitIdx === -1) continue
   if (tokens.includes("worktree")) continue
-  const { creates, dirOverride } = createsBranch(tokens, gitIdx)
+  const { creates, dirOverride } = createsBranch(tokens, gitIdx, cwd)
   if (!creates) continue
   const target = dirOverride ? path.resolve(cwd, dirOverride) : cwd
   if (dirKind(target) === "main-checkout") violations.push(segment.trim())
@@ -124,7 +154,7 @@ for (const segment of command.split(/&&|\|\||[;|\n]/)) {
 if (violations.length === 0) process.exit(0)
 
 process.stderr.write(
-  `Branch creation blocked in the main checkout (.agents/skills/dev-workflow/SKILL.md):
+  `Branch creation or switch blocked in the main checkout (.agents/skills/dev-workflow/SKILL.md):
   ${violations.join("\n  ")}
 
 The main checkout is shared between agents: creating/switching a branch here

@@ -102,21 +102,19 @@ export function uniqueSessionId(label) {
   return `${label}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-const STATE_KEYS = ["comment-policy", "design-system"]
-
 export function cleanupSessionState(sessionId) {
   const candidates = [
     join(tmpdir(), `platform-tripwires-${sessionId}`),
-    join(tmpdir(), `platform-context-checkpoint-${sessionId}`),
-    join(tmpdir(), `platform-delegate-${sessionId}.json`),
-    join(tmpdir(), `platform-claim-evidence-${sessionId}`),
-    join(tmpdir(), `platform-findings-filed-${sessionId}`),
     join(tmpdir(), `platform-wave-${sessionId}.json`),
-    join(tmpdir(), `platform-backend-protocol-${sessionId}-main`),
-    join(tmpdir(), `platform-backend-conformance-${sessionId}-main.json`),
-    ...STATE_KEYS.map((key) =>
-      join(tmpdir(), `platform-reminder-${sessionId}-main-${key}`)
+    join(
+      tmpdir(),
+      `platform-backend-protocol-${sessionId}-main-backend-architecture`
     ),
+    join(
+      tmpdir(),
+      `platform-backend-protocol-${sessionId}-main-frontend-architecture`
+    ),
+    join(tmpdir(), `platform-backend-conformance-${sessionId}-main.json`),
   ]
   for (const path of candidates) {
     try {

@@ -13,7 +13,7 @@ const HOOK_PATH = path.join(
   REPO_ROOT,
   ".claude",
   "hooks",
-  "template-behind.mjs"
+  "platform-status.mjs"
 )
 
 function runHook({

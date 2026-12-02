@@ -3,7 +3,7 @@
 // consume the operations touched. The rule "a contract change is verified on the
 // consumer" (AGENTS.md) already existed as text and was forgotten mid-task
 // anyway — here it arrives at the moment of the edit, with the files in hand.
-// It is not a gate: what actually blocks is turbo typecheck on pre-push.
+// Context only, never a gate: what actually blocks is turbo typecheck on pre-push.
 // Harness tooling — not app code.
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -24,7 +24,7 @@ if (!isContract) process.exit(0)
 const repoRoot = process.env.CLAUDE_PROJECT_DIR ?? process.cwd()
 
 const result = spawnSync(
-  "node",
+  process.execPath,
   [
     path.join(repoRoot, "scripts", "contract-consumers.mjs"),
     "--for-file",
@@ -51,14 +51,16 @@ const rest =
     ? `\n  … and ${files.length - shown.length} more`
     : ""
 
-process.stderr.write(
-  `Contract edited — ${operations} operation(s); ${files.length} front file(s) consume it:
+const context = `Contract edited — ${operations} operation(s); ${files.length} front file(s) consume it:
 ${shown.map((file) => `  ${file}`).join("\n")}${rest}
+Check these before closing the task; a real break shows in \`turbo typecheck\` (after \`pnpm contract\`). What changed: \`pnpm contract:diff\`; per operation: \`pnpm contract:consumers <operationId>\`.`
 
-The edit was ALREADY APPLIED to the file — do NOT retry the same Edit.
-Check these files before closing the task. A real break shows up in \`turbo typecheck\`
-(after \`pnpm contract\` + rebuilding the dist); what changed in the contract: \`pnpm contract:diff\`.
-Per operation: \`pnpm contract:consumers <operationId>\`.
-`
+process.stdout.write(
+  JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: "PostToolUse",
+      additionalContext: context,
+    },
+  })
 )
-process.exit(2)
+process.exit(0)

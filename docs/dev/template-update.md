@@ -27,7 +27,7 @@ visible.
 | breaking | 30 days |
 | bug | 30 days |
 
-`pnpm platform status` and the `template-behind` session hook print, per pending
+`pnpm platform status` and the `platform-status` session hook print, per pending
 advisory, the days elapsed since its id date, marking it `overdue` past the cadence for
 its kind — a signal, never a blocker.
 
@@ -42,7 +42,7 @@ defect published after the product's installed tag still reaches it.
 
 Detection is automatic; applying is the operator's act. No workflow, in the product's
 repository or anywhere else, opens an update PR on a schedule — the lag and the pending
-advisories surface in the session (`template-behind` hook) and in `pnpm platform status`,
+advisories surface in the session (`platform-status` hook) and in `pnpm platform status`,
 and a human decides when to run the update, through the `template-update` skill.
 
 ## Commands

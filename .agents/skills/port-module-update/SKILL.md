@@ -21,7 +21,7 @@ description: Port a newer catalog version of an installed module into a child re
 4. **Read the CHANGELOG range.** `catalog/<name>/CHANGELOG.md`, every version heading strictly between the lock's `version` and the target tag's `module.json.version`. A version with committed code but no heading → stop, report `changelog-gap`.
 5. **Per changed file, hash-gate it.** Map catalog path to installed path (`api/**` → `apps/api/src/modules/<name>/**`; `web/core|react` → `<webRoot>/core|react`; `parity/*.parity.spec.ts` and `parity/contract.snapshot.json` → `apps/api/src/modules/<name>/__parity__/`). Hash the child's current file and compare to the lock's `files[].sha256` for that path:
    - Unchanged since install → apply the catalog version.
-   - Changed → do not overwrite; stop for *that file*, add it to a manual-merge list, and keep going with the rest of the diff.
+   - Changed → do not overwrite; stop for _that file_, add it to a manual-merge list, and keep going with the rest of the diff.
 6. **Migrations.** If any changed/ported file touches a Drizzle table definition, run `drizzle-kit generate` for the child's api app.
 7. **Parity.** Run the entry's parity spec (`apps/api/src/modules/<name>/__parity__/*.parity.spec.ts`) so a drift the diff missed still fails loudly.
 8. **Bump the lock.** Update `modules.<name>.version`, `.catalogRef`, refresh `files[].sha256` for every applied file, append any new migration filenames to `migrations[]`.

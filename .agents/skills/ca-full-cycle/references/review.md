@@ -110,7 +110,7 @@ the retro closes — three outputs, written with the fix, never deferred:
    `test` (regression in the fix commit) > `static-guard` (a check-script rule) > `tripwire` (a
    one-line rule re-read every session) > `lesson` (nothing automatable — the entry says why).
    The guard lands in the same fix cluster as the fix itself.
-3. **A ledger line** in `.ca-plans/LESSONS.md` (format in SKILL.md § *.ca-plans Structure*). A
+3. **A ledger line** in `.ca-plans/LESSONS.md` (format in SKILL.md § _.ca-plans Structure_). A
    recurring pattern is never a new line — increment its `hits` and escalate per SKILL.md.
 
 Findings routed as scope (§ 3 row 2) or preference (row 3) take no retro. Every QA Log finding

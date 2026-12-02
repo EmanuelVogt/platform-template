@@ -37,4 +37,4 @@ Upstream (authoring a catalog entry in this template repo): the repo's own `comm
 ## Two standing decisions worth knowing before touching an entry
 
 - Port inversion (breaking a real dependency edge by inverting who calls whom) is only justified where an actual cycle exists; every other cross-entry relationship is a plain declared `dependsOn`.
-- A cross-entry end-to-end test lives in the entry that is *downstream* in the dependency graph (the dependent), never in the dependency it reaches into.
+- A cross-entry end-to-end test lives in the entry that is _downstream_ in the dependency graph (the dependent), never in the dependency it reaches into.

@@ -112,20 +112,23 @@ if any commit lands after it; never per task, never per wave).
 # [Feature] — Plan
 
 ## Execution Protocol (MANDATORY)
+
 Implement with the `ca-full-cycle` skill — activate it by name and follow its Implement flow and
 Critical Rules. If it cannot be activated, STOP and tell the user.
 
-**Status:** Research → Planning → Implementing (wave k/N) → Review → QA → Done   ← the run's
+**Status:** Research → Planning → Implementing (wave k/N) → Review → QA → Done ← the run's
 single resume point; write every transition the moment it happens
 **Started:** [ISO datetime, at slug creation]
 **Pre-run tests:** [passed/skipped counts + the list/collect command that produced them — Implement pre-flight]
 **Brief:** `.ca-plans/[feature]/research.md`
 
 ## Gate Commands
+
 | Level | Command |
 | quick / full / wave / final | … |
 
 ## Wave Plan
+
 | Wave | Cluster | Tasks (order) | Files (Touches union) | Tier | Gate | Status |
 | 1 | C1 | T1 → T2 → T3 | … | mid | scoped | pending |
 | 2 (exclusive) | C3 | T7 | … | high | full-unit | pending |
@@ -133,7 +136,9 @@ single resume point; write every transition the moment it happens
 Cross-check: [pass — N clusters, no shared files, exclusives alone, every AC claimed]
 
 ## Tasks
+
 ### T1: …
+
 [fields above]
 ```
 
@@ -148,7 +153,7 @@ raw data) at wave close. The orchestrator is the only writer of `.ca-plans/` dur
   wave 1" — then [implement.md](implement.md).
 - **≤3 tasks** → light path: the task list IS the plan (still written to `plan.md`, waves
   collapsed to one); the planning window implements inline — [implement.md](implement.md)
-  § *Light path*.
+  § _Light path_.
 - Planning surfaces a hole in the brief (an AC that cannot be made precise, a contradiction) →
   that is a Rule-1 escalation: one pointed question to the user, fold the answer into
   `research.md`, continue. Ask only what blocks the plan.
@@ -156,5 +161,5 @@ raw data) at wave close. The orchestrator is the only writer of `.ca-plans/` dur
   → append it to `.ca-plans/DECISIONS.md` as the next AD-nn before dispatching. Feature-local
   choices stay in this plan.
 - Mid-Implement, a plan proven structurally wrong has a surgical repair route —
-  implement.md § *Failure handling* — that re-plans only what never dispatched; it is not a new
+  implement.md § _Failure handling_ — that re-plans only what never dispatched; it is not a new
   Plan phase and owes no gate.

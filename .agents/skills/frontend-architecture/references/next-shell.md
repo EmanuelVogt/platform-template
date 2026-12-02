@@ -24,4 +24,3 @@ AccessGuard → children`) and reads the route via `usePathname()`. There is no 
   — **fail-closed**, matching AD-017. `can(user, key)` / `useCan()` and nav follow the Vite
   convention, from the session entity of the installed identity entry.
 - Code splitting is automatic per route; catalog entries are untouched by the choice (AD-018).
-

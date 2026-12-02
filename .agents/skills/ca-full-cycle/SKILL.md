@@ -1,11 +1,10 @@
 ---
 name: ca-full-cycle
-description: End-to-end feature pipeline with ONE human gate before code — Research (grilling rounds + parallel code scouts; a raw concept is stress-tested before convergence), then autonomous Plan → Implement → Review — top-tier planning over mapped context, cheap workers in parallel waves, a verifier per wave, an independent Reviewer — closing with a human QA loop. Trigger on "full cycle", "research this and implement it", "resolve this end to end", "run the full cycle", "implement this autonomously", "QA findings", "resume full-cycle".
+description: End-to-end feature pipeline with one human gate before code: Research, then autonomous Plan, Implement, Review, and a human QA loop. Use for "full cycle", "research this and implement it", "QA findings", "resume full-cycle".
 license: CC-BY-4.0
 metadata:
-  author: Emanuel Vogt - github.com/EmanuelVogt
   version: 1.2.0
-  based-on: ca-spec-driven 1.0.0 (same author), itself derived from TLC Spec-Driven 3.2.0 by Felipe Rodrigues (github.com/felipfr), CC-BY-4.0. Keeps the wave/cluster delegation model, the tier-per-dispatch economics and the independent-verification stance; trims four phase gates down to one, adds a per-wave verifier and closes with a human QA loop.
+  based-on: TLC Spec-Driven 3.2.0 by Felipe Rodrigues (github.com/felipfr), CC-BY-4.0. Keeps the wave/cluster delegation model, the tier-per-dispatch economics and the independent-verification stance; trims four phase gates down to one, adds a per-wave verifier and closes with a human QA loop.
 ---
 
 # CA Full-Cycle — Research · Plan · Implement · Review
@@ -52,9 +51,7 @@ orchestrator reads its current phase reference whole.
    the feature (author ≠ reviewer, evidence-or-zero). Neither is optional, neither is offered as a
    question. Declared limit: the wave verifier anchors on the plan, the Reviewer on the brief — a
    wrong plan is caught by the brief-anchored close; a wrong brief is caught only by human QA.
-   That is what QA is for. **P0 adds a second, read-only review by a different model family**
-   (Codex CLI here) between the Reviewer's PASS and QA — fresh context does not decorrelate a
-   family's blind spots; the fix loop never leaves this window (review.md § 1b).
+   That is what QA is for.
 6. **Artifacts in English, chat in the user's language.** Everything under `.ca-plans/` plus
    slugs, payloads, summaries and verdicts is English — agents are the only readers, and English
    re-reads are cheaper. The QA script is chat, so it follows the user; product text (UI labels,
@@ -64,10 +61,10 @@ orchestrator reads its current phase reference whole.
 
 No ceremony table — the task count decides, after Plan:
 
-| Plan size            | Implement                                                                        | Wave verifier            | Reviewer                                      |
-| -------------------- | -------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------- |
-| **≤3 tasks** (light) | Inline in the planning window, per-task cycle, gates via the log-on-disk pattern | One, after the last task | Always — mid tier when non-P0, high otherwise |
-| **4+ tasks**         | Workers, one per cluster, waves in parallel                                      | One per wave             | Always — high tier by default                 |
+| Plan size            | Implement                                                                        | Wave verifier            | Reviewer                  |
+| -------------------- | -------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
+| **≤3 tasks** (light) | Inline in the planning window, per-task cycle, gates via the log-on-disk pattern | One, after the last task | Always — mid (high on P0) |
+| **4+ tasks**         | Workers, one per cluster, waves in parallel                                      | One per wave             | Always — mid (high on P0) |
 
 ## .ca-plans Structure
 
@@ -75,11 +72,10 @@ No ceremony table — the task count decides, after Plan:
 .ca-plans/
 ├── DECISIONS.md        # cross-run project decisions — lean AD log (below)
 ├── LESSONS.md          # cross-run error ledger — escaped bugs and their guards (review.md § 3.5)
-├── RUNS.md             # one entry per completed run: size, wall time, tokens, est. cost (review.md § Closeout)
 └── [feature]/          # short English kebab-case slug (guest-agenda-load, not a translated one)
     ├── research.md     # the brief: problem, context map, decisions, ACs with proofs
     ├── plan.md         # born with the slug; statuses + wave plan + gate commands (plan-NN.md when segmented)
-    └── review.md       # Reviewer report + QA findings log (≤ ~6 kB)
+    └── review.md       # Reviewer report + QA findings log
 ```
 
 `plan.md` is born as a stub with the slug and is the run's whole state: the header `Status:` line —
@@ -107,12 +103,12 @@ one (a static-guard script or a type-level constraint).
 
 ## Phases
 
-| Phase                                                                                      | Who            | Reference                               |
-| ------------------------------------------------------------------------------------------ | -------------- | --------------------------------------- |
-| Research — intake, concept stress-test, scout fan-out, grilling, the brief, the gate       | human + AI     | [research.md](references/research.md)   |
-| Plan — tasks, clusters, waves, tiers; auto-proceeds                                        | AI (top tier)  | [plan.md](references/plan.md)           |
-| Implement — dispatch, collect, verify per wave                                             | AI             | [implement.md](references/implement.md) |
-| Review + QA — independent review, P0 cross-model second review, QA script, correction loop | AI, then human | [review.md](references/review.md)       |
+| Phase                                                                                | Who            | Reference                               |
+| ------------------------------------------------------------------------------------ | -------------- | --------------------------------------- |
+| Research — intake, concept stress-test, scout fan-out, grilling, the brief, the gate | human + AI     | [research.md](references/research.md)   |
+| Plan — tasks, clusters, waves, tiers; auto-proceeds                                  | AI (top tier)  | [plan.md](references/plan.md)           |
+| Implement — dispatch, collect, verify per wave                                       | AI             | [implement.md](references/implement.md) |
+| Review + QA — independent review, QA script, correction loop                         | AI, then human | [review.md](references/review.md)       |
 
 **Resume:** step 0 — `git status --short`: a dirty tree means a worker died mid-task or a
 verifier died between inject and restore; restore any modification no resumable cluster owns
@@ -131,33 +127,28 @@ the phase the status names.
 
 The window that ran Research and Plan is the orchestrator — the most expensive context in the
 session. During Implement it dispatches, collects, records; it never edits code, never runs a test
-itself (measured in ca-spec-driven's origin project: a worker pays a median 21 turns and 94k of
-context before its first edit — which is why clusters are vertical slices, not single tasks).
+itself (a worker pays a large warm-up before its first edit, which is why clusters are vertical slices, not single tasks).
 
-| Role                          | Does                                                                                                                                                                         | Tier per dispatch                                           | Card / contract                                                 |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
-| **Scout**                     | Maps code during Research and audits Touches during Plan: returns `file:line` + one-line facts, never file content, ≤1.5 kB                                                  | low for a pointed question, mid for a module map            | contract in the payload                                         |
-| **Worker**                    | Executes ONE cluster: tasks in order, tests from ACs, scoped gate logged to disk, atomic commit each                                                                         | low mechanics · **mid always first** · high escalation-only | [cards/worker.md](references/cards/worker.md)                   |
-| **Wave verifier**             | Closes a wave, alone: runs the wave gate itself, checks delivery against the plan, kills one mutant on the wave's riskiest task, returns PASS/gaps                           | mid · high for a P0/exclusive wave                          | [cards/wave-verifier.md](references/cards/wave-verifier.md)     |
-| **Reviewer**                  | Closes the feature, fresh and independent: AC evidence check, Final gate, discrimination sensor, `review.md`                                                                 | mid default; high only for a P0 feature                     | [cards/reviewer.md](references/cards/reviewer.md)               |
-| **Second reviewer** (P0 only) | Cross-model read after the Reviewer's PASS, in a foreign harness (Codex CLI): re-derives ACs from the diff, probes, appends `## Second Review`; never fixes, never re-checks | n/a — the other harness's model; one pass per run           | [cards/second-reviewer.md](references/cards/second-reviewer.md) |
+| Role              | Does                                                                                                                                               | Tier per dispatch                                           | Card / contract                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
+| **Scout**         | Maps code during Research and audits Touches during Plan: returns `file:line` + one-line facts, never file content, ≤1.5 kB                        | low for a pointed question, mid for a module map            | contract in the payload                                     |
+| **Worker**        | Executes ONE cluster: tasks in order, tests from ACs, scoped gate logged to disk, atomic commit each                                               | low mechanics · **mid always first** · high escalation-only | [cards/worker.md](references/cards/worker.md)               |
+| **Wave verifier** | Closes a wave, alone: runs the wave gate itself, checks delivery against the plan, kills one mutant on the wave's riskiest task, returns PASS/gaps | mid · high for a P0/exclusive wave                          | [cards/wave-verifier.md](references/cards/wave-verifier.md) |
+| **Reviewer**      | Closes the feature, fresh and independent: AC evidence check, Final gate, discrimination sensor, `review.md`                                       | mid default; high only for a P0 feature                     | [cards/reviewer.md](references/cards/reviewer.md)           |
 
 **Tier is judgement per dispatch, never hard-coded** — passed as `model` on every call (Claude
 Code: haiku/sonnet/opus). **High is an escalation tier, never a first-dispatch category**: every
 cluster starts at mid — including domain entities/transitions, transactions/outbox, migrations and
 ADR-governed rules — and goes up only after that same cluster failed at mid (verifier FAIL, stall,
 DONE-with-gaps) or when the plan marks it **P0** (auth, payments, money movement,
-availability/booking, data integrity); name the trigger in the dispatch line (`escalation: …`).
+data integrity, or a rule the product's own domain doc marks critical); name the trigger in the dispatch line (`escalation: …`).
 Contract regen and other mechanics are low. P0 also raises the Reviewer to high; otherwise the
-Reviewer runs mid. Twice failed at one tier → one tier up (measured on a sibling harness 2026-08-21→31:
-high-tier workers ran $9.44/commit vs $1.53 at mid — 6.2× — with a worse never-edit rate, and the
-old category list leaked copy tweaks, lint fixes and merge conflicts into high).
+Reviewer runs mid. Twice failed at one tier → one tier up.
 
 **Harness mapping (Claude Code):** workers/verifiers/Reviewer dispatch as
 `Agent(subagent_type: "general-purpose", model: <tier>)` with the card path in the payload; scouts
-as the native `Explore` agent. Of ca-spec-driven's installed role templates, prefer only
-`repo-scout` and `shell-runner` — the others (`spec-worker`, `spec-verifier`) embed the parent's
-contract and artifact paths and will hunt files that do not exist here. **Resuming a live
+as the native `Explore` agent. Of the installed role templates, only
+`repo-scout` and `shell-runner` fit. **Resuming a live
 sub-agent** (fix loops, gap re-checks) is `SendMessage` to the agent id from its dispatch result,
 held in the orchestrator's context; agents die with the session, so after a restart every "resume"
 degrades to a fresh dispatch carrying the resumed scope. **No heavy command raw in a window** —
@@ -165,16 +156,7 @@ any gate or count an agent runs itself uses the log-on-disk pattern (worker card
 file, `grep`/`head` back the ≤30 lines that matter. **Degraded mode (no sub-agents):** say so
 first, then run cluster by cluster in wave order in the current window under the same
 ownership/git/gate rules, with a self-review pass at the end (reduced assurance — same window,
-author ≠ reviewer does not hold). Never fall back silently. **Codex as the executor (native):**
-the orchestrator stays here and dispatches each cluster to Codex CLI through
-`scripts/codex-worker.sh` with the same tier (low/mid/high → Luna/Sol/Astra) — ChatGPT-plan login only (auth lock), and on a plan limit the run
-continues on Claude workers, never waits ([implement.md](references/implement.md) § _Codex as the
-executor_). **Implement outside Claude Code** (the manual route): Codex CLI and
-Cursor read this same `.agents/skills/` copy — such a window owns Implement and nothing past it;
-Review always returns to a fresh Claude Code window, and the foreign window closes by printing the
-paste-ready resume prompt ([implement.md](references/implement.md) § _Implement in a foreign
-harness_). The one thing a foreign window does own past Implement is the **P0 second review**
-(review.md § 1b) — read-only, and it too closes by printing the resume prompt.
+author ≠ reviewer does not hold). Never fall back silently. **Codex executor / foreign-harness Implement:** opt-in, see [codex-executor.md](references/codex-executor.md); Review always returns to a fresh Claude Code window.
 
 ## Model Economics (the point of the pipeline)
 
@@ -186,27 +168,12 @@ harness_). The one thing a foreign window does own past Implement is the **P0 se
   block on it; `/model` is the user's.
 - **Implement**: the expensive window orchestrates; cheap workers type. Payloads ≤ ~150 words,
   summaries ≤1.5 kB — every character a sub-agent returns is paid on every later orchestrator turn.
-- **Review**: one high-tier fresh read of the whole diff beats three mid-tier passes over slices —
-  it is the last independent check before a human sees the work.
 
-## Progress Band
-
-When the window has a progress tool (`mcp__mods-menu__zen_progress`, from the user's
-`mods-menu` mod), the orchestrator keeps it current — it is how the user follows a run whose
-tool calls are hidden. Absent tool (Codex, Cursor, no mod) → skip silently.
-
-- **Steps are the run's milestones**, sent whole on every call: `Research`, `Gate`, `Plan`, one
-  `Wave N — <k> clusters` per planned wave, `Review`, `QA`. Title: the feature slug.
-- **Update on milestones only**: phase start/finish, a wave's dispatch, its verifier verdict
-  (FAIL keeps the wave `in_progress`, re-plan rewrites the wave steps). Never per task or per tool
-  call. On resume, rebuild the list from the plan's `Status:` and cluster rows before acting.
-- **Orchestrator only** — never name the tool in a payload: a sub-agent's call replaces the whole
-  band. Workers show up on their own in the mod's agents panel (`/agents-info`).
+If the session offers a progress tool, update it at phase and wave milestones only (orchestrator only, never in a payload).
 
 ## Output Behavior
 
 Be conversational, not robotic. One line per wave (clusters + tiers dispatched / done, verifier
 verdict), never per task. Chat in the user's language; disk and payloads in English (Rule 6). The
-main window targets <40 k tokens of loaded artifacts: `research.md` ≤ ~8 kB, `plan.md` ≤ ~10 kB,
-`review.md` ≤ ~6 kB — a line that is neither an AC, a decision, a task field, evidence nor a
+main window keeps loaded artifacts small: a line that is neither an AC, a decision, a task field, evidence nor a
 status does not belong in them.

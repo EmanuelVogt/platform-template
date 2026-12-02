@@ -144,8 +144,8 @@ function isKnownHandbookException(relFile, reference) {
   )
 }
 
-test("the harness ships exactly 32 hook files under .claude/hooks (27 hooks + 5 in lib/)", () => {
-  assert.equal(listHookFiles().length, 32)
+test("the harness ships exactly 21 hook files under .claude/hooks (16 hooks + 5 in lib/)", () => {
+  assert.equal(listHookFiles().length, 21)
 })
 
 test("the hook tests ship with the harness and `harness:test` runs them", () => {
@@ -154,6 +154,23 @@ test("the hook tests ship with the harness and `harness:test` runs them", () => 
     name.endsWith(".test.mjs")
   )
   assert.ok(tests.length >= 11, `only ${tests.length} hook test files`)
+  // every hook is exercised by a hooks/__tests__ file (by name) or a scripts/platform one
+  const sources = [
+    ...readdirSync(testsDir).map((name) => path.join(testsDir, name)),
+    ...readdirSync(TESTS_DIR).map((name) => path.join(TESTS_DIR, name)),
+  ]
+    .filter((file) => file.endsWith(".mjs"))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n")
+  for (const hook of listHookFiles().filter(
+    (file) => path.dirname(file) === HOOKS_DIR
+  )) {
+    const name = path.basename(hook, ".mjs")
+    assert.ok(
+      sources.includes(`"${name}"`) || sources.includes(`${name}.mjs`),
+      `hook ${name} has no test`
+    )
+  }
   assert.ok(shippedSet().has(".claude/hooks/__tests__/run-hook.mjs"))
   const manifest = JSON.parse(
     readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")
@@ -222,41 +239,36 @@ test("no shipped doc or skill under .agents/skills/**, .claude/agents/** names t
   }
 })
 
-// v4.1.0 brings `wave-plan-check.mjs` back (ca-spec-driven `tasks.md` and
-// ca-full-cycle `plan*.md`); `.specs/` is ca-spec-driven's artifact directory
-// again, so the v4.0.0 `.specs` bans on hooks and the shipped set are gone —
-// only the removed `tlc-spec-driven` framework stays banned.
-test("plans-in-english.mjs and wave-plan-check.mjs are registered; specs-in-english.mjs is gone", () => {
+test("plans-in-english.mjs and wave-plan-check.mjs are registered; the telemetry and spec hooks are gone", () => {
   const settings = readFileSync(SETTINGS_FILE, "utf8")
   assert.match(settings, /plans-in-english\.mjs/)
   assert.match(settings, /wave-plan-check\.mjs/)
-  assert.doesNotMatch(settings, /specs-in-english\.mjs/)
-  assert.equal(existsSync(path.join(HOOKS_DIR, "plans-in-english.mjs")), true)
-  assert.equal(existsSync(path.join(HOOKS_DIR, "wave-plan-check.mjs")), true)
-  assert.equal(existsSync(path.join(HOOKS_DIR, "specs-in-english.mjs")), false)
-})
-
-// .claude/agents/** joins the sweep per plan-01 QA carry-over (review.md item 9), same
-// reasoning as the tlc-spec-driven sweep above.
-test("every spec-worker/spec-verifier card a hook, top-level script or agent card names exists (AC-09)", () => {
-  const scriptsDir = path.join(REPO_ROOT, "scripts")
-  const topLevelScripts = readdirSync(scriptsDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".mjs"))
-    .map((entry) => path.join(scriptsDir, entry.name))
-  const agentsDir = path.join(REPO_ROOT, ".claude", "agents")
-  const agentCards = readdirSync(agentsDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-    .map((entry) => path.join(agentsDir, entry.name))
-  for (const file of [...listHookFiles(), ...topLevelScripts, ...agentCards]) {
-    for (const [card] of readFileSync(file, "utf8").matchAll(
-      /spec-(worker|verifier)\.md/g
-    )) {
-      assert.ok(
-        existsSync(path.join(agentsDir, card)),
-        `${path.relative(REPO_ROOT, file)} names ${card}, which does not exist`
-      )
-    }
+  for (const gone of [
+    "specs-in-english",
+    "delegate-to-subagent",
+    "dispatch-log",
+    "subagent-model-required",
+    "edit-reminders",
+    "comment-policy",
+    "contract-enum",
+    "claim-evidence",
+    "findings-filed",
+    "session-context-checkpoint",
+    "pending-advisories",
+    "template-behind",
+    "kill-orphan-dev-servers",
+    "no-servers-left-behind",
+  ]) {
+    assert.doesNotMatch(settings, new RegExp(`${gone}\\.mjs`))
+    assert.equal(existsSync(path.join(HOOKS_DIR, `${gone}.mjs`)), false)
   }
+  assert.equal(existsSync(path.join(HOOKS_DIR, "plans-in-english.mjs")), true)
+  assert.equal(
+    (settings.match(/docs-stay-lean\.mjs/g) ?? []).length,
+    1,
+    "docs-stay-lean gates Edit/Write only, never Bash"
+  )
+  assert.equal(existsSync(path.join(HOOKS_DIR, "wave-plan-check.mjs")), true)
 })
 
 // AC-03 sweep hardening: the checks above are scoped to individual harness
@@ -367,16 +379,6 @@ test("no handbook names a conformance spec or helper that does not exist (TOOL-0
   }
 })
 
-test("contract-enum.mjs no longer points at the absent select-options helper or contract-enums spec", () => {
-  const content = readFileSync(
-    path.join(HOOKS_DIR, "contract-enum.mjs"),
-    "utf8"
-  )
-  assert.doesNotMatch(content, /select-options\.ts/)
-  assert.doesNotMatch(content, /enumOptions/)
-  assert.doesNotMatch(content, /contract-enums\.test\.ts/)
-})
-
 test("frontend-architecture skill no longer claims a contract-enums spec gates pre-push and CI", () => {
   const content = readFileSync(
     path.join(
@@ -390,16 +392,6 @@ test("frontend-architecture skill no longer claims a contract-enums spec gates p
   )
   assert.doesNotMatch(content, /contract-enums.*(pre-push|CI)/s)
   assert.doesNotMatch(content, /`contract-enums`\s*(conformance\s*)?spec/)
-})
-
-test("edit-reminders.mjs no longer mandates @workspace/ui, design tokens or Lucide", () => {
-  const content = readFileSync(
-    path.join(HOOKS_DIR, "edit-reminders.mjs"),
-    "utf8"
-  )
-  assert.doesNotMatch(content, /@workspace\/ui/)
-  assert.doesNotMatch(content, /design tokens/)
-  assert.doesNotMatch(content, /Lucide/)
 })
 
 // plan-02's skill name map — the 9 guidance docs that became skills (D-04), and the

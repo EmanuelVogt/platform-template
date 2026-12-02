@@ -2,8 +2,8 @@
 // Status line: shows how much context the session carries, because that number is
 // the price of every following turn — the whole conversation is resent every time.
 // Without it the growth is invisible and only shows up on the bill. Complements the
-// session-context-checkpoint.mjs hook: the hook catches the extreme case, here it is
-// the continuous sense of it. Harness tooling — not app code.
+// reinject-tripwires.mjs hook: the hook catches the long session, here it is the
+// continuous sense of it. Harness tooling — not app code.
 import { existsSync, readFileSync } from "node:fs"
 import { basename } from "node:path"
 import { readContextTokens } from "./hooks/lib/transcript-context.mjs"

@@ -35,11 +35,11 @@ has no lock yet.
   failed** — never silently reported as "not affected". A `detect` containing
   `;` runs through a shell, so quoting and chained probes (multiple commands
   in one `detect`) work as written.
-- At session start, `.claude/hooks/pending-advisories.mjs` computes which
+- At session start, `.claude/hooks/platform-status.mjs` computes which
   advisories affect the installed modules (`.platform-modules.lock`) and the
   installed template version, that are not yet listed in `APPLIED.md`, and shows
   a summary.
-- **Remote feed**: `.claude/hooks/template-behind.mjs` also fetches the advisories
+- **Remote feed**: the same hook also fetches the advisories
   published at the latest template tag (merged with the child's local copy, the
   remote version winning by id) and reports pending `kernel` advisories even
   before the child runs `copier update` — a defect can reach the child without

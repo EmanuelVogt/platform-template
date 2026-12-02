@@ -1,6 +1,6 @@
 ---
 name: template-update
-description: Bring a child product up to date with platform-template — copier update one tag at a time, the changelog's child migration steps, then stale catalog entries and pending advisories, gated and committed. Use when the session-start hook says the template is behind, when `pnpm platform status` lists versions behind, or when the user asks to update/pull/sync the platform, the template or the upstream ("atualizar o template", "puxar a plataforma", "copier update").
+description: Bring a child product up to date with platform-template: copier update one tag at a time, migration steps, stale catalog entries and advisories. Use when the session hook or `pnpm platform status` says it is behind, or when asked to update/sync the template.
 ---
 
 # Template Update
@@ -35,7 +35,7 @@ Agent(subagent_type: "template-updater", model: "sonnet", prompt: "update the te
 ```
 
 - **Verdict `DONE`** → the caller merges the update branch into the local default branch and closes the
-  worktree (`.agents/skills/dev-workflow/SKILL.md`), then writes the pt-BR report (see
+  worktree (`.agents/skills/dev-workflow/SKILL.md`), then writes the report in the product locale (see
   [Report](#report)) from the agent's return. The author of the update never merges it.
 - **`UP-TO-DATE` / `NOT-A-CHILD`** → one line to the user, nothing else.
 - **`BLOCKED`** → relay the blocker; a cycle that failed at sonnet is re-dispatched once at
@@ -99,10 +99,9 @@ follows the steps below itself.
    declared in the advisory's frontmatter when affected, append the ledger line to
    `docs/advisories/APPLIED.md` (`- ADV-YYYYMMDD-NN — YYYY-MM-DD — <commit>`). One commit
    per advisory.
-5. **Final gate** — `pnpm check` and `pnpm test` on the whole branch; `pnpm test:coverage`
-   is the pre-push gate (needs Docker) — run it once so the user is not surprised at push.
+5. **Final gate** — `pnpm check` and `pnpm test` on the whole branch; the pre-push gate is in `dev-workflow` § Gates.
 6. **Report** — the agent returns the compact report in its card's format and stops at
-   the green branch; the caller writes the pt-BR report (see below), merges locally into
+   the green branch; the caller writes the report in the product locale (see below), merges locally into
    the default branch and closes the worktree per `.agents/skills/dev-workflow/SKILL.md`; the push is the user's.
 
 ## Conflict rules
@@ -133,7 +132,7 @@ platform files**.
 
 ## Report
 
-What the user reads, in pt-BR: installed → target, one line per tag applied, the
+What the user reads, in the product locale: installed → target, one line per tag applied, the
 conflicts and the side taken on each (platform-file edits found in the product are the
 headline), entries ported, advisories applied, the gate results with numbers, and what is
 left for them — the push, any platform-file edit that needs an upstream PR. A `.rej`

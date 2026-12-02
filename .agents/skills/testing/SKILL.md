@@ -14,27 +14,22 @@ Done = `pnpm check && pnpm test:coverage` passing (with Docker up).
 
 ## What counts as proof
 
-Rules confirmed by the lessons loop (`.ca-plans/LESSONS.md`, promoted by recurrence across distinct
-features). They apply to any test in the monorepo, inside or outside the spec flow:
+They apply to any test in the monorepo:
 
 - **Assert the exact value the criterion or the test title promises.** `toBeDefined`, "the field
-  exists" and "did not throw" are not proof (L-007).
+  exists" and "did not throw" are not proof.
 - **Cover every input variant the criterion covers** — mixed set, alternate path, same-direction
-  pair. The representative case does not prove the others (L-004).
+  pair. The representative case does not prove the others.
 - **Assert that a production path reaches the state that triggers the behavior.** Proving the
-  handler answers correctly when called does not prove it runs (L-013).
+  handler answers correctly when called does not prove it runs.
 - **Assert values that only exist as data passed along** — inline `style`, props of a mocked child.
-  Without the assert, deleting the value breaks nothing (L-010).
-
-A new lesson is born from the Verifier, not from here: recorded in
-`.ca-plans/LESSONS.md`.
+  Without the assert, deleting the value breaks nothing.
 
 ## Commands
 
 ```bash
 # root
 pnpm test                     # unit of both apps (api, web) — no Docker
-pnpm test:watch                # watch mode
 pnpm test:coverage             # the four projects + report + coverage floor — needs Docker
 pnpm vitest run --project api|web <path>   # one project/file in isolation, without the whole suite
 
@@ -45,12 +40,8 @@ pnpm test:db                   # test:int + test:e2e in a single container
 # root, template repository only: the product receives neither catalog/ nor these scripts
 pnpm test:scripts              node --test on scripts/platform/__tests__/*.test.mjs
 pnpm catalog:lint              lint of catalog/** and docs/advisories/** (pre-commit hook)
-pnpm catalog:typecheck         only compiles the entries (staged mirror, runs no spec)
-pnpm catalog:eslint            lints the staged mirror with the rendered child's own ESLint config
 pnpm catalog:check             the only command that installs and runs an entry's tests
 ```
-
-Coverage output: `coverage/` (gitignored; `text`, `json-summary`, `html`, `lcov` reports).
 
 ## Layout
 
@@ -145,25 +136,10 @@ breaks the suite before it breaks a consumer.
 the URIs to both projects via `provide`/`inject` — integration and e2e share the same instance.
 Mocking the database in either layer is forbidden — that is what the unit layer is for.
 
-The integration layer runs in parallel (`maxWorkers: 4`, one `test_w<N>` per worker); e2e runs
-serially (`fileParallelism: false`, `maxWorkers: 1`) — each file boots the `AppModule` in a fresh
-process fork (`isolate: true`, the default), so the heap does not pile up across files.
-
-## What the configuration replaces
-
-| Replaced                                                            | Why                                                                                                                 |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| module stub for `@scalar/nestjs-api-reference`                      | the package is pure ESM and loads natively under Vite's SSR — no stub, no transform exclusion list                  |
-| env channel for the container URIs (variable read from the process) | `provide`/`inject` — nothing on disk, nothing inherited by the child process                                        |
-| process recycling per file in e2e                                   | `isolate: true` (default) + `pool: "forks"` — a fresh fork per file avoids heap build-up without recycling anything |
-| coverage report via an external tool                                | Vitest's native `v8` provider                                                                                       |
-
 ## Conventions
 
 - `globals: false` in every project — import `describe`/`it`/`expect`/`vi` from `"vitest"`.
-- Mock-reset flags (`restoreMocks`/`clearMocks`/`mockReset`) stay `false` — the migrated specs were
-  written against those defaults; turning them on is a `test-suite-refactor` candidate, not a
-  migration one.
+- Mock-reset flags (`restoreMocks`/`clearMocks`/`mockReset`) stay `false`.
 - No database mock in integration/e2e — always a real testcontainer.
 - `describe`/`it` text follows the code-quality language convention; identifiers in English.
 - On the back, never `@/` in a test — relative imports only.
@@ -176,30 +152,18 @@ process fork (`isolate: true`, the default), so the heap does not pile up across
 `*.e2e-spec.ts` and `*.test.{ts,tsx}`: `@vitest/eslint-plugin` `recommended` plus
 `no-focused-tests`, `no-disabled-tests`, `expect-expect`, `no-conditional-expect` as `error`;
 `eslint-plugin-testing-library` and `eslint-plugin-jest-dom` on the web globs only. The local rule
-`no-existence-only-assert` (L-007) reports a body whose every `expect` ends in
+`no-existence-only-assert` reports a body whose every `expect` ends in
 `toBeDefined`/`toBeUndefined`/`toBeTruthy`/`toBeFalsy`/`not.toThrow` — with or without a matcher
 argument — and has no concrete-value assertion alongside it, unless the body declares
 `expect.assertions(n)`. In Vitest `expect(fn).not.toThrow(X)` passes when a different error is
 thrown, so a matcher argument makes the assertion weaker, not stronger — the rule treats it the
 same as the no-argument form. `max-nested-callbacks: 4`.
 
-## Pre-push gate
+## Gates
 
-`lefthook.yml` runs `migrations → typecheck → catalog-typecheck → test-coverage` on `pre-push`
-(the `catalog-typecheck` step lives in `lefthook-local.yml`, outside the product's copy); any red
-step — a coverage floor below the calibrated one included — aborts the push.
-
-`test-coverage` runs `pnpm test:coverage`: it starts Postgres and Redis in `globalSetup` and
-measures the four projects (`api`, `api-int`, `api-e2e`, `web`) in a single pass — which is why
-pre-push and CI need a Docker daemon. `pnpm test` stays on the two unit projects, with no container
-and no floor, so the inner loop does not depend on Docker.
-
-## CI
-
-`full-suite.yml` (called by `ci.yml`) runs the same commands as the pre-push gate, split into
-independent jobs so one red job never masks another: `quality`, `test-unit`, a `contract` job (fails on a dirty
-`openapi.json`) and the Docker-bound `test-coverage` (carries int and e2e, declares its own
-services). `turbo.json` stays free of any `test*` task (AD-028) — tests run outside Turbo.
+Pre-push and CI: [`dev-workflow`](../dev-workflow/SKILL.md) § Gates. `pnpm test:coverage` needs Docker and
+measures the four projects in one pass; `pnpm test` is the two unit projects, no container, no floor.
+`turbo.json` has no `test*` task (AD-028).
 
 ## Coverage exclusions (table)
 
@@ -217,20 +181,8 @@ services). `turbo.json` stays free of any `test*` task (AD-028) — tests run ou
 
 One bar, 90 on every metric: a global threshold plus a 90 per glob (`apps/api/src/**`,
 `apps/web/src/**`) — statements, branches, functions and lines alike (AD-027). A floor is never
-lowered to make a push pass; the way past a red gate is covering the code. The api now clears the
-bar on all four metrics — statements 96.69 % (965/998), branches 95.33 % (449/471), functions
-94.92 % (280/295), lines 96.84 % (920/950), measured on 2026-08-22 — so `pnpm test:coverage` is
-green and the pre-push gate enforces the floor instead of reporting a known failure. `pnpm test`
-stays the Docker-free inner loop.
-
-## Performance
-
-- `api`/`api-int` run with `maxWorkers: 4`; `api-e2e` runs serially (`fileParallelism: false`,
-  `maxWorkers: 1`) with `isolate: true` — each file boots in a fresh fork, so the heap does not
-  pile up across files.
-- `VITEST_POOL_ID` is shared by every project of the run (`1..maxWorkers` of the root project) —
-  `globalSetup` clones `max(root maxWorkers, each project's)` databases, not only the four of
-  `api-int`.
+lowered to make a gate pass; the way past a red gate is covering the code. `pnpm test` stays the
+Docker-free inner loop.
 
 ## Where to create the test
 

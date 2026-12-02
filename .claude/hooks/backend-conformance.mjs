@@ -5,6 +5,8 @@
 // that exist in that root (a product loses one on its first `module add`) from apps/api,
 // serialized per root. Only a real Vitest failure blocks, at most 3 times in a row per
 // agent; a crash, a timeout or missing dependencies only warn. Green clears the root.
+// Gap: catalog/*/api edits are not tracked — an entry has no cheap spec run (its specs need
+// `pnpm catalog:test`, a staged workspace); `pnpm catalog:check` covers it at the gate.
 // Test seam: PLATFORM_BACKEND_VERIFY_CMD, a JSON array replacing the vitest command.
 // PLATFORM_BACKEND_PROTOCOL_OFF=1 or PLATFORM_BACKEND_VERIFY_OFF=1 disables it.
 // Harness tooling — not app code.

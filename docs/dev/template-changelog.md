@@ -20,7 +20,7 @@ Breaking: products get a release model (issue #34). Work lands on `develop`, a p
 8. **design-catalog summaries (#38).** A component's summary comes from the JSDoc of an exported declaration or one named in an `export { … }` list, and never spans two comments.
 9. **Portable run-log `mktemp` (#39).** Agents and skills create run logs with `mktemp "${TMPDIR:-/tmp}/<name>.XXXXXX"` (GNU and BSD), so a failed `mktemp -t` no longer leaves a stray `.log` at the cwd; a harness test guards the pattern.
 10. **`no-raw-ui` ignores URL fragments (#42).** A string that is the value of an object property keyed `href`/`to`, or of a JSX attribute or property named `*Href`, is no longer reported as a literal color (`{ href: "#feed" }`, `<Nav itemHref="#feed" />`); `{ color: "#feed" }` is still reported.
-11. **Wave-split gates on workers only (#40).** `dispatch-log.mjs` blocks a serial wave only for the worker payload `Cluster C<k> of wave <w>`; a wave verifier or Reviewer that merely mentions a cluster id (`C4-fix`, `(C5)`) is no longer blocked. The logged `wave`/`cluster` stay loosely parsed.
+11. **Second pipeline and telemetry removed.** `ca-spec-driven`, the `spec-worker`/`spec-verifier` agents, the `delegate-to-subagent`, `dispatch-log` and `subagent-model-required` hooks, `pnpm dispatch:report` and `pnpm tokens:report` are gone; `wave-plan-check` keeps two rules and only reads `.ca-plans/*/plan*.md`. `ca-full-cycle` is the one feature pipeline.
 
 ### Also in this release
 
@@ -55,6 +55,7 @@ Fixes for the defects products reported against v5.0.0, plus two web shell seams
 11. Open UI runs: add a `Label:` line to the brief and retitle the proposal stories to `Proposals/<Run label>/…`.
 12. If the product edited `router.test.tsx` to admit its routes, take the template version.
 13. A product that wrapped its screens in a pathless layout inside `productRoutes` may move that shell to `registerAppLayout`.
+14. A product with a live `.specs/` folder (ca-spec-driven runs): finish or archive it; nothing reads it anymore, copier leaves it untouched, and new work goes through `ca-full-cycle` (`.ca-plans/`).
 
 ## v5.0.0
 
@@ -146,7 +147,6 @@ The Claude Code harness a child ported from a sibling repo comes back into the t
 3. **Changed hooks.** `delegate-to-subagent` (statement split outside quotes/heredocs, `ENFORCED_AGENTS` = `spec-worker`/`spec-verifier`, `.specs/` free), `subagent-model-required` (four-agent guide, opus escalation-only), `comment-policy` (unsourced-narrative nudge), `dispatch-log` (fallback `~/.claude/<repo>-dispatch-log.jsonl`).
 4. **Hook tests ship**: `.claude/hooks/__tests__/`, `pnpm harness:test`, pre-push `harness`.
 5. **Agents and skills.** `ca-spec-driven` with `spec-worker`/`spec-verifier` returns beside `ca-full-cycle`; `ca-full-cycle` gains § 3.5 (QA retro + `LESSONS.md`); `repo-scout` returns VERIFIED / NOT FOUND / HYPOTHESIS; `creating-issues` drops the triage mode and the boilerplate area labels (`gh label list`); router rows for `ca-spec-driven`, `domain-modeling`, `creating-issues`; rendered docs name rendered paths, never `.jinja`.
-6. **Machine-scope setup doc.** `docs/dev/claude-code-machine-setup.md` — the UI mods (`rituaali-mods` marketplace), the Neovim button and the zellij tab titles are user scope, enabled once per machine; the repo's `.claude/settings.json` keeps declaring no plugin or marketplace. Linked from `docs/dev/local-environment.md`.
 
 ### Child migration steps (copier update from v4.0.1)
 

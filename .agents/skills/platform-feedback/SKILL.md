@@ -1,6 +1,6 @@
 ---
 name: platform-feedback
-description: Files a platform defect or improvement found while working in a generated product upstream to the template repository, automatically — draft, `pnpm platform feedback --submit` validates scope (platform-owned paths only), scans for secrets and product identity, stamps versions and opens the issue (or comments on an equivalent one). Use the moment a bug or improvement you confirmed belongs to the kernel, harness (skills, hooks, agents, the workflow itself), platform docs, CI/Docker, or an installed catalog entry — never for the product's own business code.
+description: Files a defect or improvement found in a generated product upstream to the template repo via `pnpm platform feedback --submit`. Use when the confirmed issue belongs to the kernel, harness, platform docs, CI/Docker or an installed catalog entry, never the product's own business code.
 ---
 
 # Platform Feedback
@@ -25,7 +25,7 @@ world reads.
 - NOT for the product's own business code — that is `creating-issues` § Mode C, in the
   product's tracker.
 - NOT for something a pending advisory already covers (`pnpm platform status`), a newer
-  template tag already fixes (the template-behind hook / `status` output), or a hunch with
+  template tag already fixes (the platform-status hook / `status` output), or a hunch with
   no `file:line` behind it.
 - NOT in the template repository itself — there, fix it directly (PR + tag).
 

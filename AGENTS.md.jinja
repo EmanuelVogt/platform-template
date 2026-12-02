@@ -6,7 +6,7 @@ access guard only; UI kit is the product's choice), HTTP contract via Zod → Op
 generated Kubb client. Generated from `platform-template` — upstream changes arrive via
 `copier update` (see [`docs/dev/template.md`](docs/dev/template.md)); a newer template tag
 or a fix landing on an installed catalog entry surfaces at session start via the
-template-behind and pending-advisories hooks — the routine is the `template-update` skill, run by
+platform-status hook — the routine is the `template-update` skill, run by
 the `template-updater` agent (`.claude/agents/template-updater.md`).
 Version truth for the template itself is the git tag + [`template-changelog.md`](docs/dev/template-changelog.md),
 never `package.json`.
@@ -29,8 +29,7 @@ referencing a module, file or package, check disk (`ls apps/api/src/modules`,
 
 | Situation | Read |
 | --- | --- |
-| Implementing a feature end-to-end — research, plan, execute, review | [`ca-full-cycle`](.agents/skills/ca-full-cycle/SKILL.md) — the dev framework |
-| Spec-driven feature — specify, design, tasks, execute in `.specs/` | [`ca-spec-driven`](.agents/skills/ca-spec-driven/SKILL.md) |
+| Multi-step feature, large enough for a plan and parallel workers — research, plan, execute, review (a small change needs no plan) | [`ca-full-cycle`](.agents/skills/ca-full-cycle/SKILL.md) — the dev framework |
 | Domain terms, glossary, recording a decision | [`domain-modeling`](.agents/skills/domain-modeling/SKILL.md) |
 | Any code, no exceptions | [`code-quality`](.agents/skills/code-quality/SKILL.md) |
 | `apps/web` — slice, entity, form, query, router | [`frontend-architecture`](.agents/skills/frontend-architecture/SKILL.md) |

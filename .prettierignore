@@ -4,7 +4,6 @@ node_modules/
 coverage/
 pnpm-lock.yaml
 .pnpm-store/
-{% if*
 .worktrees/
 openapi.json
 packages/api-client/generated/

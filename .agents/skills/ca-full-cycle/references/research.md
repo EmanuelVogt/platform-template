@@ -193,7 +193,7 @@ readability. An edge case outside the AC numbering is invisible to every verifie
 Done` — updated at each segment close. Single-plan runs omit this section.]
 ```
 
-Cap ≤ ~8 kB. Measurements, long grep output, survey narrative — do not belong here; keep the
+Measurements, long grep output, survey narrative — do not belong here; keep the
 `file:line` and drop the rest.
 
 ### 6. The gate — the one confirmation

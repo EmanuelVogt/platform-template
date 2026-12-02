@@ -16,7 +16,7 @@ case "$TIER" in
   high) MODEL=gpt-6-astra; EFFORT=high ;;
   *) echo "CODEX_RESULT: failed bad tier: $TIER"; exit 2 ;;
 esac
-# CODEX_EFFORT overrides the effort only, when the user asks (e.g. Astra at low effort).
+# CODEX_EFFORT overrides the effort only, when the user asks (e.g. high tier at low effort).
 case "${CODEX_EFFORT:-}" in
   "") ;;
   low|medium|high) EFFORT=$CODEX_EFFORT ;;

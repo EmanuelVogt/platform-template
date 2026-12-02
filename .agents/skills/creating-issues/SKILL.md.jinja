@@ -1,6 +1,6 @@
 ---
 name: creating-issues
-description: Use when the user asks to create/log an issue, report a bug, jot down an idea or feature on the repo's GitHub — including quick one-line requests ("create an issue for X", "log this bug", "note this improvement") — and also when asked to break a plan, PRD, spec or the current conversation into several chained issues ("turn this into issues", "slice this plan"). Also on your own, with no request and no approval, the moment you confirm a bug or an improvement in this product's code or workflow outside the task at hand (Mode C).
+description: Use when asked to create or log an issue, report a bug, note an idea, or break a plan/PRD into chained issues. Also on your own, no approval, the moment you confirm a bug or improvement outside the task at hand (Mode C).
 ---
 
 # Creating issues
@@ -9,7 +9,7 @@ description: Use when the user asks to create/log an issue, report a bug, jot do
 
 An issue is born investigated: whoever opens the issue pays the cost of context, not whoever will solve it later. The user describes it in one sentence; the interview is short, and the heavy lifting (locating code, hypothesis, duplicate check, slicing) is yours.
 
-`gh` conventions (heredoc, pt-BR in title/body), labels and the dependency mechanism: `.agents/skills/issue-tracker/SKILL.md`.
+`gh` conventions (heredoc; title/body in the product locale), labels and the dependency mechanism: `.agents/skills/issue-tracker/SKILL.md`.
 
 ## Choose the mode
 
@@ -21,7 +21,7 @@ An issue is born investigated: whoever opens the issue pays the cost of context,
 
 In doubt between A and B: does it fit in a single "Done criteria"? It's A. Does it need more than one person/session picking up pieces in parallel? It's B.
 
-**Not a case for an issue:** breaking an already-approved feature into execution steps inside a branch is `ca-full-cycle`'s job (`.ca-plans/<feature>/plan.md`) or `ca-spec-driven`'s (`.specs/features/<feature>/tasks.md`). An issue is a unit someone else picks up alone, with no context from the conversation; a ca-full-cycle task is a step inside a plan that is already loaded.
+**Not a case for an issue:** breaking an already-approved feature into execution steps inside a branch is `ca-full-cycle`'s job (`.ca-plans/<feature>/plan.md`). An issue is a unit someone else picks up alone, with no context from the conversation; a ca-full-cycle task is a step inside a plan that is already loaded.
 
 **Not an issue for THIS repo:** a bug or improvement in **platform** code (kernel, harness, platform docs, CI/Docker, an installed catalog entry — ownership table in `docs/dev/template.md`) goes to the template repo via the `platform-feedback` skill, never to this tracker.
 
@@ -108,7 +108,7 @@ Then — no interview, no draft for approval, no size question:
 1. **Finish the current step first** — file at the next natural boundary, at the latest before the turn's final reply. Inside a subagent never file: report one `Findings:` line; the main thread files it.
 2. **Duplicate** — `gh issue list --state open --search "<terms>"`. An equivalent open issue → `gh issue comment <n>` with the new evidence, never a second issue.
 3. **Label** — make sure `agent-found` exists (`issue-tracker` § Labels has the command).
-4. **Body** — the Bug or Improvement template below, with Mode A's steps 3–5 (investigation, vocabulary, area). "Como reproduzir" is what you observed — the command and its output, or the code path you read — never invented user steps. Last line: `_Encontrada por agente durante: <task, one line> — commit <sha>._`
+4. **Body** — the Bug or Improvement template below, with Mode A's steps 3–5 (investigation, vocabulary, area). "How to reproduce" is what you observed — the command and its output, or the code path you read — never invented user steps. Last line: `_Found by an agent during: <task, one line> — commit <sha>._`
 5. **Publish** — `gh issue create` with `--label` for type + `agent-found` (+ area when one fits). Never a size label: sizing is the human triage this label asks for.
 6. **Report** one line per filed issue in the final reply: `#<n> — <title>` with its URL. `gh` unavailable → say so in that line; nothing was filed.
 
@@ -118,22 +118,22 @@ Cap: at most 3 new issues per task; past that, list the rest in the final reply,
 
 ## Templates
 
-Every section is mandatory. No content for a section = a question the interview missed, not an omitted section.
+Every section is mandatory. Headings and body are written in the product locale (`AGENTS.md`); translate the headings below. No content for a section = a question the interview missed, not an omitted section.
 
 ### Bug
 
 ```markdown
-## O que acontece
+## What happens
 
-## O que deveria acontecer
+## What should happen
 
-## Como reproduzir
+## How to reproduce
 
-## Onde mora no código
+## Where it lives in the code
 
-## Hipótese
+## Hypothesis
 
-## Critério de pronto
+## Definition of done
 
 - [ ] …
 ```
@@ -141,11 +141,11 @@ Every section is mandatory. No content for a section = a question the interview 
 ### Improvement (standalone issue)
 
 ```markdown
-## O problema de hoje
+## Today's problem
 
-## O que muda
+## What changes
 
-## Quem é afetado
+## Who is affected
 
 ## Onde mora no código
 
@@ -157,23 +157,22 @@ Every section is mandatory. No content for a section = a question the interview 
 ### Vertical slice
 
 ```markdown
-## Pai
+## Parent
 
-#<n> — (omita a seção inteira se a fatia não nasceu de uma issue)
+#<n> — (omit the whole section if the slice did not come from an issue)
 
-## O que construir
+## What to build
 
-Comportamento de ponta a ponta, do jeito que a operação enxerga. Não descreva
-camada por camada nem detalhe implementação.
+End-to-end behavior as the business sees it. No layer-by-layer description, no implementation detail.
 
-## Critério de aceite
+## Acceptance criteria
 
 - [ ] …
 - [ ] …
 
-## Bloqueada por
+## Blocked by
 
-#<n> — ou "Nenhuma; pode começar agora".
+#<n> — or "None; can start now".
 ```
 
 "Acceptance criteria" is the slice's contract: if every item is checked, the slice is demonstrable.
@@ -217,7 +216,7 @@ Only once `gh label list` shows `Minor`/`Major` — otherwise skip the size ques
 | Deducing the size on your own | Size is always a question to the user, even on a quick request |
 | Creating a `Normal` label | `normal` = publish with no size label |
 | Publishing straight away because the request was quick | Draft + approval apply to every user request (A and B); only Mode C skips them |
-| A confirmed out-of-scope finding left only in the reply ("vale corrigir depois") | Mode C: file it and cite `#<n>` — the reply is not a tracker |
+| A confirmed out-of-scope finding left only in the reply ("worth fixing later") | Mode C: file it and cite `#<n>` — the reply is not a tracker |
 | A subagent filing an issue | Subagents report `Findings:`; the main thread files, after the duplicate check |
 | Creating a new area label | The list is closed; no fit = no area label |
 | Slicing by layer ("the backend", "the screen") | A slice crosses everything and closes demonstrable |

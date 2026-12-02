@@ -257,7 +257,7 @@ test("DOC-03: docs/advisories/README.md documenta module: kernel e o feed remoto
   assert.match(readme, /module:\s*<entry>\/<variant>\s*\|\s*kernel/)
   assert.match(readme, /`module: kernel`/)
   assert.match(readme, /Remote feed/)
-  assert.match(readme, /template-behind\.mjs/)
+  assert.match(readme, /platform-status\.mjs/)
 })
 
 test("readLedger: arquivo ausente devolve lista vazia", () => {

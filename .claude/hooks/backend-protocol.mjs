@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-// Backend protocol, three modes (argv[2]). Scope: apps/api/src and the catalog api trees.
-// mark  (PostToolUse Read|Skill): records that THIS agent loaded the backend-architecture
-//       handbook (whole Read of its SKILL.md, or the Skill tool).
-// gate  (PreToolUse Edit|Write|MultiEdit): blocks the generated files always; blocks any
-//       edit until the handbook is marked; then blocks the regex-detectable subset of the
-//       layer table / Golden Rules, only for hits NEW versus the file's current content.
-// reset (SessionStart compact|clear): drops the main thread's marker (its context is gone).
+// Handbook protocol, three modes (argv[2]). Two scopes, one mechanism:
+//   backend  — apps/api/src and the catalog api trees -> skill backend-architecture
+//   frontend — apps/web-vite/src and apps/web-next/src -> skill frontend-architecture
+// mark  (PostToolUse Read|Skill): records that THIS agent loaded a scope's handbook (whole
+//       Read of its SKILL.md, or the Skill tool).
+// gate  (PreToolUse Edit|Write|MultiEdit): blocks the backend generated files always;
+//       blocks a production .ts/.tsx edit until the scope's handbook is marked; then, for
+//       the backend only, blocks the regex-detectable subset of the layer table / Golden
+//       Rules, only for hits NEW versus the file's current content.
+// reset (SessionStart compact|clear): drops the main thread's markers (its context is gone).
+// State is keyed on session_id; without one the hook does nothing.
 // Escape hatch: PLATFORM_BACKEND_PROTOCOL_OFF=1. Any internal error exits 0.
 // Harness tooling — not app code.
 import { readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -16,8 +20,12 @@ const GENERATED = [
   "apps/api/src/platform-modules.ts",
   "apps/api/src/db/platform-schema.ts",
 ]
-const HANDBOOK_RE =
-  /\/[.](?:agents|claude)\/skills\/backend-architecture\/SKILL[.]md$/
+const BACKEND = "backend-architecture"
+const FRONTEND = "frontend-architecture"
+const SKILLS = [BACKEND, FRONTEND]
+const handbookPath = (skill) =>
+  new RegExp(`/[.](?:agents|claude)/skills/${skill}/SKILL[.]md$`)
+const WEB_RE = /(?:^|\/)apps\/web-(?:vite|next)\/src\//
 const CATALOG_RE = /(?:^|\/)catalog\/([^/]+)\/(?:api\/|[^/]+\/api\/)(.*)$/
 const TX_MARKER =
   /@Transactional\(|@ReadOnly\(|@NonTransactional\(\s*"[^"]+"\s*\)|txManager[.]run\(|txm[.]run\(/
@@ -28,16 +36,17 @@ const mode = process.argv[2]
 function main() {
   if (process.env.PLATFORM_BACKEND_PROTOCOL_OFF === "1") process.exit(0)
   const input = JSON.parse(readFileSync(0, "utf8"))
+  if (typeof input.session_id !== "string" || !input.session_id) return
   if (mode === "mark") return mark(input)
   if (mode === "gate") return gate(input)
   if (mode === "reset") return reset(input)
 }
 
-function markerPath(input, agent) {
+function markerPath(input, agent, skill) {
   const safe = (value) => String(value).replace(/[^A-Za-z0-9_-]/g, "_")
   return join(
     tmpdir(),
-    `platform-backend-protocol-${safe(input.session_id ?? "nosession")}-${safe(agent)}`
+    `platform-backend-protocol-${safe(input.session_id)}-${safe(agent)}-${skill}`
   )
 }
 
@@ -46,19 +55,22 @@ function agentKey(input) {
 }
 
 function reset(input) {
-  rmSync(markerPath(input, "main"), { force: true })
+  for (const skill of SKILLS)
+    rmSync(markerPath(input, "main", skill), { force: true })
 }
 
 function mark(input) {
   const ti = input.tool_input ?? {}
-  let loaded = false
-  if (typeof ti.skill === "string") {
-    loaded = ti.skill.split(":").pop() === "backend-architecture"
-  } else if (typeof ti.file_path === "string") {
-    const file = ti.file_path.replace(/\\/g, "/")
-    if (HANDBOOK_RE.test(`/${file}`)) loaded = readsWhole(ti)
+  for (const skill of SKILLS) {
+    let loaded = false
+    if (typeof ti.skill === "string") {
+      loaded = ti.skill.split(":").pop() === skill
+    } else if (typeof ti.file_path === "string") {
+      const file = ti.file_path.replace(/\\/g, "/")
+      if (handbookPath(skill).test(`/${file}`)) loaded = readsWhole(ti)
+    }
+    if (loaded) writeFileSync(markerPath(input, agentKey(input), skill), "1")
   }
-  if (loaded) writeFileSync(markerPath(input, agentKey(input)), "1")
 }
 
 function readsWhole(ti) {
@@ -130,6 +142,16 @@ function layerOf(inner) {
 function gate(input) {
   const ti = input.tool_input ?? {}
   if (typeof ti.file_path !== "string") return
+  if (isProductionWeb(ti.file_path)) {
+    if (!existsMarker(markerPath(input, agentKey(input), FRONTEND))) {
+      block(
+        `Edit of ${ti.file_path} blocked: this agent has not loaded the frontend handbook yet.
+Call the Skill tool with skill "frontend-architecture", or Read .agents/skills/frontend-architecture/SKILL.md whole, then repeat the edit.
+It holds the FSD layers, the TanStack Query data layer, routing and access control, forms and the Next shell delta.`
+      )
+    }
+    return
+  }
   const scope = scopeOf(ti.file_path)
   if (!scope) return
 
@@ -142,11 +164,11 @@ function gate(input) {
 
   if (!isProductionTs(norm)) return
 
-  const present = existsMarker(markerPath(input, agentKey(input)))
+  const present = existsMarker(markerPath(input, agentKey(input), BACKEND))
   if (!present) {
     block(
       `Edit of ${norm} blocked: this agent has not loaded the backend handbook yet.
-Call the Skill tool with skill "backend-architecture" (preferred — Read is byte-budgeted), or Read .agents/skills/backend-architecture/SKILL.md whole, then repeat the edit.
+Call the Skill tool with skill "backend-architecture" or Read .agents/skills/backend-architecture/SKILL.md whole, then repeat the edit.
 It holds the layer table (api/application/domain/infrastructure), the Golden Rules, the HTTP edge, transactions and outbox. The api conformance specs re-run when you stop.`
     )
   }
@@ -171,6 +193,15 @@ It holds the layer table (api/application/domain/infrastructure), the Golden Rul
   )
   block(
     `Write to ${norm} blocked by the backend handbook rules:\n${lines.join("\n")}\nFix the lines above and repeat (.agents/skills/backend-architecture/SKILL.md). Escape hatch for debugging the harness: PLATFORM_BACKEND_PROTOCOL_OFF=1.`
+  )
+}
+
+function isProductionWeb(rawPath) {
+  const path = `/${rawPath.replace(/\\/g, "/")}`
+  if (!WEB_RE.test(path) || /\/node_modules\//.test(path)) return false
+  if (!/[.](?:ts|tsx)$/.test(path) || /[.]d[.]ts$/.test(path)) return false
+  return !/[.](?:spec|test|stories)[.]tsx?$|\/__tests__\/|\/generated\//.test(
+    path
   )
 }
 
@@ -256,7 +287,7 @@ const RULES = {
   },
   cross: {
     id: "cross-module-deep-import",
-    ref: "Golden Rule 5, 30",
+    ref: "Golden Rule 2",
     fix: "another module is reached only through its api/facades or api/events",
   },
   shared: {
@@ -271,17 +302,17 @@ const RULES = {
   },
   console: {
     id: "console",
-    ref: "Golden Rule 19",
+    ref: "Golden Rule 7",
     fix: "use the injected pino logger, not console",
   },
   emit: {
     id: "direct-emit",
-    ref: "Golden Rule 13",
+    ref: "Golden Rule 5",
     fix: "publish through OutboxPublisher.publish inside @Transactional; listen with OnEvent",
   },
   result: {
     id: "result-either",
-    ref: "Golden Rule 25",
+    ref: "Golden Rule 8",
     fix: "throw a DomainError; no Result/Either types",
   },
   forward: {
@@ -291,7 +322,7 @@ const RULES = {
   },
   repoTx: {
     id: "repository-tx-param",
-    ref: "Golden Rule 18",
+    ref: "Golden Rule 6",
     fix: "repositories take no tx parameter; they use the injected TransactionManager",
   },
   useCaseTx: {

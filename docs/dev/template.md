@@ -95,16 +95,6 @@ lock, resolves the entry's diff between the installed version and the catalog HE
 on its own every file the product has not touched since installation, and stops at the ones
 the product has already modified — there the port is manual.
 
-### Gate before cutting an entry tag
-
-`pnpm catalog:check [entry…]`, in the template repository (the product does not receive
-the command), renders a kernel-only product in a throwaway directory, installs each entry
-in topological order and runs the tests; it is the catalog's pre-tag gate (minutes — it is
-not a commit hook). It simulates the kernel at the latest `## vX.Y.Z` of
-`docs/dev/template-changelog.md`; a product always reads the catalog at its own kernel tag,
-so this run is the proof every entry installs on that kernel. Run the gate before the tag, not after: `v2.0.0` was cut without it and
-shipped entries no 2.x child could install (issue #9).
-
 ### Recipe: `/docs` protected by login
 
 The template mounts `GET /docs` without authentication and without depending on any

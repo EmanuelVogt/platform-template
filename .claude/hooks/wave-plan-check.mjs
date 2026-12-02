@@ -1,25 +1,11 @@
 #!/usr/bin/env node
-// PostToolUse(Edit|Write|MultiEdit) on a task plan — ca-spec-driven's
-// `.specs/**/tasks.md` or a ca-full-cycle run's `.ca-plans/<slug>/plan*.md`, which
-// share the `### T<n>` Touches/Exclusive fields and the `## Wave Plan` table:
-// re-runs the three mechanical rules of the Wave/Cluster Cross-Check on every
-// write of the plan — sibling clusters of one wave share no file,
-// an `Exclusive: yes` task is alone in its wave, and a wave does not hold three
-// or more single-task non-exclusive clusters. Two clusters in the same
-// wave are two workers in the same checkout at the same time: a shared path is
-// a race, not a slowdown. Measured 2026-08-20 on the sibling harness: 3 of 4 `blocked-by-ownership`
-// stops were files no task listed (under-specified `Touches`) and the fourth
-// was a planned overlap between siblings — the overlap this hook catches; the
-// audit for the other three is the Touches audit (ca-spec-driven tasks.md § 3,
-// ca-full-cycle plan.md § Touches audit).
-// The third rule is a granularity warning, not a race: measured 2026-08-21 (same
-// harness) over one feature's waves 2–11, 44 of 45 clusters held a single task and each of
-// the 43 workers paid a median 21 turns of warm-up before its first edit. A
-// cluster is a vertical slice of 4–8 tasks; a single-task cluster is for an
-// exclusive or a genuinely isolated task.
-// Tolerant parser: a missing Wave Plan or Touches field exits 0 — the check
-// never blocks a plan being drafted, only reports a plan that contradicts
-// itself. Violations go to stderr with exit 2 (PostToolUse: the write already
+// PostToolUse(Edit|Write|MultiEdit) on a ca-full-cycle run plan
+// `.ca-plans/<slug>/plan*.md`: re-runs the two mechanical rules of the Wave/Cluster
+// Cross-Check on every write — sibling clusters of one wave share no file, and an
+// `Exclusive: yes` task is alone in its wave. Two clusters in the same wave are two
+// workers in the same checkout at the same time: a shared path is a race.
+// Tolerant parser: a missing Wave Plan or Touches field exits 0 — the check never
+// blocks a plan being drafted. Violations go to stderr with exit 2 (the write already
 // landed; the agent sees the lines and fixes the plan).
 // Harness tooling — not app code.
 import { readFileSync } from "node:fs"
@@ -36,13 +22,7 @@ const filePath = data.tool_input?.file_path
 if (typeof filePath !== "string") process.exit(0)
 const abs = path.resolve(data.cwd || process.cwd(), filePath)
 const normalized = abs.split(path.sep).join("/")
-const isRunPlan = /(^|\/)\.ca-plans\/[^/]+\/plan[^/]*\.md$/.test(normalized)
-if (!isRunPlan && !/\.specs\/.*\/tasks\.md$/.test(normalized)) process.exit(0)
-
-const ruleRef = (section) =>
-  isRunPlan
-    ? "ca-full-cycle plan.md § Cross-check"
-    : `ca-spec-driven tasks.md § ${section}`
+if (!/(^|\/)\.ca-plans\/[^/]+\/plan[^/]*\.md$/.test(normalized)) process.exit(0)
 
 let text
 try {
@@ -181,21 +161,12 @@ for (const [wave, siblings] of [...byWave.entries()].sort(
           if (seen.has(shown)) continue
           seen.add(shown)
           violations.push(
-            `Wave ${wave}: ${a.label} and ${b.label} both touch ${shown} (${ta} ↔ ${tb}) — same wave = same checkout at the same time; move one to a later wave or split the file into a wiring task (${ruleRef(3)}).`
+            `Wave ${wave}: ${a.label} and ${b.label} both touch ${shown} (${ta} ↔ ${tb}) — same wave = same checkout at the same time; move one to a later wave or split the file into a wiring task (ca-full-cycle plan.md § Cross-check).`
           )
         }
       }
     }
   }
-  const solo = siblings.filter(
-    (c) => c.taskIds.length === 1 && !tasks.get(c.taskIds[0])?.exclusive
-  )
-  if (solo.length >= 3) {
-    violations.push(
-      `Wave ${wave}: ${solo.length} single-task non-exclusive clusters (${solo.map((c) => `${c.label}: ${c.taskIds[0]}`).join(", ")}) — a cluster is a vertical slice of 4–8 tasks; each extra worker repays its warm-up for one file. Merge them into the slice's cluster, wiring last (${ruleRef(4)}).`
-    )
-  }
-
   const waveTasks = siblings.flatMap((c) =>
     c.taskIds.map((id) => ({ id, label: c.label }))
   )
@@ -206,7 +177,7 @@ for (const [wave, siblings] of [...byWave.entries()].sort(
       .map((t) => `${t.id} (${t.label})`)
       .join(", ")
     violations.push(
-      `Wave ${wave}: ${id} (${label}) is \`Exclusive: yes\` but shares the wave with ${others} — an exclusive task is the only task in its wave (${ruleRef(3)}).`
+      `Wave ${wave}: ${id} (${label}) is \`Exclusive: yes\` but shares the wave with ${others} — an exclusive task is the only task in its wave (ca-full-cycle plan.md § Cross-check).`
     )
   }
 }

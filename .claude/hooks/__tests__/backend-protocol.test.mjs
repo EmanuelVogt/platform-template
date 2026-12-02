@@ -28,9 +28,15 @@ after(() => {
   removeFixtureRepo(fixture)
   for (const session of sessions) {
     for (const agent of ["main", "agent-a", "agent-b"]) {
-      rmSync(join(tmpdir(), `platform-backend-protocol-${session}-${agent}`), {
-        force: true,
-      })
+      for (const skill of ["backend-architecture", "frontend-architecture"]) {
+        rmSync(
+          join(
+            tmpdir(),
+            `platform-backend-protocol-${session}-${agent}-${skill}`
+          ),
+          { force: true }
+        )
+      }
     }
   }
 })
@@ -233,7 +239,7 @@ test("cross-module-deep-import blocks a deep import, allows facades", () => {
     'import { R } from "src/modules/other/domain/entities/r"\n'
   )
   assert.equal(bad.code, 2)
-  assert.match(bad.stderr, /cross-module-deep-import \(Golden Rule 5, 30\)/)
+  assert.match(bad.stderr, /cross-module-deep-import \(Golden Rule 2\)/)
   assert.equal(
     writeRule(file, 'import { F } from "src/modules/other/api/facades/f"\n')
       .code,
@@ -277,7 +283,7 @@ test("root-connection blocks DRIZZLE, allows DrizzleExecutor type", () => {
 test("console blocks console.log", () => {
   const bad = writeRule(modFile("application/a.ts"), "console.log(1)\n")
   assert.equal(bad.code, 2)
-  assert.match(bad.stderr, /console \(Golden Rule 19\)/)
+  assert.match(bad.stderr, /console \(Golden Rule 7\)/)
   assert.equal(
     writeRule(modFile("application/a.ts"), "// console.log(1)\n").code,
     0
@@ -423,5 +429,69 @@ test("PLATFORM_BACKEND_PROTOCOL_OFF=1 disables the gate", () => {
 
 test("malformed input exits 0", () => {
   const { code } = runHook("backend-protocol", "not json", { args: ["gate"] })
+  assert.equal(code, 0)
+})
+
+const webFile = (app, rest) => join(fixture, "apps", app, "src", rest)
+
+test("a production web edit is blocked until frontend-architecture is loaded", () => {
+  for (const app of ["web-vite", "web-next"]) {
+    const sid = session()
+    const target = {
+      file_path: webFile(app, "features/x/ui/x.tsx"),
+      content: "",
+    }
+    const blocked = gate(sid, target)
+    assert.equal(blocked.code, 2)
+    assert.match(blocked.stderr, /frontend-architecture/)
+
+    mark(sid, { skill: "backend-architecture" })
+    assert.equal(
+      gate(sid, target).code,
+      2,
+      "the backend marker does not open the web"
+    )
+
+    mark(sid, { skill: "frontend-architecture" })
+    assert.equal(gate(sid, target).code, 0)
+  }
+})
+
+test("web tests, stories, generated and declaration files are free", () => {
+  const sid = session()
+  for (const rest of [
+    "features/x/ui/x.test.tsx",
+    "features/x/ui/x.stories.tsx",
+    "features/x/__tests__/x.ts",
+    "shared/generated/x.ts",
+    "types.d.ts",
+    "features/x/readme.md",
+  ]) {
+    assert.equal(
+      gate(sid, { file_path: webFile("web-vite", rest), content: "" }).code,
+      0,
+      rest
+    )
+  }
+})
+
+test("the frontend marker does not open the backend and reset drops both", () => {
+  const sid = session()
+  mark(sid, { skill: "frontend-architecture" })
+  const api = { file_path: modFile("domain/x.ts"), content: "export {}\n" }
+  assert.equal(gate(sid, api).code, 2)
+  mark(sid, { skill: "backend-architecture" })
+  runHook("backend-protocol", { session_id: sid }, { args: ["reset"] })
+  const web = { file_path: webFile("web-next", "app/x.tsx"), content: "" }
+  assert.equal(gate(sid, web).code, 2)
+  assert.equal(gate(sid, api).code, 2)
+})
+
+test("an input without session_id never gates", () => {
+  const { code } = runHook(
+    "backend-protocol",
+    { tool_input: { file_path: modFile("domain/x.ts"), content: "" } },
+    { args: ["gate"] }
+  )
   assert.equal(code, 0)
 })

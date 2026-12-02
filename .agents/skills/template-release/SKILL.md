@@ -1,6 +1,6 @@
 ---
 name: template-release
-description: Cut a new platform-template version — decide the semver, write the changelog section products read on `copier update`, then `pnpm platform release --push`, which dispatches `template-release.yml` to gate and tag that exact commit. Template repository only. Use when the user asks to release, cut, tag or publish a template version ("lança uma release", "nova tag", "publica a versão", "release do template"), or when a change products should receive has landed on main untagged.
+description: Cut a platform-template version: decide the semver, write the changelog section, then `pnpm platform release --push`. Template repository only. Use when asked to release, tag or publish, or when a change products should receive landed on main untagged.
 ---
 
 # Template Release

@@ -11,8 +11,8 @@
 // followed. Only added lines in code files count; `.claude/`, `generated/` (the
 // Kubb client) and `.d.ts` are skipped (the hook and its test carry the patterns
 // as literals). Fail-open when git itself cannot answer — a commit is not a
-// release. Escape hatch, on the user's say-so only: prefix the command with
-// PLATFORM_COMMIT_STUBS_OFF=1.
+// release. Escape hatch: PLATFORM_COMMIT_STUBS_OFF=1 in the user's own shell environment;
+// typing it in front of the command does nothing.
 // Harness tooling — not app code.
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -191,11 +191,7 @@ const main = () => {
     !/\bcommit\b/.test(command)
   )
     process.exit(0)
-  if (
-    /\bPLATFORM_COMMIT_STUBS_OFF=1\b/.test(command) ||
-    process.env.PLATFORM_COMMIT_STUBS_OFF === "1"
-  )
-    process.exit(0)
+  if (process.env.PLATFORM_COMMIT_STUBS_OFF === "1") process.exit(0)
 
   let cwd = data.cwd || process.cwd()
   const violations = []
@@ -225,7 +221,7 @@ const main = () => {
     `Commit held: the diff it would record adds work presented as done (${violations.length}):
 ${sample}
 ${violations.length > 10 ? `  … ${violations.length - 10} more\n` : ""}
-Fix the lines above (implement, un-skip, un-focus, or reference the issue/AD/date on the line) and commit again. Never route around this with another git form or by leaving the file out silently — the report to the user must name what is still a stub. On the user's explicit say-so only: PLATFORM_COMMIT_STUBS_OFF=1 <same command>.
+Fix the lines above (implement, un-skip, un-focus, or reference the issue/AD/date on the line) and commit again. Never route around this with another git form or by leaving the file out silently — the report to the user must name what is still a stub.
 Rules: testing skill § What counts as proof; code-quality skill § Comments; hook .claude/hooks/commit-no-stubs.mjs.
 `
   )

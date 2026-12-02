@@ -1,6 +1,6 @@
 ---
 name: backend-architecture
-description: Backend architecture handbook for apps/api — module anatomy, layer boundaries, HTTP edge, transactions, outbox and the conformance specs that enforce them. Use when writing or reviewing apps/api code, deciding where logic belongs (domain/application/infrastructure/api), wiring a use case, event, transaction or migration, or checking a change against the Golden Rules.
+description: Backend handbook for apps/api: module anatomy, layer boundaries, HTTP edge, transactions, outbox, conformance specs, Golden Rules. Use when writing or reviewing apps/api code or deciding where backend logic belongs.
 ---
 
 # Backend architecture
@@ -81,7 +81,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   (`Origin`, `X-CSRF-Token`, `X-Correlation-Id`) are **never** operation parameters — the api-client interceptor adds
   them. Pipeline: edit schema → `pnpm contract` (root `openapi.json` + Kubb client) → `turbo typecheck` with the web;
   CI fails on an uncommitted `openapi.json`. A contract change breaks on the **front**, never in the api.
-- **Errors (RFC 7807).** A custom error extends the kernel `DomainError` (pt-BR `title`/`detail`, opt-in
+- **Errors (RFC 7807).** A custom error extends the kernel `DomainError` (`title`/`detail` in the product locale, opt-in
   `retryAfterSeconds` and extension members). `type` is `<base>/<module>/<english-slug>`; the module's `TYPE_BASE` **is
   its folder name** (`error-namespace`); 403 and 503 have a single kernel home. `ProblemDetailsFilter` renders every
   error as `application/problem+json` with `correlationId`, `instance` without query string, `Retry-After` on 429/503,
@@ -144,7 +144,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
 
 - **Logging.** pino JSON via `LoggerFactory.forModule(scope)`; every line carries request, correlation and causation
   ids, tenant and actor id; `trace_id`/`span_id` come from the instrumentation, never by hand. One line per request;
-  bodies only in development; PII and secrets redacted at every depth. Messages pt-BR with English technical terms;
+  bodies only in development; PII and secrets redacted at every depth. Messages in the product locale with English technical terms;
   event names `domain.subject_action`.
 - **Tracing.** OTel auto-instrumentations; exporters come from env (none → nothing exported, trace ids still reach the
   logs). `@Traced` on use cases and handlers: in-process calls are child spans; an event consumer starts a **new trace
@@ -154,9 +154,8 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
 
 One mould: filesystem sweep, a sanity `it` on the glob, offenders `toEqual([])`, an allowlist with a reason per entry
 and a dead-entry `it`; a new spec lives next to the code it guards; bypassing one without a justified allowlist entry
-fails the PR. Pre-push: `db:check:journal` → typecheck → `pnpm test:coverage`, one Vitest process over the four
-projects (`api`, `api-int`, `api-e2e`, `web`) against real Postgres and Redis — it needs Docker, and a coverage floor
-below the calibrated one aborts the push (AD-027). e2e snapshots the exported `openapi.json`; a public facade gets a
+fails the PR. The gates are in `dev-workflow` § Gates; `pnpm test:coverage` runs one Vitest process over the four projects
+(`api`, `api-int`, `api-e2e`, `web`) against real Postgres and Redis (Docker). e2e snapshots the exported `openapi.json`; a public facade gets a
 shape snapshot. In Claude Code the harness enforces this earlier: `backend-protocol` refuses an `apps/api` edit until the
 agent has loaded this handbook and blocks the write-time subset of the rules below on production `.ts` (not specs or tests); `backend-conformance` runs the
 specs of this table when an agent that edited `apps/api/src` stops, and keeps it working while they fail.
@@ -172,35 +171,14 @@ specs of this table when an agent that edited `apps/api/src` stops, and keeps it
 
 ## Golden Rules
 
-1. A controller only receives input, calls the use case and returns a DTO.
-2. A use case never returns an entity — always a DTO via view/mapper. Holds for facades too.
-3. A repository never returns a raw row — always an entity via the persistence mapper.
-4. `domain/` imports no NestJS, Drizzle, Zod, `RequestContext` or logger — only itself and `shared/kernel`.
-5. Modules talk only via facade or event — never a foreign repository, use case, port or **table**; even a read-only read of a foreign schema goes through the owner's facade. Exception: code outside `src/modules/`.
-6. Every route: `@ApiTags`, unique `operationId`; `/v1` comes from boot.
-7. Zod is the source of truth of the HTTP contract.
-8. The frontend never writes an HTTP client — `@platform/api-client`.
-9. A view or mapper transforms; it never decides a rule.
-10. **Default = facade.** An event only with ≥ 2 consumers or legitimate decoupling.
-11. Events are past facts (`invoice.paid`).
-12. Event contracts: existing fields immutable; only add optional fields; bump `EVENT_VERSION` when incompatible.
-13. An event leaves via `OutboxPublisher.publish` inside `@Transactional`; direct `EventEmitter.emit` is **forbidden** — the kernel dispatcher is the only emitter.
-14. Event payloads are serializable (no `Date`, no class instances).
-15. Transactional handler: `markIfNew` first, inside `@Transactional`. IO handler: `wasProcessed` → IO → `markIfNew`, no tx.
-16. A mutating route with an external effect or aggregate creation = `@Idempotent`.
-17. `@Transactional` on multi-repository writes. External IO **never** inside the transaction — `onCommit` or an event.
-18. A repository takes no `tx` in its signature. It reads from `TransactionManager`.
-19. Logger via `LoggerFactory.forModule`. `console.*` is forbidden (lint error; only a declared CLI script).
-20. `RequestContext` over ALS. Never in a signature.
-21. `application/` depends on ports. `infrastructure/` implements them.
-22. Cross-module: facade (point fact), BFF (detail), MV/view + ADR (aggregate), facade aggregator (listing).
-23. Structural decision or exception: an AD entry in `.ca-plans/DECISIONS.md` (`domain-modeling` skill).
-24. `RequestContext` provides the actor, `correlationId` and `tenantId`. Never in a signature.
-25. `throw` is the only error path. No `Result<T>`/`Either`.
-26. `eventId` is a ULID. `traceparent` travels in the outbox envelope.
-27. One Postgres schema per module (`pgSchema('<module>')`). No cross-schema join without an ADR.
-28. `@Idempotent` is backed by the `_kernel` store: `(scope, key)` key, request hash, response snapshot, status, expiry.
-29. Entities are immutable: a transition returns a new instance; `Props` are `readonly` and frozen (shallow, on purpose).
-30. A facade re-exports every type it returns; a consumer never deep-imports another module, not even for a type.
-31. A new table enters the aggregator `src/db/schema.ts` in the same commit.
-32. Never a second pool connection inside a transaction: root only via `outsideTransaction()` outside one; `requires_new` or post-commit inside.
+Each rule names its gate; the sections above carry the rest.
+
+1. A controller only receives input, calls the use case and returns a DTO; a use case never returns an entity; a repository never returns a raw row. Gate: review.
+2. Modules talk only through a facade or event, never a foreign repository, use case, port or table; a facade re-exports every type it returns. Gate: `module-boundaries` spec, hook.
+3. One Postgres schema per module; a new table enters `src/db/schema.ts` in the same commit. Gate: `schema-completeness` spec.
+4. `domain/` imports no NestJS, Drizzle, Zod, `RequestContext` or logger. Gate: hook, lint.
+5. An event leaves only via `OutboxPublisher.publish` inside `@Transactional`; never `EventEmitter.emit`. Gate: hook.
+6. `@Transactional` on multi-repository writes; external IO and a second pool connection never inside the transaction; a repository takes no `tx` parameter. Gate: `transactional-coverage` spec, hook.
+7. Logger via `LoggerFactory.forModule`; no `console.*`. Gate: lint, hook.
+8. `throw` is the only error path; no `Result<T>`/`Either`. Gate: hook.
+9. A mutating route with an external effect or aggregate creation is `@Idempotent`. Gate: review.

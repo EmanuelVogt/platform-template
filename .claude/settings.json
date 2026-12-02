@@ -9,14 +9,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pending-advisories.mjs\"",
-            "statusMessage": "Checking pending advisories"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/template-behind.mjs\"",
-            "timeout": 15,
-            "statusMessage": "Checking the template version"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/platform-status.mjs\"",
+            "timeout": 20,
+            "statusMessage": "Checking the template version and pending advisories"
           },
           {
             "type": "command",
@@ -83,11 +78,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/edit-reminders.mjs\"",
-            "statusMessage": "Recalling repo rules"
-          },
-          {
-            "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/backend-protocol.mjs\" gate",
             "statusMessage": "Checking the backend protocol"
           },
@@ -107,41 +97,6 @@
             "statusMessage": "Checking the QA retro ledger"
           }
         ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/docs-stay-lean.mjs\"",
-            "statusMessage": "Checking shell writes into docs"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash|Grep|Glob|Read",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegate-to-subagent.mjs\"",
-            "statusMessage": "Checking whether this goes to a subagent"
-          }
-        ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-model-required.mjs\"",
-            "statusMessage": "Checking the subagent tier"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/dispatch-log.mjs\" dispatch",
-            "statusMessage": "Logging the dispatch"
-          }
-        ]
       }
     ],
     "SubagentStart": [
@@ -149,12 +104,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/dispatch-log.mjs\" start",
-            "statusMessage": "Logging the subagent start"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-servers-left-behind.mjs\" arm",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/server-sweep.mjs\" arm",
             "statusMessage": "Recording the servers already alive"
           }
         ]
@@ -165,12 +115,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/dispatch-log.mjs\" stop",
-            "statusMessage": "Logging the subagent run"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-servers-left-behind.mjs\" sweep",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/server-sweep.mjs\" sweep",
             "statusMessage": "Terminating servers left behind"
           },
           {
@@ -189,27 +134,6 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/reinject-tripwires.mjs\"",
             "statusMessage": "Reinforcing tripwires in a long session"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-context-checkpoint.mjs\"",
-            "statusMessage": "Measuring the session context"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegate-to-subagent.mjs\" reset",
-            "statusMessage": "Resetting the turn's navigation quota"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pending-advisories.mjs\"",
-            "statusMessage": "Checking pending advisories"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/template-behind.mjs\"",
-            "timeout": 15,
-            "statusMessage": "Checking the template version"
           }
         ]
       }
@@ -218,16 +142,6 @@
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/comment-policy.mjs\"",
-            "statusMessage": "Checking added comments"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/contract-enum.mjs\"",
-            "statusMessage": "Checking contract enum"
-          },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/contract-consumers.mjs\"",
@@ -261,7 +175,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/kill-orphan-dev-servers.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/server-sweep.mjs\" end",
             "statusMessage": "Terminating orphan dev servers"
           }
         ]
@@ -270,16 +184,6 @@
     "Stop": [
       {
         "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/claim-evidence.mjs\"",
-            "statusMessage": "Checking the reply for unsourced claims"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/findings-filed.mjs\"",
-            "statusMessage": "Checking the reply for findings left unfiled"
-          },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/backend-conformance.mjs\" verify",

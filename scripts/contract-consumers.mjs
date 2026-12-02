@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url"
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const generatedRoot = join(repoRoot, "packages", "api-client", "generated")
-const webRoot = join(repoRoot, "apps", "web", "src")
+const webRoots = ["web-vite", "web-next"]
+  .map((app) => join(repoRoot, "apps", app, "src"))
+  .filter((dir) => existsSync(dir))
 
 // Sufixos que o Kubb costura no nome do arquivo gerado. Removidos para achar o
 // operationId por trás: useCreateReservationSuspense -> createReservation.
@@ -86,7 +88,7 @@ const listWebFiles = (dir) =>
 const buildConsumerMap = (symbolIndex) => {
   const consumers = new Map()
 
-  for (const file of listWebFiles(webRoot)) {
+  for (const file of webRoots.flatMap(listWebFiles)) {
     const source = readFileSync(file, "utf8")
     if (!source.includes("@platform/api-client")) continue
 

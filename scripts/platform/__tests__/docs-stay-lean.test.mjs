@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -111,20 +112,28 @@ test("scope: a former ADR path blocks rationale like any handbook; advisories, .
   assert.equal(runHook(edit(doc("apps/api/src/main.ts"), lines(90))).status, 0)
 })
 
-test("bash: shell writes into a handbook are blocked, reads and git mv pass", () => {
-  assert.equal(runHook(bash("cat > docs/dev/x.md <<'EOF'\nhi\nEOF")).status, 2)
-  assert.equal(
-    runHook(bash('sed -i "" "s/a/b/" docs/dev/local-environment.md')).status,
-    2
-  )
-  assert.equal(runHook(bash("echo x | tee docs/dev/deploy.md.jinja")).status, 2)
-  assert.equal(runHook(bash("echo x >> AGENTS.md.jinja")).status, 2)
+test("bash: there is no Bash gate, reads and heredocs into docs pass", () => {
+  assert.equal(runHook(bash("cat > docs/dev/x.md <<'EOF'\nhi\nEOF")).status, 0)
+  assert.equal(runHook(bash("echo x >> AGENTS.md.jinja")).status, 0)
   assert.equal(
     runHook(bash("grep -n foo docs/dev/local-environment.md")).status,
     0
   )
-  assert.equal(runHook(bash("git mv docs/a.md docs/b.md")).status, 0)
-  assert.equal(runHook(bash("pnpm check")).status, 0)
+})
+
+test("growth is measured on the resulting file: a same-size rewrite passes, trade-offs is not rationale, a word that merely starts with why is not a heading", () => {
+  const skill = doc(".agents/skills/code-quality/SKILL.md")
+  const current = readFileSync(skill, "utf8")
+    .split("\n")
+    .slice(0, 40)
+    .join("\n")
+  assert.equal(
+    runHook(edit(skill, lines(40), current)).status,
+    0,
+    "replacing 40 existing lines by 40 new ones grows nothing"
+  )
+  assert.equal(runHook(edit(skill, "The trade-offs table follows.")).status, 0)
+  assert.equal(runHook(edit(skill, "## Whyever\ntext")).status, 0)
 })
 
 test("escape hatches: PLATFORM_DOCS_LEAN_OFF=1 and unparsable stdin never block", () => {

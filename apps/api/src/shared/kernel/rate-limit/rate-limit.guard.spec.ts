@@ -32,9 +32,10 @@ function makeContext(handler: () => void, ip = "1.2.3.4"): ExecutionContext {
 function makeLimiter(result: {
   allowed: boolean
   retryAfterSeconds: number
-}): RateLimiter & { consume: Mock; reset: Mock } {
+}): RateLimiter & { consume: Mock; peek: Mock; reset: Mock } {
   return {
     consume: vi.fn().mockResolvedValue(result),
+    peek: vi.fn().mockResolvedValue(result),
     reset: vi.fn().mockResolvedValue(undefined),
   }
 }

@@ -18,6 +18,7 @@ import type { TestingModuleBuilder } from "@nestjs/testing"
 /** Limiter que nunca bloqueia — para e2e que precisam de sessão, não de limite. */
 export const allowAllRateLimiter: RateLimiter = {
   consume: () => Promise.resolve({ allowed: true, retryAfterSeconds: 0 }),
+  peek: () => Promise.resolve({ allowed: true, retryAfterSeconds: 0 }),
   reset: () => Promise.resolve(),
 }
 

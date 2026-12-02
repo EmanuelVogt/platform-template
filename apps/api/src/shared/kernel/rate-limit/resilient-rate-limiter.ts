@@ -53,6 +53,21 @@ export class ResilientRateLimiter implements RateLimiter {
     }
   }
 
+  async peek(
+    key: string,
+    limit: number,
+    windowSeconds: number
+  ): Promise<RateLimitResult> {
+    try {
+      const result = await this.primary.peek(key, limit, windowSeconds)
+      this.markHealthy()
+      return result
+    } catch (error) {
+      this.markDegraded(error)
+      return this.fallback.peek(key, limit, windowSeconds)
+    }
+  }
+
   async reset(key: string): Promise<void> {
     try {
       await this.primary.reset(key)

@@ -30,6 +30,20 @@ describe("InMemoryRateLimiter", () => {
     ])
   })
 
+  it("peek lê o bucket sem consumir slot", async () => {
+    const limiter = new InMemoryRateLimiter(fakeClock())
+    await limiter.consume("k", 1, 60)
+    expect(await limiter.peek("k", 2, 60)).toEqual({
+      allowed: true,
+      retryAfterSeconds: 0,
+    })
+    expect(await limiter.peek("k", 2, 60)).toEqual({
+      allowed: true,
+      retryAfterSeconds: 0,
+    })
+    expect((await limiter.peek("k", 1, 60)).allowed).toBe(false)
+  })
+
   it("nega a (limite+1)-ésima com o Retry-After do script Lua", async () => {
     const clock = fakeClock()
     const limiter = new InMemoryRateLimiter(clock)

@@ -123,4 +123,41 @@ describe("InMemoryRateLimiter", () => {
     expect((await limiter.consume("k1", 1, 60)).allowed).toBe(false)
     expect((await limiter.consume("k0", 1, 60)).allowed).toBe(true)
   })
+
+  it("uma chave saturada sobrevive a uma enxurrada de chaves novas", async () => {
+    const limiter = new InMemoryRateLimiter(fakeClock())
+    await limiter.consume("alvo", 1, 60)
+    for (let i = 0; i < MAX_TRACKED_KEYS * 2; i += 1) {
+      await limiter.consume(`novo${i}`, 5, 60)
+    }
+    expect(limiter.trackedKeys).toBe(MAX_TRACKED_KEYS)
+    const denied = await limiter.consume("alvo", 1, 60)
+    expect(denied.allowed).toBe(false)
+  })
+
+  it("despeja primeiro a chave só com eventos vencidos", async () => {
+    const clock = fakeClock()
+    const limiter = new InMemoryRateLimiter(clock)
+    await limiter.consume("saturada", 1, 3600)
+    await limiter.consume("vencida", 5, 1)
+    clock.advance(2_000)
+    for (let i = 0; i < MAX_TRACKED_KEYS - 2; i += 1) {
+      await limiter.consume(`k${i}`, 1, 3600)
+    }
+    expect(limiter.trackedKeys).toBe(MAX_TRACKED_KEYS)
+    await limiter.consume("nova", 1, 3600)
+    expect(limiter.trackedKeys).toBe(MAX_TRACKED_KEYS)
+    expect((await limiter.consume("saturada", 1, 3600)).allowed).toBe(false)
+    expect((await limiter.consume("k0", 1, 3600)).allowed).toBe(false)
+  })
+
+  it("com todas as chaves saturadas despeja a mais antiga e segue limitado", async () => {
+    const limiter = new InMemoryRateLimiter(fakeClock())
+    for (let i = 0; i <= MAX_TRACKED_KEYS; i += 1) {
+      await limiter.consume(`s${i}`, 1, 3600)
+    }
+    expect(limiter.trackedKeys).toBe(MAX_TRACKED_KEYS)
+    expect((await limiter.consume("s0", 1, 3600)).allowed).toBe(true)
+    expect((await limiter.consume("s2", 1, 3600)).allowed).toBe(false)
+  })
 })

@@ -48,8 +48,7 @@ To keep entries portable across child apps with different web stacks (Vite, Next
 
 - **`web/core/**`**: pure TypeScript only. Allowed imports: `zod`, `@platform/api-client`,
   relative imports. No components, pages or routers.
-- **`web/react/**`**: in addition to the `web/core` imports, also `react` and
-  `@tanstack/react-query`. Only react-query hooks and options — never components, pages or
+- **`web/react/**`**: in addition to the `web/core`imports, also`react`and`@tanstack/react-query`. Only react-query hooks and options — never components, pages or
   routers.
 - **Exception in test files** (`*.test.ts(x)`): `web/core` adds `vitest`; `web/react`
   adds `vitest` + `@testing-library/react` (for `renderHook`) — the rest of the list stays

@@ -22,10 +22,10 @@ visible.
 ## Cadence (recommended, never enforced)
 
 | Advisory kind | Recommended cadence |
-| --- | --- |
-| security | 7 days |
-| breaking | 30 days |
-| bug | 30 days |
+| ------------- | ------------------- |
+| security      | 7 days              |
+| breaking      | 30 days             |
+| bug           | 30 days             |
 
 `pnpm platform status` and the `platform-status` session hook print, per pending
 advisory, the days elapsed since its id date, marking it `overdue` past the cadence for

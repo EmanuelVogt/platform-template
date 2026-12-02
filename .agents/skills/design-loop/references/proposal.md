@@ -26,11 +26,11 @@ every proposal story and fails when one throws.
 
 The brief lists every component the run touches, one line each:
 
-| Kind | Meaning |
-| --- | --- |
-| reused | exists in the catalog, used as is |
-| modified | exists, changes (its `.md` and stories change too) |
-| new | a `Draft*` in the proposal; becomes a component with story and `.md` |
+| Kind     | Meaning                                                              |
+| -------- | -------------------------------------------------------------------- |
+| reused   | exists in the catalog, used as is                                    |
+| modified | exists, changes (its `.md` and stories change too)                   |
+| new      | a `Draft*` in the proposal; becomes a component with story and `.md` |
 
 ## Snapshot
 

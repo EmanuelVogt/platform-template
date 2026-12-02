@@ -21,6 +21,7 @@ before(() => {
   writeFileSync(join(root, "a.txt"), "a")
   git(root, "add", "a.txt")
   git(root, "commit", "-q", "-m", "init")
+  git(root, "tag", "v1.0.0")
   worktree = join(root, ".worktrees", "w")
   git(root, "worktree", "add", "-q", worktree, "-b", "feat/w")
 })
@@ -53,6 +54,7 @@ test("restoring files, the current branch, flags and listings stay free", () => 
     "git checkout main",
     "git checkout -- a.txt",
     "git checkout .",
+    "git checkout a.txt",
     "git checkout feat/w -- a.txt",
     "git branch --list",
     "git branch -d old",

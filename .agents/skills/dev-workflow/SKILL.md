@@ -37,7 +37,8 @@ refactor; doesn't fit one clean commit.
 ## A branch is only born inside a worktree
 
 Lock: the PreToolUse hook `.claude/hooks/branch-only-in-worktree.mjs` blocks
-`checkout -b`/`-B`, `switch -c`/`-C` and `git branch <name>` outside a worktree.
+`checkout -b`/`-B`, `switch -c`/`-C`, `git branch <name>` and `checkout|switch <ref>` (a ref
+that resolves to a commit; restoring a path stays free) outside a worktree.
 
 **One location: `.worktrees/<slug>` at the repo root.** It is the only path covered by
 the **versioned** `.gitignore`, so it holds on any machine for any agent. Not

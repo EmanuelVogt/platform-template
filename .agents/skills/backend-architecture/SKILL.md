@@ -33,10 +33,12 @@ modules/<entry>/   <entry>.module.ts (exports facades only) · <entry>.config.ts
   stays in its folder. A cycle between Nest modules → a leaf module both import (open-host service), never `forwardRef`.
 - `shared/kernel/` (one folder per concern: context, access, transactional, outbox, idempotency, scheduling, errors,
   events, logging, tracing, listing, clock…) is aggregated by `shared-kernel.module.ts`: `@Global`, imported **only**
-  by `AppModule`; a module never imports a kernel module, providers arrive through the container. Health, Storage and
+  by `AppModule`; a module never imports a kernel module, providers arrive through the container. Health and
   Database mount directly in `AppModule` (Database takes the aggregated schema the kernel must not import).
   `shared/infra/`: the pool (`DRIZZLE`/`PG_POOL` are **private to the kernel** — a module reaches the database only
-  through `TransactionManager`), `DedicatedClientFactory` (clients outside the pool), Redis, object storage.
+  through `TransactionManager`), `DedicatedClientFactory` (clients outside the pool), Redis — optional: without
+  `REDIS_URL`, `REDIS_CLIENT` is `null` and `RATE_LIMITER` is the per-instance window; with it, an outage falls back to
+  that window.
 - **Kernel ports** exist only where an entry needs what another implements and an import would create a cycle: token +
   interface next to the concept, never a `ports/` tree; any other edge is `dependsOn` in `module.json`. Shipped:
   **access policy** (no provider → every non-public route is 403 `access-policy-missing`), **profile-image store** (no
@@ -72,7 +74,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   or `@SelfService` (session, no permission); `@OptionalAuth` (the use case's ACL decides); `@RequirePermission(key)`;
   `@RequireAnyPermission(keys)`. `@MachineToMachine` only opts out of CSRF, paired with `@Public` and a token guard.
   Fail-closed: no declaration → authenticated, no policy provider → 403; `authz-coverage` fails an undeclared route.
-  Session (cookie, not JWT), CSRF, rate limiting and the permission catalog live in the policy-providing entry.
+  Session (cookie, not JWT), CSRF, the rate-limit guard and the permission catalog live in the policy-providing entry.
 - **Idempotency.** `Idempotency-Key` is optional (absent → no dedupe; a domain constraint guards duplicates) and the
   **only** header accepted as caller input: the same key and payload replay the stored response, a reused key with a
   different payload is rejected, a stored server failure (5xx, 429) is retryable, and so is an `in_progress` row orphaned by a crash (reclaimed after 5 minutes). Never on GET or a pure-overwrite PUT.

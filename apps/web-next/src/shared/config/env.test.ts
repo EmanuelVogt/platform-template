@@ -62,6 +62,19 @@ describe("env", () => {
     expect((caught as ZodError).issues[0]?.message).toBe("Campo obrigatório.")
   })
 
+  it("trata NEXT_PUBLIC_API_URL vazio como ausente", async () => {
+    vi.resetModules()
+    process.env.NEXT_PUBLIC_API_URL = ""
+    let caught: unknown
+    try {
+      await import("./env")
+    } catch (error) {
+      caught = error
+    }
+    expect(caught).toBeInstanceOf(ZodError)
+    expect((caught as ZodError).issues[0]?.message).toBe("Campo obrigatório.")
+  })
+
   it("lança ZodError em pt-BR quando NEXT_PUBLIC_API_URL não é uma URL válida", async () => {
     vi.resetModules()
     process.env.NEXT_PUBLIC_API_URL = "nao-e-uma-url"

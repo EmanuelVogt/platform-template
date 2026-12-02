@@ -36,6 +36,13 @@ describe("resolveProtectedRouteTemplate", () => {
     expect(resolveProtectedRouteTemplate("/inicio/a/b")).toBeNull()
   })
 
+  it.each([null, undefined, "", "?a=1"])(
+    "devolve null sem pathname (%s)",
+    (path) => {
+      expect(resolveProtectedRouteTemplate(path)).toBeNull()
+    }
+  )
+
   it("devolve null para path desconhecido", () => {
     expect(resolveProtectedRouteTemplate("/nao-existe")).toBeNull()
   })

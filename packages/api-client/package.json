@@ -3,15 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
-  "main": "./dist/src/index.js",
-  "module": "./dist/src/index.js",
-  "types": "./dist/src/index.d.ts",
   "exports": {
-    ".": {
-      "development": "./src/index.ts",
-      "types": "./dist/src/index.d.ts",
-      "import": "./dist/src/index.js"
-    },
     "./client": {
       "development": "./src/client.ts",
       "types": "./dist/src/client.d.ts",

@@ -1,8 +1,12 @@
-import type { MessageEvent } from "@nestjs/common"
-import type { Observable } from "rxjs"
+export type ConnectionEvent = { data: { type: "new" | "ping" } }
+
+export type ConnectionObserver = {
+  next(event: ConnectionEvent): void
+  complete(): void
+}
 
 export type SseConnection = {
-  stream: Observable<MessageEvent>
+  subscribe(observer: ConnectionObserver): () => void
   close(): void
 }
 

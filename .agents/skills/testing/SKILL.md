@@ -93,7 +93,7 @@ through its `index.ts` only. RULE C: no module vocabulary — a schema is a stri
 `allowAllRateLimiter`, `cookieHeader`/`cookieValue`, `drainOutbox` (polls a `Pollable[]`, default
 the kernel's own dispatcher — a module passes its via `DELIVERY_DISPATCHERS(app)`),
 `expectProblem`, `waitFor`. `shared/test/parity/contract-snapshot.ts` exports
-`expectContractSubset`, used by every entry's `contract.parity.spec.ts` (§ *Parity suites*).
+`expectContractSubset`, used by every entry's `contract.parity.spec.ts` (§ _Parity suites_).
 
 **Runner plumbing** — `apps/api/test/setup/`, wires vitest itself; a spec never imports it.
 
@@ -135,11 +135,11 @@ breaks the suite before it breaks a consumer.
 
 ## The api's three layers
 
-| Layer | Scope | Postgres |
-| --- | --- | --- |
-| unit `*.spec.ts` | one class, or the module graph without a query | none |
-| integration `*.int-spec.ts` | one provider against real SQL | testcontainers |
-| e2e `*.e2e-spec.ts` | HTTP in, response out, through the real app | testcontainers |
+| Layer                       | Scope                                          | Postgres       |
+| --------------------------- | ---------------------------------------------- | -------------- |
+| unit `*.spec.ts`            | one class, or the module graph without a query | none           |
+| integration `*.int-spec.ts` | one provider against real SQL                  | testcontainers |
+| e2e `*.e2e-spec.ts`         | HTTP in, response out, through the real app    | testcontainers |
 
 `vitest.integration.mts` starts **one** Postgres container and one Redis in `globalSetup` and hands
 the URIs to both projects via `provide`/`inject` — integration and e2e share the same instance.
@@ -151,12 +151,12 @@ process fork (`isolate: true`, the default), so the heap does not pile up across
 
 ## What the configuration replaces
 
-| Replaced | Why |
-| --- | --- |
-| module stub for `@scalar/nestjs-api-reference` | the package is pure ESM and loads natively under Vite's SSR — no stub, no transform exclusion list |
-| env channel for the container URIs (variable read from the process) | `provide`/`inject` — nothing on disk, nothing inherited by the child process |
-| process recycling per file in e2e | `isolate: true` (default) + `pool: "forks"` — a fresh fork per file avoids heap build-up without recycling anything |
-| coverage report via an external tool | Vitest's native `v8` provider |
+| Replaced                                                            | Why                                                                                                                 |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| module stub for `@scalar/nestjs-api-reference`                      | the package is pure ESM and loads natively under Vite's SSR — no stub, no transform exclusion list                  |
+| env channel for the container URIs (variable read from the process) | `provide`/`inject` — nothing on disk, nothing inherited by the child process                                        |
+| process recycling per file in e2e                                   | `isolate: true` (default) + `pool: "forks"` — a fresh fork per file avoids heap build-up without recycling anything |
+| coverage report via an external tool                                | Vitest's native `v8` provider                                                                                       |
 
 ## Conventions
 
@@ -203,17 +203,17 @@ services). `turbo.json` stays free of any `test*` task (AD-028) — tests run ou
 
 ## Coverage exclusions (table)
 
-| Excluded | Why |
-| --- | --- |
-| `**/*.spec.ts`, `**/*.int-spec.ts`, `**/*.e2e-spec.ts`, `**/*.test.{ts,tsx}` | the tests themselves |
-| `**/*.d.ts`, `**/*.fixture.ts` | no executable logic |
-| `apps/api/src/main.ts` | process bootstrap |
-| `apps/api/src/db/**` | CLI scripts |
-| `apps/web/src/main.tsx` | process bootstrap |
-| `**/shared/test/**` | test harness |
-| `apps/api/test/**` | e2e lives outside `src/**` |
-| `apps/api/src/openapi/export-openapi.ts` | CLI entry point (same nature as `apps/api/src/db/**`); the document builder it wraps stays in the denominator |
-| `apps/api/src/shared/config/coverage-metric/*.sample.ts` | fixtures of the coverage-metric contract, measured by its own nested run — `if-else.sample.ts` is required to stay uncovered here |
+| Excluded                                                                     | Why                                                                                                                               |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `**/*.spec.ts`, `**/*.int-spec.ts`, `**/*.e2e-spec.ts`, `**/*.test.{ts,tsx}` | the tests themselves                                                                                                              |
+| `**/*.d.ts`, `**/*.fixture.ts`                                               | no executable logic                                                                                                               |
+| `apps/api/src/main.ts`                                                       | process bootstrap                                                                                                                 |
+| `apps/api/src/db/**`                                                         | CLI scripts                                                                                                                       |
+| `apps/web/src/main.tsx`                                                      | process bootstrap                                                                                                                 |
+| `**/shared/test/**`                                                          | test harness                                                                                                                      |
+| `apps/api/test/**`                                                           | e2e lives outside `src/**`                                                                                                        |
+| `apps/api/src/openapi/export-openapi.ts`                                     | CLI entry point (same nature as `apps/api/src/db/**`); the document builder it wraps stays in the denominator                     |
+| `apps/api/src/shared/config/coverage-metric/*.sample.ts`                     | fixtures of the coverage-metric contract, measured by its own nested run — `if-else.sample.ts` is required to stay uncovered here |
 
 One bar, 90 on every metric: a global threshold plus a 90 per glob (`apps/api/src/**`,
 `apps/web/src/**`) — statements, branches, functions and lines alike (AD-027). A floor is never

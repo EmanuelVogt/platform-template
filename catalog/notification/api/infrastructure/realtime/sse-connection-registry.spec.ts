@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SseConnectionRegistry } from "./sse-connection-registry"
 
-import type { MessageEvent } from "@nestjs/common"
+import type { ConnectionEvent } from "../../domain/ports/connection-registry.port"
 
 function collect(registry: SseConnectionRegistry, userId: string) {
-  const events: MessageEvent[] = []
+  const events: ConnectionEvent[] = []
   const conn = registry.register(userId)
-  conn.stream.subscribe({ next: (e) => events.push(e) })
+  conn.subscribe({
+    next: (e) => events.push(e),
+    complete: () => undefined,
+  })
   return { conn, events }
 }
 
@@ -40,7 +43,10 @@ describe("SseConnectionRegistry", () => {
   it("cap de 5 conexões/user: a 6ª derruba a mais antiga", () => {
     const first = collect(registry, "u1")
     let completed = false
-    first.conn.stream.subscribe({ complete: () => (completed = true) })
+    first.conn.subscribe({
+      next: () => undefined,
+      complete: () => (completed = true),
+    })
     for (let i = 0; i < 5; i++) collect(registry, "u1")
     expect(completed).toBe(true)
   })
@@ -62,7 +68,10 @@ describe("SseConnectionRegistry", () => {
   it("shutdown completa todos os streams e limpa o registro", () => {
     const { conn, events } = collect(registry, "u1")
     let completed = false
-    conn.stream.subscribe({ complete: () => (completed = true) })
+    conn.subscribe({
+      next: () => undefined,
+      complete: () => (completed = true),
+    })
     registry.onApplicationShutdown()
     expect(completed).toBe(true)
     registry.notifyNew("u1")

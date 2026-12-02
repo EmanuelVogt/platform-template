@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [3.1.2]
+
+### Fixed
+
+- `domain/ports/connection-registry.port.ts` no longer imports `@nestjs/common` or `rxjs` (Golden Rule 4): the port declares its own `ConnectionEvent`/`ConnectionObserver` and `SseConnection.subscribe(observer)`; `SseController` adapts it to the Nest `Observable<MessageEvent>`. No behaviour change on the wire.
+
 ## [3.1.1]
 
 ### Changed

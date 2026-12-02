@@ -6,6 +6,7 @@ import {
   Sse,
 } from "@nestjs/common"
 import { ApiExcludeEndpoint, ApiTags } from "@nestjs/swagger"
+import { Observable } from "rxjs"
 
 import { env } from "../../../../../shared/config/env"
 import { SelfService } from "../../../../../shared/kernel/access/decorators"
@@ -16,7 +17,6 @@ import { CONNECTION_REGISTRY } from "../../../domain/ports/connection-registry.p
 import type { ConnectionRegistryPort } from "../../../domain/ports/connection-registry.port"
 import type { MessageEvent } from "@nestjs/common"
 import type { Request } from "express"
-import type { Observable } from "rxjs"
 
 @ApiTags("Notifications")
 @Controller("notifications")
@@ -42,6 +42,15 @@ export class SseController {
     req.on("close", () => {
       conn.close()
     })
-    return conn.stream
+    return new Observable<MessageEvent>((subscriber) =>
+      conn.subscribe({
+        next: (event) => {
+          subscriber.next(event)
+        },
+        complete: () => {
+          subscriber.complete()
+        },
+      })
+    )
   }
 }

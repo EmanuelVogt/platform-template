@@ -1,12 +1,12 @@
 import {
   Injectable,
-  type MessageEvent,
   type OnApplicationShutdown,
   type OnModuleInit,
 } from "@nestjs/common"
 import { Subject } from "rxjs"
 
 import type {
+  ConnectionEvent,
   ConnectionRegistryPort,
   SseConnection,
 } from "../../domain/ports/connection-registry.port"
@@ -21,7 +21,7 @@ export type { SseConnection }
 export class SseConnectionRegistry
   implements OnModuleInit, OnApplicationShutdown, ConnectionRegistryPort
 {
-  private readonly conns = new Map<string, Subject<MessageEvent>[]>()
+  private readonly conns = new Map<string, Subject<ConnectionEvent>[]>()
   private heartbeat: ReturnType<typeof setInterval> | null = null
 
   onModuleInit(): void {
@@ -50,7 +50,7 @@ export class SseConnectionRegistry
   }
 
   register(recipientId: string): SseConnection {
-    const subject = new Subject<MessageEvent>()
+    const subject = new Subject<ConnectionEvent>()
     const list = this.conns.get(recipientId) ?? []
     // Cap por usuário: a N+1ª conexão derruba a mais antiga (complete encerra o stream).
     if (list.length >= MAX_CONNECTIONS_PER_USER) {
@@ -59,7 +59,12 @@ export class SseConnectionRegistry
     list.push(subject)
     this.conns.set(recipientId, list)
     return {
-      stream: subject.asObservable(),
+      subscribe: (observer) => {
+        const subscription = subject.subscribe(observer)
+        return () => {
+          subscription.unsubscribe()
+        }
+      },
       close: () => {
         subject.complete()
         const current = this.conns.get(recipientId) ?? []

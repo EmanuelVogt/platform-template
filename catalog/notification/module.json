@@ -1,6 +1,6 @@
 {
   "name": "notification",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "description": "Feed de notificações (listar, marcar lida/vista, arquivar, stream SSE) e entrega por e-mail via canal e mailer transport-only.",
   "dependsOn": [],
   "apiModule": {

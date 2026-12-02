@@ -52,7 +52,10 @@ describe("realtime Redis pub/sub (int)", () => {
   it("publish no canal dispara nudge na conexão registrada", async () => {
     const events: unknown[] = []
     const conn = registry.register("u1")
-    conn.stream.subscribe({ next: (e) => events.push(e) })
+    conn.subscribe({
+      next: (e) => events.push(e),
+      complete: () => undefined,
+    })
 
     await new RedisRealtimePublisher(pub).publishNew("u1")
 

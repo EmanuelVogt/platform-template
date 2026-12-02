@@ -25,6 +25,16 @@
             "statusMessage": "Checking the default branch against origin"
           }
         ]
+      },
+      {
+        "matcher": "compact|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/backend-protocol.mjs\" reset",
+            "statusMessage": "Resetting the backend handbook marker"
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -75,6 +85,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/edit-reminders.mjs\"",
             "statusMessage": "Recalling repo rules"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/backend-protocol.mjs\" gate",
+            "statusMessage": "Checking the backend protocol"
           },
           {
             "type": "command",
@@ -157,6 +172,12 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-servers-left-behind.mjs\" sweep",
             "statusMessage": "Terminating servers left behind"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/backend-conformance.mjs\" verify",
+            "timeout": 300,
+            "statusMessage": "Checking backend conformance"
           }
         ]
       }
@@ -216,6 +237,21 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/wave-plan-check.mjs\"",
             "statusMessage": "Checking the wave plan"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/backend-conformance.mjs\" track",
+            "statusMessage": "Tracking backend edits"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/backend-protocol.mjs\" mark",
+            "statusMessage": "Recording the backend handbook read"
           }
         ]
       }
@@ -243,6 +279,12 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/findings-filed.mjs\"",
             "statusMessage": "Checking the reply for findings left unfiled"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/backend-conformance.mjs\" verify",
+            "timeout": 300,
+            "statusMessage": "Checking backend conformance"
           }
         ]
       }

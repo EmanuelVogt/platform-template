@@ -140,6 +140,8 @@ function gate(input) {
     )
   }
 
+  if (!isProductionTs(norm)) return
+
   const present = existsMarker(markerPath(input, agentKey(input)))
   if (!present) {
     block(
@@ -148,10 +150,6 @@ Call the Skill tool with skill "backend-architecture" (preferred — Read is byt
 It holds the layer table (api/application/domain/infrastructure), the Golden Rules, the HTTP edge, transactions and outbox. The api conformance specs re-run when you stop.`
     )
   }
-
-  if (!/[.](?:ts|tsx|mts)$/.test(norm)) return
-  if (/[.]spec[.]ts$|-spec[.]ts$|[.]test[.]ts$|\/testing\/|\/test\//.test(norm))
-    return
 
   const before = readCurrent(ti.file_path)
   const after = computeAfter(ti, before)
@@ -173,6 +171,13 @@ It holds the layer table (api/application/domain/infrastructure), the Golden Rul
   )
   block(
     `Write to ${norm} blocked by the backend handbook rules:\n${lines.join("\n")}\nFix the lines above and repeat (.agents/skills/backend-architecture/SKILL.md). Escape hatch for debugging the harness: PLATFORM_BACKEND_PROTOCOL_OFF=1.`
+  )
+}
+
+function isProductionTs(norm) {
+  if (!/[.](?:ts|tsx|mts)$/.test(norm)) return false
+  return !/[.]spec[.]ts$|-spec[.]ts$|[.]test[.]ts$|\/testing\/|\/test\//.test(
+    norm
   )
 }
 

@@ -158,11 +158,21 @@ test("out-of-scope files pass without a marker", () => {
   }
 })
 
-test("a spec file needs the marker but is exempt from content rules", () => {
-  const file = modFile("domain/x.spec.ts")
+test("test files and non-ts files pass without a marker", () => {
   const content = 'import { z } from "zod"\nconsole.log(1)\n'
-  assert.equal(gate(session(), { file_path: file, content }).code, 2)
-  assert.equal(gate(marked(), { file_path: file, content }).code, 0)
+  for (const rest of [
+    "domain/x.spec.ts",
+    "domain/x-spec.ts",
+    "domain/x.test.ts",
+    "testing/helper.ts",
+    "test/helper.ts",
+    "infrastructure/migrations/0001.sql",
+    "infrastructure/seed.json",
+  ]) {
+    const file = modFile(rest)
+    assert.equal(gate(session(), { file_path: file, content }).code, 0, rest)
+    assert.equal(gate(marked(), { file_path: file, content }).code, 0, rest)
+  }
 })
 
 test("domain-framework-import blocks zod in domain, allows a domain-relative import", () => {

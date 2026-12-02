@@ -36,9 +36,9 @@ const SRC_MARK = "/apps/api/src/"
 const API_PREFIX = "apps/api/"
 const DEFAULT_CMD = ["pnpm", "exec", "vitest", "run", "--project", "api"]
 const MAX_BLOCKS = 3
-const RUN_TIMEOUT_MS = 240_000
+const RUN_TIMEOUT_MS = 90_000
 const LOCK_STALE_MS = 5 * 60 * 1000
-const LOCK_WAIT_MS = 180_000
+const LOCK_WAIT_MS = 60_000
 const MAX_OFFENDER_LINES = 40
 
 const safe = (value) => String(value).replace(/[^A-Za-z0-9_-]/g, "_")
@@ -70,9 +70,13 @@ const acquireLock = (lockDir) => {
 const readState = (file) => {
   try {
     const state = JSON.parse(readFileSync(file, "utf8"))
-    return { roots: state.roots ?? {}, blocks: Number(state.blocks) || 0 }
+    return {
+      roots: state.roots ?? {},
+      files: state.files ?? {},
+      blocks: Number(state.blocks) || 0,
+    }
   } catch {
-    return { roots: {}, blocks: 0 }
+    return { roots: {}, files: {}, blocks: 0 }
   }
 }
 
@@ -98,7 +102,17 @@ const offenderLines = (output) =>
     )
     .slice(0, MAX_OFFENDER_LINES)
 
-const verifyRoot = (root, logFile) => {
+const MODULES_MARK = "apps/api/src/modules/"
+
+const attributable = (output, files) =>
+  files.some((file) => {
+    const needles = [file.slice(SRC_MARK.length - 1), file.split("/").pop()]
+    if (file.startsWith(MODULES_MARK))
+      needles.push(file.slice(MODULES_MARK.length))
+    return needles.some((needle) => output.includes(needle))
+  })
+
+const verifyRoot = (root, logFile, files) => {
   const present = SPECS.filter((spec) => existsSync(join(root, spec)))
   if (present.length === 0) return { kind: "green" }
   const apiDir = join(root, "apps", "api")
@@ -137,6 +151,7 @@ const verifyRoot = (root, logFile) => {
   if (REAL_FAILURE.test(output)) {
     return {
       kind: "failed",
+      mine: attributable(output, files),
       specs: failingSpecs(output),
       lines: offenderLines(output),
     }
@@ -172,7 +187,11 @@ const main = () => {
     const at = filePath.indexOf(SRC_MARK)
     if (at <= 0 || !filePath.endsWith(".ts")) return
     const state = readState(stateFile)
-    state.roots[filePath.slice(0, at)] = true
+    const root = filePath.slice(0, at)
+    state.roots[root] = true
+    state.files[root] = [
+      ...new Set([...(state.files[root] ?? []), filePath.slice(at + 1)]),
+    ]
     writeFileSync(stateFile, JSON.stringify(state))
     return
   }
@@ -185,7 +204,7 @@ const main = () => {
   const blockParts = []
   const notes = []
   for (const root of roots) {
-    const result = verifyRoot(root, logFile)
+    const result = verifyRoot(root, logFile, state.files[root] ?? [])
     if (result.kind === "green") {
       delete state.roots[root]
     } else if (result.kind === "nodeps") {
@@ -195,6 +214,10 @@ const main = () => {
     } else if (result.kind === "crash") {
       notes.push(
         `conformance run did not complete in ${root} (${result.reason}); not blocking. Log: ${logFile}`
+      )
+    } else if (!result.mine) {
+      notes.push(
+        `backend conformance fails in ${root} (${result.specs.join(", ") || "see log"}) but the failure not attributable to your edits; not blocking. Log: ${logFile}`
       )
     } else if (state.blocks >= MAX_BLOCKS) {
       notes.push(

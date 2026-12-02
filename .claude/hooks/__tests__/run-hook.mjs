@@ -102,7 +102,7 @@ export function uniqueSessionId(label) {
   return `${label}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-const STATE_KEYS = ["backend-architecture", "comment-policy", "design-system"]
+const STATE_KEYS = ["comment-policy", "design-system"]
 
 export function cleanupSessionState(sessionId) {
   const candidates = [

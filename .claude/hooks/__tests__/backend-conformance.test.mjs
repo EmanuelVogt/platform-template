@@ -33,6 +33,12 @@ if (mode === "fail") {
   console.log(" Test Files  1 failed | 1 passed (2)")
   process.exit(1)
 }
+if (mode === "fail-other") {
+  console.log(" FAIL  src/openapi/operation-id.spec.ts > ids")
+  console.log("AssertionError: sibling.controller.ts has no operationId")
+  console.log(" Test Files  1 failed | 1 passed (2)")
+  process.exit(1)
+}
 if (mode === "crash") {
   console.error("spawn pnpm ENOENT")
   process.exit(127)
@@ -131,10 +137,31 @@ test("a real failure blocks with offender lines and the log path", () => {
   rmSync(logPath, { force: true })
 })
 
+test("a failure naming one of the agent's files blocks by relative path", () => {
+  const fx = fixture()
+  const session = sessionId()
+  track(
+    session,
+    join(fx.root, "apps/api/src/modules/foo/api/sibling.controller.ts")
+  )
+  const out = parse(verify(session, fx.env("fail-other")))
+  assert.equal(out.decision, "block")
+})
+
+test("a failure not naming any of the agent's files warns without blocking", () => {
+  const fx = fixture()
+  const session = sessionId()
+  track(session, join(fx.root, "apps/api/src/modules/foo/domain/mine.ts"))
+  const out = parse(verify(session, fx.env("fail-other")))
+  assert.equal(out.decision, undefined)
+  assert.match(out.systemMessage, /operation-id\.spec\.ts/)
+  assert.match(out.systemMessage, /not attributable to your edits/)
+})
+
 test("the 4th consecutive failure does not block", () => {
   const fx = fixture()
   const session = sessionId()
-  track(session, join(fx.root, "apps/api/src/shared/x.ts"))
+  track(session, join(fx.root, "apps/api/src/shared/foo.ts"))
   for (let attempt = 0; attempt < 3; attempt++) {
     assert.equal(parse(verify(session, fx.env("fail"))).decision, "block")
   }
@@ -146,7 +173,7 @@ test("the 4th consecutive failure does not block", () => {
 test("a crash does not block", () => {
   const fx = fixture()
   const session = sessionId()
-  track(session, join(fx.root, "apps/api/src/shared/x.ts"))
+  track(session, join(fx.root, "apps/api/src/shared/foo.ts"))
   const out = parse(verify(session, fx.env("crash")))
   assert.equal(out.decision, undefined)
   assert.match(out.systemMessage, /did not complete/)
@@ -155,7 +182,7 @@ test("a crash does not block", () => {
 test("missing node_modules warns without blocking", () => {
   const fx = fixture({ nodeModules: false })
   const session = sessionId()
-  track(session, join(fx.root, "apps/api/src/shared/x.ts"))
+  track(session, join(fx.root, "apps/api/src/shared/foo.ts"))
   const out = parse(verify(session, fx.env("fail")))
   assert.equal(out.decision, undefined)
   assert.match(out.systemMessage, /dependencies not installed/)
@@ -173,14 +200,14 @@ test("edits outside apps/api/src and non-ts files are not tracked", () => {
 test("a backslash path is tracked", () => {
   const fx = fixture()
   const session = sessionId()
-  track(session, `${fx.root}/apps\\api\\src\\x.ts`)
+  track(session, `${fx.root}/apps\\api\\src\\foo.ts`)
   assert.equal(parse(verify(session, fx.env("fail"))).decision, "block")
 })
 
 test("agent state is isolated from the main thread", () => {
   const fx = fixture()
   const session = sessionId()
-  track(session, join(fx.root, "apps/api/src/shared/x.ts"), {
+  track(session, join(fx.root, "apps/api/src/shared/foo.ts"), {
     agent_id: "agent-a",
   })
   assert.equal(verify(session, fx.env("fail")).stdout.trim(), "")
@@ -193,7 +220,7 @@ test("agent state is isolated from the main thread", () => {
 test("the command gets only existing specs, relative to apps/api, cwd apps/api", () => {
   const fx = fixture()
   const session = sessionId()
-  track(session, join(fx.root, "apps/api/src/shared/x.ts"))
+  track(session, join(fx.root, "apps/api/src/shared/foo.ts"))
   verify(session, fx.env("pass"))
   const seen = JSON.parse(readFileSync(fx.log, "utf8"))
   assert.deepEqual(
@@ -207,7 +234,7 @@ test("no existing spec means nothing to verify", () => {
   const fx = fixture()
   for (const spec of SPEC_PATHS) rmSync(join(fx.root, spec))
   const session = sessionId()
-  track(session, join(fx.root, "apps/api/src/shared/x.ts"))
+  track(session, join(fx.root, "apps/api/src/shared/foo.ts"))
   assert.equal(verify(session, fx.env("fail")).stdout.trim(), "")
 })
 
@@ -218,7 +245,7 @@ test("escape hatches exit silently", () => {
   ]) {
     const fx = fixture()
     const session = sessionId()
-    track(session, join(fx.root, "apps/api/src/shared/x.ts"))
+    track(session, join(fx.root, "apps/api/src/shared/foo.ts"))
     const result = verify(session, fx.env("fail", { [flag]: "1" }))
     assert.equal(result.code, 0)
     assert.equal(result.stdout.trim(), "")

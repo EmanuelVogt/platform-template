@@ -5,15 +5,7 @@ import { join } from "node:path"
 
 const STEP_BYTES = 2 * 1024 * 1024
 
-const BACKEND_SCOPE =
-  /\/apps\/api\/src\/|\/catalog\/[^/]+\/(?:api\/|[^/]+\/api\/)/
-
 const REMINDERS = [
-  {
-    key: "backend-architecture",
-    applies: (filePath) => BACKEND_SCOPE.test(filePath),
-    text: "Editing the backend. .agents/skills/backend-architecture/SKILL.md: layers api -> application -> domain <- infrastructure; controller -> use case -> DTO. Use cases carry @UseCase + @Transactional|@ReadOnly|@NonTransactional(reason) + @Traced. Repositories return entities and take no tx. Events go through OutboxPublisher.publish inside @Transactional. throw DomainError (no Result/Either). RequestContext never in a signature. The backend-protocol hook requires the handbook loaded; the conformance specs run when you stop.",
-  },
   {
     key: "design-system",
     applies: (filePath) => filePath.includes("/apps/web/"),

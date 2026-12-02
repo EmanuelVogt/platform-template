@@ -119,7 +119,7 @@ a de um contrato OpenAPI.
 
 ## Dependências
 
-- `dependsOn`: `identity` (`>=3.0.0 <4.0.0`). A aresta é de produção: as tabelas do recorte
+- `dependsOn`: `identity` (`>=3.0.0 <5.0.0`). A aresta é de produção: as tabelas do recorte
   referenciam `identity.users.id` e o perfil profissional é 1:1 com o usuário. Ela não fecha
   ciclo — depois do corte o `identity` não importa nada desta entrada.
 - A aresta tem **duas formas, com pesos diferentes**. (1) FK física: as tabelas do recorte

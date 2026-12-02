@@ -1,11 +1,11 @@
 {
   "name": "professional",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Perfil profissional e agenda: vínculos de área/atuação, áreas de agendamento, configuração de horários por usuário e template padrão de horários. Complementa a entrada identity sem alterá-la.",
   "dependsOn": [
     {
       "name": "identity",
-      "range": ">=3.0.0 <4.0.0"
+      "range": ">=3.0.0 <5.0.0"
     }
   ],
   "apiModule": {

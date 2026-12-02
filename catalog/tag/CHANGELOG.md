@@ -8,6 +8,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 - `migrations/custom/01_audit_attach_tags.sql` declares `tag.attach_audit()` (hook run by the `audit` entry) instead of calling `audit.attach` directly, so the `tags` audit trail no longer depends on the install order of `tag` and `audit`. Advisory: ADV-20261202-02.
 
+### Changed
+
+- `dependsOn` widens `identity` to `>=3.0.0 <5.0.0` (identity 4.0.0 only removes web exports this entry never used); no functional change.
+
 ## [3.1.1]
 
 ### Changed

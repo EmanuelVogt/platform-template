@@ -10,6 +10,7 @@ import {
 import { RequestContext } from "../../../../../shared/kernel/context/request-context"
 import { Traced } from "../../../../../shared/kernel/tracing/traced.decorator"
 import { TransactionManager } from "../../../../../shared/kernel/transactional/transaction-manager"
+import { NonTransactional } from "../../../../../shared/kernel/transactional/transactional.decorator"
 import { UseCase } from "../../../../../shared/kernel/use-case/use-case.decorator"
 import { Attachment } from "../../../domain/attachment.entity"
 import { sniffImageContentType } from "../../../domain/content-type-sniff"
@@ -44,6 +45,7 @@ export class UploadAttachmentUseCase {
     @Inject(UPLOAD_PROFILES) private readonly profiles: UploadProfileCatalog
   ) {}
 
+  @NonTransactional("IO no storage fora de tx; a escrita abre tx curta própria")
   @Traced({ name: "attachment.upload" })
   async execute(input: UploadAttachmentInput): Promise<{ id: string }> {
     const profile = this.profiles[input.profile]

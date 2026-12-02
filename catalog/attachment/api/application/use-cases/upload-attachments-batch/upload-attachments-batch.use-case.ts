@@ -7,6 +7,7 @@ import {
 import { DomainError } from "../../../../../shared/kernel/errors/domain.error"
 import { Traced } from "../../../../../shared/kernel/tracing/traced.decorator"
 import { TransactionManager } from "../../../../../shared/kernel/transactional/transaction-manager"
+import { NonTransactional } from "../../../../../shared/kernel/transactional/transactional.decorator"
 import { UseCase } from "../../../../../shared/kernel/use-case/use-case.decorator"
 import { Attachment } from "../../../domain/attachment.entity"
 import { sniffImageStream } from "../../../domain/content-type-sniff"
@@ -41,6 +42,7 @@ export class UploadAttachmentsBatchUseCase {
     private readonly txManager: TransactionManager
   ) {}
 
+  @NonTransactional("IO no storage fora de tx; a escrita abre tx curta própria")
   @Traced({ name: "attachment.uploadBatch" })
   async execute(
     input: UploadAttachmentsBatchInput

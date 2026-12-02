@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [3.1.2]
+
+### Fixed
+
+- The three upload use cases declare `@NonTransactional("reason")` (storage IO outside the tx, short explicit tx for the write) instead of relying on `txManager.run(` in the transactional-coverage guard. No behaviour change.
+
 ## [3.1.1]
 
 ### Changed

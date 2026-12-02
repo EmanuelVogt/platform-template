@@ -45,7 +45,6 @@ function connectionEnv(): Env {
     ...process.env,
     DATABASE_URL: testDatabaseUrl(),
     WEB_ORIGIN: process.env.WEB_ORIGIN ?? "http://localhost:5173",
-    REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379",
   })
 }
 
@@ -159,7 +158,6 @@ describe("Outbox (integração)", () => {
     // no process.env — o setup de integração só resolve a conexão por helper.
     process.env.DATABASE_URL ??= testDatabaseUrl()
     process.env.WEB_ORIGIN ??= "http://localhost:5173"
-    process.env.REDIS_URL ??= "redis://localhost:6379"
     pool = createTestPool()
     db = createTestDb(pool)
     const testLogger = makeTestLogger()

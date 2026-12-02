@@ -124,9 +124,12 @@ describe("parseEnv", () => {
     expect(() => parseEnv(semOrigin)).toThrow(/WEB_ORIGIN/)
   })
 
-  it("falha (fail-fast) sem REDIS_URL", () => {
+  it("aceita a ausência de REDIS_URL, inclusive em produção", () => {
     const { REDIS_URL: _omit, ...semRedis } = BASE
-    expect(() => parseEnv(semRedis)).toThrow(/REDIS_URL/)
+    expect(parseEnv(semRedis)).not.toHaveProperty("REDIS_URL")
+    expect(
+      parseEnv({ ...semRedis, NODE_ENV: "production" })
+    ).not.toHaveProperty("REDIS_URL")
   })
 
   it("rejeita REDIS_URL com scheme não-redis", () => {

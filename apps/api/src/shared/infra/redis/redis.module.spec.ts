@@ -5,22 +5,52 @@ import { RedisConnection } from "./redis.module"
 import type { LoggerFactory } from "../../kernel/logging/logger.factory"
 import type Redis from "ioredis"
 
+const runtime = vi.hoisted(() => ({ nodeEnv: "production" }))
+
+vi.mock("../../config/env", () => ({
+  env: () => ({ NODE_ENV: runtime.nodeEnv }),
+}))
+
+function makeLoggerFactory(warn: Mock = vi.fn()): LoggerFactory {
+  return {
+    forModule: () => ({
+      error: vi.fn(),
+      warn,
+      info: vi.fn(),
+      debug: vi.fn(),
+    }),
+  } as unknown as LoggerFactory
+}
+
 function makeConnection(quit: Mock): {
   conn: RedisConnection
   disconnect: Mock
 } {
   const disconnect = vi.fn()
   const redis = { quit, disconnect, on: vi.fn() } as unknown as Redis
-  const lf = {
-    forModule: () => ({
-      error: vi.fn(),
-      warn: vi.fn(),
-      info: vi.fn(),
-      debug: vi.fn(),
-    }),
-  } as unknown as LoggerFactory
-  return { conn: new RedisConnection(redis, lf), disconnect }
+  return { conn: new RedisConnection(redis, makeLoggerFactory()), disconnect }
 }
+
+describe("RedisConnection sem REDIS_URL (client null)", () => {
+  it("em produção avisa uma vez que o rate-limit vale por instância", () => {
+    runtime.nodeEnv = "production"
+    const warn = vi.fn()
+    new RedisConnection(null, makeLoggerFactory(warn)).onModuleInit()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith("redis.not_configured", {
+      effect: expect.stringContaining("rate-limit") as unknown,
+    })
+  })
+
+  it("fora de produção sobe e desce sem aviso", async () => {
+    runtime.nodeEnv = "development"
+    const warn = vi.fn()
+    const conn = new RedisConnection(null, makeLoggerFactory(warn))
+    conn.onModuleInit()
+    await conn.onApplicationShutdown()
+    expect(warn).not.toHaveBeenCalled()
+  })
+})
 
 describe("RedisConnection.onApplicationShutdown", () => {
   it("quit resolve → sem disconnect forçado", async () => {

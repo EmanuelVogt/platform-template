@@ -50,7 +50,7 @@ let warned = false
  * Fuso da aplicação. Lê `APP_TIMEZONE` de `process.env` sem passar pelo schema
  * do kernel de propósito: `bucketOf` roda também fora de um processo botado
  * (harness de integração, script avulso), onde `env()` exigiria
- * `DATABASE_URL`/`REDIS_URL`/`WEB_ORIGIN` que ninguém tem.
+ * `DATABASE_URL`/`WEB_ORIGIN` que ninguém tem.
  *
  * Memoizado é o AVISO, não o valor — reler a variável a cada chamada é o que
  * deixa um teste declarar o fuso que assevera sem depender da ordem dos arquivos.

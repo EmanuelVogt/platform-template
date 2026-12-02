@@ -11,4 +11,3 @@ import { applySharedTestEnv } from "../../src/shared/test/env"
 // precisa ser uma URL válida — nenhum teste unitário abre conexão.
 applySharedTestEnv()
 process.env.DATABASE_URL = "postgres://localhost:5432/platform_test"
-process.env.REDIS_URL = "redis://:redis@localhost:6379"

@@ -500,17 +500,16 @@ describe("ApplicationPool (integração)", () => {
 
   describe("idle_in_transaction_session_timeout (T20)", () => {
     /**
-     * `env()` real é memoizado e exige WEB_ORIGIN/REDIS_URL só para caber no
-     * Zod — o override de DATABASE_IDLE_IN_TX_TIMEOUT_MS é o que interessa,
-     * roteado por `poolConfig()` (mesma função que o boot usa), não escrito à
-     * mão na chave crua do driver.
+     * `env()` real é memoizado e exige WEB_ORIGIN só para caber no Zod — o
+     * override de DATABASE_IDLE_IN_TX_TIMEOUT_MS é o que interessa, roteado
+     * por `poolConfig()` (mesma função que o boot usa), não escrito à mão na
+     * chave crua do driver.
      */
     function envWithIdleInTxTimeout(ms: number): Env {
       return parseEnv({
         ...process.env,
         DATABASE_URL: testDatabaseUrl(),
         WEB_ORIGIN: process.env.WEB_ORIGIN ?? "http://localhost:5173",
-        REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379",
         DATABASE_IDLE_IN_TX_TIMEOUT_MS: String(ms),
       })
     }

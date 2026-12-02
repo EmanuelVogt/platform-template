@@ -104,26 +104,7 @@ describe("RateLimitGuard (kernel)", () => {
     expect(limiter.consume).toHaveBeenCalledWith(
       "ip:9.9.9.9:/auth/login",
       10,
-      60,
-      { critical: undefined }
-    )
-  })
-
-  it("repassa critical da metadata para o consume", async () => {
-    const limiter = makeLimiter({ allowed: true, retryAfterSeconds: 0 })
-    class Ctrl {
-      @RateLimit({ limit: 10, windowSeconds: 60, critical: true })
-      h(): void {
-        return
-      }
-    }
-    const guard = new RateLimitGuard(limiter, new Reflector())
-    await guard.canActivate(makeContext(handlerOf(Ctrl.prototype, "h")))
-    expect(limiter.consume).toHaveBeenCalledWith(
-      "ip:1.2.3.4:/auth/login",
-      10,
-      60,
-      { critical: true }
+      60
     )
   })
 
@@ -131,15 +112,15 @@ describe("RateLimitGuard (kernel)", () => {
     expect(RATE_LIMIT_KEY).toBe("kernel:rateLimit")
   })
 
-  it("guarda { limit, windowSeconds, critical } sob a chave do kernel", () => {
+  it("guarda { limit, windowSeconds } sob a chave do kernel", () => {
     class Ctrl {
-      @RateLimit({ limit: 3, windowSeconds: 15, critical: true })
+      @RateLimit({ limit: 3, windowSeconds: 15 })
       h(): void {
         return
       }
     }
     expect(
       new Reflector().get(RATE_LIMIT_KEY, handlerOf(Ctrl.prototype, "h"))
-    ).toEqual({ limit: 3, windowSeconds: 15, critical: true })
+    ).toEqual({ limit: 3, windowSeconds: 15 })
   })
 })

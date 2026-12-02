@@ -6,9 +6,8 @@ import type { RateLimitConfig } from "./rate-limiter.port"
 export const RATE_LIMIT_KEY = "kernel:rateLimit"
 
 /**
- * Aplica rate-limit por IP+rota à rota anotada. `critical: true` mantém a rota
- * enforçada mesmo com o Redis fora (janela local); sem ele a rota libera na
- * queda. O eixo por alvo (conta, dono) fica no use-case, não aqui.
+ * Aplica rate-limit por IP+rota à rota anotada. O eixo por alvo (conta, dono)
+ * fica no use-case, não aqui.
  */
 export const RateLimit = (config: RateLimitConfig) =>
   SetMetadata(RATE_LIMIT_KEY, config)

@@ -5,11 +5,7 @@ import { type AppLogger, LoggerFactory } from "../logging/logger.factory"
 
 import { InMemoryRateLimiter } from "./in-memory-rate-limiter"
 
-import type {
-  RateLimiter,
-  RateLimitOptions,
-  RateLimitResult,
-} from "./rate-limiter.port"
+import type { RateLimiter, RateLimitResult } from "./rate-limiter.port"
 
 /** Payload de `rate-limiter.degraded` — quem escuta registra o início da queda. */
 export interface RateLimiterDegradedEvent {
@@ -19,9 +15,9 @@ export interface RateLimiterDegradedEvent {
 
 /**
  * Compõe o limiter primário (Redis) com um fallback local. Quando o primário
- * falha, a política é de quem chama: chave `critical` continua enforçada pela
- * janela em memória (mesmo limite e janela); chave comum libera — rate-limit
- * não é caminho crítico e não pode derrubar a API junto com o Redis.
+ * falha, toda chave segue enforçada pela janela em memória (mesmo limite e
+ * janela, por instância) — nunca libera sem teto nem derruba a API junto com o
+ * Redis.
  *
  * Um evento por queda, não por request: o primeiro erro depois de um período
  * saudável loga e emite `rate-limiter.degraded`; o primeiro sucesso depois
@@ -45,8 +41,7 @@ export class ResilientRateLimiter implements RateLimiter {
   async consume(
     key: string,
     limit: number,
-    windowSeconds: number,
-    opts?: RateLimitOptions
+    windowSeconds: number
   ): Promise<RateLimitResult> {
     try {
       const result = await this.primary.consume(key, limit, windowSeconds)
@@ -54,18 +49,10 @@ export class ResilientRateLimiter implements RateLimiter {
       return result
     } catch (error) {
       this.markDegraded(error)
-      if (opts?.critical === true) {
-        return this.fallback.consume(key, limit, windowSeconds)
-      }
-      return { allowed: true, retryAfterSeconds: 0 }
+      return this.fallback.consume(key, limit, windowSeconds)
     }
   }
 
-  // SPEC_DEVIATION: reset não recebe `opts` — a porta fixada em design.md
-  // § Data Models é `reset(key): Promise<void>`, sem RateLimitOptions.
-  // Reason: sem o flag `critical` no contrato, o espelho fiel de `consume` é
-  // limpar sempre a chave local no erro do primário (idempotente e sem custo),
-  // em vez de deixar um bucket local vencido enforçando um limite já zerado.
   async reset(key: string): Promise<void> {
     try {
       await this.primary.reset(key)

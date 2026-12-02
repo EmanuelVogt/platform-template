@@ -41,7 +41,6 @@ function connectionEnv(overrides: Record<string, string> = {}): Env {
     ...process.env,
     DATABASE_URL: testDatabaseUrl(),
     WEB_ORIGIN: process.env.WEB_ORIGIN ?? "http://localhost:5173",
-    REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379",
     ...overrides,
   })
 }

@@ -7,7 +7,7 @@ description: Testing handbook — Vitest project layout, the api's unit/integrat
 
 Vitest 4, one project per app: `api` (Node + SWC, Nest decorators) and `web` (jsdom + Testing
 Library). The api's database layers (`api-int`, `api-e2e`) start a real Postgres and Redis via
-testcontainers. Vitest `projects` is the monorepo's only runner — nothing outside it (AD-028).
+testcontainers. Vitest `projects` runs every app test; `pnpm test:scripts` (node:test) covers scripts and hooks (AD-028).
 Code rules: [`code-quality`](../code-quality/SKILL.md).
 
 Done = `pnpm check && pnpm test:coverage` passing (with Docker up).

@@ -3,10 +3,11 @@ import { Readable } from "node:stream"
 import { S3Client } from "@aws-sdk/client-s3"
 import { type Mock, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { S3StorageAdapter } from "./s3-storage.adapter"
-import { StorageUnavailableError } from "./storage-unavailable.error"
+import { StorageUnavailableError } from "../../domain/errors"
 
-import type { StorageConfig } from "./storage.config"
+import { S3StorageAdapter } from "./s3-storage.adapter"
+
+import type { StorageConfig } from "../../attachment.config"
 import type * as AwsS3 from "@aws-sdk/client-s3"
 
 // Boundary S3-compat: testing.md proíbe mock de banco, não de SaaS externo.

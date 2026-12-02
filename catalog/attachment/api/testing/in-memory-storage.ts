@@ -1,6 +1,6 @@
 import { Readable } from "node:stream"
 
-import type { ObjectStoragePort } from "../../../shared/infra/storage/object-storage.port"
+import type { ObjectStoragePort } from "../domain/ports/object-storage.port"
 
 export type StoredObject = { body: Buffer; contentType: string }
 

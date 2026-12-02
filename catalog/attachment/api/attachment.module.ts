@@ -14,14 +14,22 @@ import { GetAttachmentForDownloadUseCase } from "./application/use-cases/get-att
 import { ListAttachmentAccessLogUseCase } from "./application/use-cases/list-attachment-access-log/list-attachment-access-log.use-case"
 import { UploadAttachmentUseCase } from "./application/use-cases/upload-attachment/upload-attachment.use-case"
 import { UploadAttachmentsBatchUseCase } from "./application/use-cases/upload-attachments-batch/upload-attachments-batch.use-case"
-import { ATTACHMENT_CONFIG, loadAttachmentConfig } from "./attachment.config"
+import {
+  ATTACHMENT_CONFIG,
+  loadAttachmentConfig,
+  loadStorageConfig,
+} from "./attachment.config"
 import { ATTACHMENT_ACCESS_LOG_REPOSITORY } from "./domain/ports/attachment-access-log.repository"
 import { ATTACHMENT_REPOSITORY } from "./domain/ports/attachment.repository"
+import { OBJECT_STORAGE } from "./domain/ports/object-storage.port"
 import { buildUploadProfiles, UPLOAD_PROFILES } from "./domain/upload-profiles"
 import { DrizzleAttachmentAccessLogRepository } from "./infrastructure/repositories/drizzle-attachment-access-log.repository"
 import { DrizzleAttachmentRepository } from "./infrastructure/repositories/drizzle-attachment.repository"
+import { NullStorageAdapter } from "./infrastructure/storage/null-storage.adapter"
+import { S3StorageAdapter } from "./infrastructure/storage/s3-storage.adapter"
 
 import type { AttachmentConfig } from "./attachment.config"
+import type { ObjectStoragePort } from "./domain/ports/object-storage.port"
 import type { Provider } from "@nestjs/common"
 
 const PORTS: Provider[] = [
@@ -29,6 +37,13 @@ const PORTS: Provider[] = [
   {
     provide: ATTACHMENT_ACCESS_LOG_REPOSITORY,
     useClass: DrizzleAttachmentAccessLogRepository,
+  },
+  {
+    provide: OBJECT_STORAGE,
+    useFactory: (): ObjectStoragePort => {
+      const storage = loadStorageConfig()
+      return storage ? new S3StorageAdapter(storage) : new NullStorageAdapter()
+    },
   },
 ]
 

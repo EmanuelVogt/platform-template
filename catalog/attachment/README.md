@@ -47,8 +47,9 @@ instalada, a identidade sobe igual e apenas as rotas de avatar respondem `501`.
 - `shared/kernel/tracing/traced.decorator`
 - `shared/kernel/use-case/use-case` e `use-case.decorator`
 - `shared/infra/database/drizzle.provider`
-- `shared/infra/storage/object-storage.port` (`StorageModule`, bucket único) — permanece no
-  kernel; esta entrada apenas consome a porta, não copia a implementação.
+
+O storage de objetos é desta entrada: porta `domain/ports/object-storage.port`, adapters S3-compat
+e nulo em `infrastructure/storage/`, variáveis `STORAGE_*` no `attachment.config.ts`.
 
 ## Dados
 

@@ -57,3 +57,48 @@ export function parseAttachmentConfig(
 export function loadAttachmentConfig(): AttachmentConfig {
   return parseAttachmentConfig(process.env)
 }
+
+const storageConfigSchema = z.object({
+  STORAGE_ACCESS_KEY_ID: z.string().min(1),
+  STORAGE_SECRET_ACCESS_KEY: z.string().min(1),
+  STORAGE_BUCKET: z.string().min(1),
+  STORAGE_ENDPOINT: z.url(),
+  STORAGE_REGION: z.string().min(1),
+  STORAGE_REQUEST_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(30_000),
+  STORAGE_MAX_SOCKETS: z.coerce.number().int().positive().default(50),
+})
+
+export type StorageConfig = z.infer<typeof storageConfigSchema>
+
+const STORAGE_PRESENCE_KEYS = [
+  "STORAGE_ACCESS_KEY_ID",
+  "STORAGE_SECRET_ACCESS_KEY",
+  "STORAGE_BUCKET",
+  "STORAGE_ENDPOINT",
+  "STORAGE_REGION",
+] as const
+
+/** `null` sem nenhuma `STORAGE_*` (o boot segue, a 1ª chamada ao storage
+ *  responde 503); uma só presente já exige o conjunto completo. */
+export function parseStorageConfig(
+  source: NodeJS.ProcessEnv
+): StorageConfig | null {
+  if (!STORAGE_PRESENCE_KEYS.some((key) => Boolean(source[key]))) {
+    return null
+  }
+  const parsed = storageConfigSchema.safeParse(source)
+  if (!parsed.success) {
+    throw new Error(
+      `Configuração de storage do módulo attachment inválida:\n${z.prettifyError(parsed.error)}`
+    )
+  }
+  return parsed.data
+}
+
+export function loadStorageConfig(): StorageConfig | null {
+  return parseStorageConfig(process.env)
+}

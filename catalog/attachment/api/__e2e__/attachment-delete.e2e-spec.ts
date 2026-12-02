@@ -1,12 +1,12 @@
 import request from "supertest"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { OBJECT_STORAGE } from "../../../shared/infra/storage/object-storage.port"
 import { createE2eApp, withE2ePool } from "../../../shared/test/e2e/app"
 import { cookieHeader as setCookies } from "../../../shared/test/e2e/http"
 import { resetDb } from "../../../shared/test/int/db"
 import { seedEmail, seedUser } from "../../identity/testing"
 import { ATTACHMENT_ACCESS_LOG_REPOSITORY } from "../domain/ports/attachment-access-log.repository"
+import { OBJECT_STORAGE } from "../domain/ports/object-storage.port"
 import { inMemoryStorage, PNG_1PX } from "../testing"
 
 import type { AttachmentAccessLogRepository } from "../domain/ports/attachment-access-log.repository"

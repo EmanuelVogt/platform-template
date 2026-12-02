@@ -7,6 +7,7 @@ import {
   AttachmentNotFoundError,
   EmptyUploadBatchError,
   PayloadTooLargeError,
+  StorageUnavailableError,
   UnsupportedMediaTypeError,
   UploadsSaturatedError,
 } from "./errors"
@@ -19,6 +20,7 @@ describe("errors de domínio attachment", () => {
       new PayloadTooLargeError(),
       new EmptyUploadBatchError(),
       new UploadsSaturatedError(),
+      new StorageUnavailableError(),
     ]
     for (const err of errors) {
       expect(err).toBeInstanceOf(DomainError)
@@ -42,5 +44,14 @@ describe("errors de domínio attachment", () => {
     expect(err.status).toBe(503)
     expect(err.retryAfterSeconds).toBe(2)
     expect(err.title).toBe(ATTACHMENT_MESSAGES.uploadsSaturatedTitle)
+  })
+
+  it("StorageUnavailableError: status 503 no namespace da entrada, Retry-After 5s", () => {
+    const err = new StorageUnavailableError()
+    expect(err.status).toBe(503)
+    expect(err.type).toBe(
+      "https://errors.example.com/attachment/storage-unavailable"
+    )
+    expect(err.retryAfterSeconds).toBe(5)
   })
 })

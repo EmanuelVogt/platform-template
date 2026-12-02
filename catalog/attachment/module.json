@@ -1,6 +1,6 @@
 {
   "name": "attachment",
-  "version": "3.1.2",
+  "version": "4.0.0",
   "description": "Upload, download e log de acesso de anexos, com perfis de upload genéricos (avatar, access-link-avatar, document, image, multi).",
   "dependsOn": [
     { "name": "identity", "range": ">=3.0.0 <4.0.0" },
@@ -53,6 +53,48 @@
       "example": "16",
       "required": false,
       "doc": "Uploads em voo, na instância — teto de memória/handles concorrentes."
+    },
+    {
+      "name": "STORAGE_ACCESS_KEY_ID",
+      "example": "",
+      "required": false,
+      "doc": "Chave de acesso do bucket S3-compat (AWS S3, R2…). Sem nenhuma STORAGE_* o boot sobe e cada chamada ao storage responde 503; uma só preenchida exige as cinco."
+    },
+    {
+      "name": "STORAGE_SECRET_ACCESS_KEY",
+      "example": "",
+      "required": false,
+      "doc": "Segredo da chave de acesso do bucket."
+    },
+    {
+      "name": "STORAGE_BUCKET",
+      "example": "",
+      "required": false,
+      "doc": "Nome do bucket único dos anexos."
+    },
+    {
+      "name": "STORAGE_ENDPOINT",
+      "example": "",
+      "required": false,
+      "doc": "URL do endpoint S3-compat (ex.: https://<conta>.r2.cloudflarestorage.com)."
+    },
+    {
+      "name": "STORAGE_REGION",
+      "example": "",
+      "required": false,
+      "doc": "Região do bucket, sem default: R2 usa \"auto\", AWS S3 a região real (ex.: us-east-1)."
+    },
+    {
+      "name": "STORAGE_REQUEST_TIMEOUT_MS",
+      "example": "30000",
+      "required": false,
+      "doc": "Timeout por requisição ao storage, em ms."
+    },
+    {
+      "name": "STORAGE_MAX_SOCKETS",
+      "example": "50",
+      "required": false,
+      "doc": "Teto de conexões HTTPS simultâneas (agent keepAlive) ao storage."
     }
   ],
   "absorbs": []

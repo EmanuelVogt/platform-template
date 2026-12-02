@@ -33,9 +33,6 @@
   "apps/api/src/shared/infra/redis/redis.provider.spec.ts": {
     "no-harness-literal": 1
   },
-  "apps/api/src/shared/infra/storage/s3-storage.adapter.spec.ts": {
-    "no-unsafe-cast": 2
-  },
   "apps/api/src/shared/kernel/access/access.guard.spec.ts": {
     "no-unsafe-cast": 1
   },
@@ -156,6 +153,9 @@
   },
   "module:attachment/application/use-cases/upload-attachments-batch/upload-attachments-batch.use-case.spec.ts": {
     "no-unsafe-cast": 8
+  },
+  "module:attachment/infrastructure/storage/s3-storage.adapter.spec.ts": {
+    "no-unsafe-cast": 2
   },
   "module:audit/__e2e__/audit-product-extension.e2e-spec.ts": {
     "no-harness-literal": 2

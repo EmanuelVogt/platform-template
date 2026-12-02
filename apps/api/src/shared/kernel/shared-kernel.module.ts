@@ -16,8 +16,8 @@ import { TransactionalModule } from "./transactional/transactional.module"
 /**
  * Agregador do kernel, importado SÓ pelo AppModule. Cada sub-módulo é @Global,
  * então módulo de negócio não importa nada disto — os providers chegam pelo
- * container. Health, Storage e Database não entram aqui: sobem por fora, direto
- * no AppModule (o Database porque o `forRoot` recebe o schema do app, que o
+ * container. Health e Database não entram aqui: sobem por fora, direto no
+ * AppModule (o Database porque o `forRoot` recebe o schema do app, que o
  * kernel não conhece).
  */
 @Global()

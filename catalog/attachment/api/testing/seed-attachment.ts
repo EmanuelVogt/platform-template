@@ -2,7 +2,7 @@ import { ulid } from "ulid"
 
 import { PNG_1PX } from "./png-1px"
 
-import type { ObjectStoragePort } from "../../../shared/infra/storage/object-storage.port"
+import type { ObjectStoragePort } from "../domain/ports/object-storage.port"
 import type { Pool } from "pg"
 
 type SeedAttachmentOptions = {

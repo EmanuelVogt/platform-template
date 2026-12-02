@@ -259,3 +259,39 @@ test("rollback apaga também a entrada do journal do .sql que remove, não só o
     assert.equal(existsSync(migrationFile(child, entry.tag)), true)
   }
 })
+
+test("rollback recusa quando um módulo instalado depende do alvo", async () => {
+  const child = makeChild()
+  assert.equal(await installWithDeps(child, "beta"), EXIT_CODES.OK)
+
+  const exitCode = await rollbackModule(child, "alpha", CATALOG_ROOT)
+
+  assert.equal(exitCode, EXIT_CODES.MISSING_DEPS)
+  assert.ok(lockOf(child).modules.alpha)
+  assert.ok(existsSync(moduleFile(child, "alpha")))
+})
+
+test("rollback sem --with-deps recusa arquivo editado desde a instalação", async () => {
+  const child = makeChild()
+  assert.equal(await installModule(child, "alpha"), EXIT_CODES.OK)
+  writeFileSync(moduleFile(child, "alpha"), "// editado\n", "utf8")
+
+  const exitCode = await rollbackModule(child, "alpha", CATALOG_ROOT)
+
+  assert.equal(exitCode, EXIT_CODES.DESTINATION_EXISTS)
+  assert.ok(lockOf(child).modules.alpha)
+})
+
+test("rollback remove o snapshot do drizzle das migrações revertidas", async () => {
+  const child = makeChild()
+  assert.equal(await installModule(child, "alpha"), EXIT_CODES.OK)
+  seedMigration(child, "alpha", "0000_alpha_baseline")
+  const snapshot = path.join(migrationsDir(child), "meta/0000_snapshot.json")
+  writeFileSync(snapshot, "{}\n", "utf8")
+
+  assert.equal(
+    await rollbackModule(child, "alpha", CATALOG_ROOT),
+    EXIT_CODES.OK
+  )
+  assert.equal(existsSync(snapshot), false)
+})

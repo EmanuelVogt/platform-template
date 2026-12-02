@@ -11,6 +11,7 @@ import {
   discoverEntries,
   extractContractHeadings,
   lintAdvisoryFrontmatter,
+  lintAdvisoryAffects,
   lintAdvisoryModule,
   lintAdvisoryPathScope,
   lintChangelogVersion,
@@ -211,7 +212,7 @@ export function lintTestingImports(entryDirs) {
   return errors
 }
 
-function lintAdvisories(dir, entryNames) {
+function lintAdvisories(dir, entryNames, entryVersions) {
   if (!existsSync(dir)) return []
   const errors = []
   for (const name of readdirSync(dir)) {
@@ -231,6 +232,11 @@ function lintAdvisories(dir, entryNames) {
     )
     errors.push(
       ...lintAdvisoryPathScope(advisory).map((error) => `${filePath}: ${error}`)
+    )
+    errors.push(
+      ...lintAdvisoryAffects(advisory, entryVersions).map(
+        (error) => `${filePath}: ${error}`
+      )
     )
   }
   return errors
@@ -276,7 +282,14 @@ export function runLint({
     errors.push(...lintEntry(entryDir, contractHeadings))
   }
   errors.push(...lintTestingImports(entryDirs))
-  errors.push(...lintAdvisories(advisoriesDir, entryNames))
+  const entryVersions = Object.fromEntries(
+    entryDirs.map((entryDir, index) => [
+      entryNames[index],
+      JSON.parse(readFileSync(path.join(entryDir, "module.json"), "utf8"))
+        .version,
+    ])
+  )
+  errors.push(...lintAdvisories(advisoriesDir, entryNames, entryVersions))
   if (repoRoot) {
     errors.push(...lintEntryBump({ repoRoot, exec, entries: entryDirs }))
     errors.push(...lintEntryTagCoverage({ repoRoot, exec, entries: entryDirs }))

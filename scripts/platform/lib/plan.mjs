@@ -30,15 +30,45 @@ export function checkLock(lock, moduleName) {
   }
 }
 
+export class OutOfRangeDepsError extends Error {
+  constructor(outdated) {
+    super(
+      `dependências instaladas fora da faixa: ${outdated
+        .map((dep) => `${dep.name}@${dep.range} (lock ${dep.installed})`)
+        .join(", ")}`
+    )
+    this.name = "OutOfRangeDepsError"
+    this.outdated = outdated
+  }
+}
+
 function isSatisfiedByLock(lock, dep) {
   const entry = lock.modules?.[dep.name]
   return Boolean(entry) && semver.satisfies(entry.version, dep.range)
 }
 
+function outOfRange(lock, dep) {
+  const entry = lock.modules?.[dep.name]
+  return entry && !semver.satisfies(entry.version, dep.range)
+    ? { ...dep, installed: entry.version }
+    : undefined
+}
+
+// An installed dependency outside the range is never installed over: it needs a port
+// (`port-module-update`), not `--with-deps`.
 export function resolveDeps({ catalogRoot, manifest, lock, withDeps = false }) {
-  const missing = (manifest.dependsOn ?? []).filter(
-    (dep) => !isSatisfiedByLock(lock, dep)
-  )
+  const outdated = []
+  const note = (dep) => {
+    const found = outOfRange(lock, dep)
+    if (found && !outdated.some((known) => known.name === found.name))
+      outdated.push(found)
+    return Boolean(found)
+  }
+  const direct = manifest.dependsOn ?? []
+  direct.forEach(note)
+  if (outdated.length > 0) throw new OutOfRangeDepsError(outdated)
+
+  const missing = direct.filter((dep) => !isSatisfiedByLock(lock, dep))
 
   if (missing.length === 0) {
     return { order: [manifest.name], missing: [] }
@@ -51,8 +81,9 @@ export function resolveDeps({ catalogRoot, manifest, lock, withDeps = false }) {
   const order = resolveInstallOrder({
     catalogRoot,
     requested: [manifest.name],
-    isSatisfied: (dep) => isSatisfiedByLock(lock, dep),
+    isSatisfied: (dep) => isSatisfiedByLock(lock, dep) || note(dep),
   }).map((entry) => entry.name)
+  if (outdated.length > 0) throw new OutOfRangeDepsError(outdated)
 
   return { order, missing: [] }
 }

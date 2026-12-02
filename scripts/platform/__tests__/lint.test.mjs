@@ -7,6 +7,7 @@ import { test } from "node:test"
 import {
   discoverEntries,
   extractContractHeadings,
+  lintAdvisoryAffects,
   lintAdvisoryFrontmatter,
   lintAdvisoryModule,
   lintChangelogVersion,
@@ -468,4 +469,18 @@ test("discoverEntries encontra as entradas fixture, incluindo a forma <name>/<va
   assert.ok(entries.includes("alpha"))
   assert.ok(entries.includes("beta"))
   assert.ok(entries.includes(path.join("gamma", "variant-x")))
+})
+
+test("lintAdvisoryAffects recusa um affects que ainda cobre a versão atual da entrada", () => {
+  const advisory = {
+    id: "ADV-20260901-01",
+    module: "tag",
+    affects: ">=3.0.0 <4.0.0",
+  }
+  assert.equal(lintAdvisoryAffects(advisory, { tag: "3.1.1" }).length, 1)
+  assert.deepEqual(lintAdvisoryAffects(advisory, { tag: "4.0.0" }), [])
+  assert.deepEqual(
+    lintAdvisoryAffects({ ...advisory, module: "kernel" }, { tag: "3.1.1" }),
+    []
+  )
 })

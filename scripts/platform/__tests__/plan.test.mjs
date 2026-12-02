@@ -9,6 +9,7 @@ import {
   AlreadyInstalledError,
   CyclicDependencyError,
   MissingDepsError,
+  OutOfRangeDepsError,
   checkLock,
   planCopy,
   resolveDeps,
@@ -214,4 +215,23 @@ test("planCopy reporta conflito quando o destino já existe", () => {
   assert.deepEqual(conflicts, [
     path.join(dir, "apps/api/src/modules/alpha/alpha.module.ts"),
   ])
+})
+
+test("resolveDeps recusa dependência instalada fora da faixa, mesmo com --with-deps", () => {
+  const lock = { modules: { alpha: { version: "2.0.0" } } }
+  for (const withDeps of [false, true]) {
+    assert.throws(
+      () =>
+        resolveDeps({
+          catalogRoot: FIXTURES_ROOT,
+          manifest: betaManifest,
+          lock,
+          withDeps,
+        }),
+      (err) =>
+        err instanceof OutOfRangeDepsError &&
+        err.outdated[0].name === "alpha" &&
+        err.outdated[0].installed === "2.0.0"
+    )
+  }
 })

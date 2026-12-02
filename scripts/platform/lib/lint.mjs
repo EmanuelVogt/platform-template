@@ -175,6 +175,18 @@ export function lintAdvisoryModule(advisory, entryNames) {
   ]
 }
 
+// C1: an entry advisory whose `affects` still covers the entry's current version is
+// reported as pending on every fresh install of that entry; `affects` must stop below
+// the version that carries the fix.
+export function lintAdvisoryAffects(advisory, entryVersions) {
+  const version = entryVersions[advisory.module]
+  if (version === undefined || !semver.satisfies(version, advisory.affects))
+    return []
+  return [
+    `affects "${advisory.affects}" ainda cobre a versão atual ${version} de ${advisory.module} — uma instalação nova nasceria com este advisory pendente; feche o intervalo abaixo da versão que traz a correção (${advisory.id})`,
+  ]
+}
+
 const CATALOG_PATH_TOKEN_RE = /(^|\s)(catalog\/\S+)/g
 
 function catalogPathsIn(text) {

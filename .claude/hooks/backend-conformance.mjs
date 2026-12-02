@@ -82,8 +82,11 @@ const REAL_FAILURE = /Test Files\s+\d+ failed|^\s*FAIL /m
 
 const failingSpecs = (output) => [
   ...new Set(
-    [...output.matchAll(/^\s*(?:FAIL|×|✗)\s+(?:\|[^|]*\|\s*)?(\S+\.spec\.ts)/gm)]
-      .map((match) => match[1])
+    [
+      ...output.matchAll(
+        /^\s*(?:FAIL|×|✗)\s+(?:\|[^|]*\|\s*)?(\S+\.spec\.ts)/gm
+      ),
+    ].map((match) => match[1])
   ),
 ]
 

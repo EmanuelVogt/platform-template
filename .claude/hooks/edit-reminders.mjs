@@ -5,7 +5,8 @@ import { join } from "node:path"
 
 const STEP_BYTES = 2 * 1024 * 1024
 
-const BACKEND_SCOPE = /\/apps\/api\/src\/|\/catalog\/[^/]+\/(?:api\/|[^/]+\/api\/)/
+const BACKEND_SCOPE =
+  /\/apps\/api\/src\/|\/catalog\/[^/]+\/(?:api\/|[^/]+\/api\/)/
 
 const REMINDERS = [
   {

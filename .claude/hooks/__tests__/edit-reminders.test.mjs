@@ -15,8 +15,14 @@ const sessionId = () => `rem-${process.pid}-${Date.now()}-${counter++}`
 
 function edit(session, filePath, extra = {}) {
   const agentKey = extra.agent_id ?? "main"
-  for (const key of ["backend-architecture", "comment-policy", "design-system"]) {
-    created.push(join(tmpdir(), `platform-reminder-${session}-${agentKey}-${key}`))
+  for (const key of [
+    "backend-architecture",
+    "comment-policy",
+    "design-system",
+  ]) {
+    created.push(
+      join(tmpdir(), `platform-reminder-${session}-${agentKey}-${key}`)
+    )
   }
   const result = runHook("edit-reminders", {
     hook_event_name: "PreToolUse",
@@ -31,7 +37,10 @@ function edit(session, filePath, extra = {}) {
 }
 
 test("an apps/api edit injects the backend and comment reminders", () => {
-  const context = edit(sessionId(), "/repo/apps/api/src/modules/foo/api/foo.controller.ts")
+  const context = edit(
+    sessionId(),
+    "/repo/apps/api/src/modules/foo/api/foo.controller.ts"
+  )
   assert.match(context, /backend-architecture/)
   assert.match(context, /comments default to ZERO/)
 })
@@ -43,8 +52,14 @@ test("an apps/web edit injects the frontend reminder only", () => {
 })
 
 test("a catalog api path gets the backend reminder", () => {
-  assert.match(edit(sessionId(), "/repo/catalog/identity/single-tenant/api/api/x.ts"), /backend-architecture/)
-  assert.match(edit(sessionId(), "/repo/catalog/notification/api/application/x.ts"), /backend-architecture/)
+  assert.match(
+    edit(sessionId(), "/repo/catalog/identity/single-tenant/api/api/x.ts"),
+    /backend-architecture/
+  )
+  assert.match(
+    edit(sessionId(), "/repo/catalog/notification/api/application/x.ts"),
+    /backend-architecture/
+  )
 })
 
 test("the second edit of the same session and agent is silent", () => {
@@ -57,9 +72,15 @@ test("a different agent in the same session gets the reminder again", () => {
   const session = sessionId()
   assert.ok(edit(session, "/repo/apps/api/src/a.ts"))
   assert.ok(edit(session, "/repo/apps/api/src/a.ts", { agent_id: "agent-x" }))
-  assert.equal(edit(session, "/repo/apps/api/src/a.ts", { agent_id: "agent-x" }), null)
+  assert.equal(
+    edit(session, "/repo/apps/api/src/a.ts", { agent_id: "agent-x" }),
+    null
+  )
 })
 
 test("backslash paths are normalized", () => {
-  assert.match(edit(sessionId(), "C:\\repo\\apps\\api\\src\\a.ts"), /backend-architecture/)
+  assert.match(
+    edit(sessionId(), "C:\\repo\\apps\\api\\src\\a.ts"),
+    /backend-architecture/
+  )
 })

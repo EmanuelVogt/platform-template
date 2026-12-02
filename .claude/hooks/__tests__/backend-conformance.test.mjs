@@ -3,13 +3,21 @@
 // replaced through PLATFORM_BACKEND_VERIFY_CMD by a fake script. Harness tooling — not app code.
 import { test, after } from "node:test"
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { runHook } from "./run-hook.mjs"
 
 const cleanup = []
-after(() => cleanup.forEach((path) => rmSync(path, { recursive: true, force: true })))
+after(() =>
+  cleanup.forEach((path) => rmSync(path, { recursive: true, force: true }))
+)
 
 let counter = 0
 const sessionId = () => `conf-${process.pid}-${Date.now()}-${counter++}`
@@ -45,7 +53,8 @@ function fixture({ nodeModules = true } = {}) {
     mkdirSync(join(root, spec, ".."), { recursive: true })
     writeFileSync(join(root, spec), "export {}\n")
   }
-  if (nodeModules) mkdirSync(join(root, "apps", "api", "node_modules"), { recursive: true })
+  if (nodeModules)
+    mkdirSync(join(root, "apps", "api", "node_modules"), { recursive: true })
   const script = join(root, "fake.cjs")
   writeFileSync(script, FAKE)
   const log = join(root, "fake.log.json")
@@ -66,7 +75,12 @@ function fixture({ nodeModules = true } = {}) {
 const track = (session, file, extra = {}) =>
   runHook(
     "backend-conformance",
-    { hook_event_name: "PostToolUse", session_id: session, tool_input: { file_path: file }, ...extra },
+    {
+      hook_event_name: "PostToolUse",
+      session_id: session,
+      tool_input: { file_path: file },
+      ...extra,
+    },
     { args: ["track"] }
   )
 
@@ -77,7 +91,8 @@ const verify = (session, env, extra = {}) =>
     { args: ["verify"], env }
   )
 
-const parse = (result) => (result.stdout.trim() ? JSON.parse(result.stdout) : null)
+const parse = (result) =>
+  result.stdout.trim() ? JSON.parse(result.stdout) : null
 
 test("verify is silent when nothing was tracked", () => {
   const fx = fixture()
@@ -89,7 +104,10 @@ test("verify is silent when nothing was tracked", () => {
 test("tracked edit + passing specs is silent and clears the state", () => {
   const fx = fixture()
   const session = sessionId()
-  track(session, join(fx.root, "apps/api/src/modules/foo/api/foo.controller.ts"))
+  track(
+    session,
+    join(fx.root, "apps/api/src/modules/foo/api/foo.controller.ts")
+  )
   const first = verify(session, fx.env("pass"))
   assert.equal(first.stdout.trim(), "")
   rmSync(fx.log, { force: true })
@@ -162,7 +180,9 @@ test("a backslash path is tracked", () => {
 test("agent state is isolated from the main thread", () => {
   const fx = fixture()
   const session = sessionId()
-  track(session, join(fx.root, "apps/api/src/shared/x.ts"), { agent_id: "agent-a" })
+  track(session, join(fx.root, "apps/api/src/shared/x.ts"), {
+    agent_id: "agent-a",
+  })
   assert.equal(verify(session, fx.env("fail")).stdout.trim(), "")
   assert.equal(
     parse(verify(session, fx.env("fail"), { agent_id: "agent-a" })).decision,
@@ -176,7 +196,10 @@ test("the command gets only existing specs, relative to apps/api, cwd apps/api",
   track(session, join(fx.root, "apps/api/src/shared/x.ts"))
   verify(session, fx.env("pass"))
   const seen = JSON.parse(readFileSync(fx.log, "utf8"))
-  assert.deepEqual(seen.argv, SPEC_PATHS.map((spec) => spec.slice("apps/api/".length)))
+  assert.deepEqual(
+    seen.argv,
+    SPEC_PATHS.map((spec) => spec.slice("apps/api/".length))
+  )
   assert.equal(seen.cwd, join(fx.root, "apps", "api"))
 })
 
@@ -189,7 +212,10 @@ test("no existing spec means nothing to verify", () => {
 })
 
 test("escape hatches exit silently", () => {
-  for (const flag of ["PLATFORM_BACKEND_PROTOCOL_OFF", "PLATFORM_BACKEND_VERIFY_OFF"]) {
+  for (const flag of [
+    "PLATFORM_BACKEND_PROTOCOL_OFF",
+    "PLATFORM_BACKEND_VERIFY_OFF",
+  ]) {
     const fx = fixture()
     const session = sessionId()
     track(session, join(fx.root, "apps/api/src/shared/x.ts"))

@@ -168,7 +168,8 @@ It holds the layer table (api/application/domain/infrastructure), the Golden Rul
   }
   if (fresh.length === 0) return
   const lines = fresh.map(
-    (hit) => `${norm}:${hit.line} — ${hit.rule.id} (${hit.rule.ref}): ${hit.rule.fix}`
+    (hit) =>
+      `${norm}:${hit.line} — ${hit.rule.id} (${hit.rule.ref}): ${hit.rule.fix}`
   )
   block(
     `Write to ${norm} blocked by the backend handbook rules:\n${lines.join("\n")}\nFix the lines above and repeat (.agents/skills/backend-architecture/SKILL.md). Escape hatch for debugging the harness: PLATFORM_BACKEND_PROTOCOL_OFF=1.`
@@ -201,7 +202,9 @@ function replaceIn(text, oldString, newString, all) {
   const first = text.indexOf(oldString)
   if (first === -1 || oldString === "") return null
   if (!all) {
-    return text.slice(0, first) + newString + text.slice(first + oldString.length)
+    return (
+      text.slice(0, first) + newString + text.slice(first + oldString.length)
+    )
   }
   return text.split(oldString).join(newString)
 }
@@ -289,7 +292,7 @@ const RULES = {
   useCaseTx: {
     id: "use-case-tx-decorator",
     ref: "transactional-coverage",
-    fix: "add @Transactional(), @ReadOnly() or @NonTransactional(\"reason\") next to @UseCase",
+    fix: 'add @Transactional(), @ReadOnly() or @NonTransactional("reason") next to @UseCase',
   },
 }
 
@@ -317,7 +320,9 @@ function importStatements(text) {
     const clause = match[3] ?? ""
     const typeOnly =
       Boolean(match[2]) ||
-      /^\{\s*(?:type\s+[\w$]+(?:\s+as\s+[\w$]+)?\s*,?\s*)+\}$/.test(clause.trim())
+      /^\{\s*(?:type\s+[\w$]+(?:\s+as\s+[\w$]+)?\s*,?\s*)+\}$/.test(
+        clause.trim()
+      )
     out.push({
       spec,
       clause,
@@ -353,7 +358,12 @@ function detect(scope, content) {
     if (scope.layer === "domain" && isModule && FRAMEWORK_SPEC.test(imp.spec)) {
       add(RULES.domain, imp.line, imp.text)
     }
-    if (isModule && resolved && scope.root && resolved.startsWith(`${scope.root}/`)) {
+    if (
+      isModule &&
+      resolved &&
+      scope.root &&
+      resolved.startsWith(`${scope.root}/`)
+    ) {
       const target = resolved.slice(scope.root.length + 1)
       const targetLayer = layerOf(target)
       const crossing =
@@ -377,7 +387,8 @@ function detect(scope, content) {
           /^[^/]+[.]module$/.test(rest)
         if (!allowed) add(RULES.cross, imp.line, imp.text)
       }
-      if (other && scope.area === "shared") add(RULES.shared, imp.line, imp.text)
+      if (other && scope.area === "shared")
+        add(RULES.shared, imp.line, imp.text)
       if (
         !other &&
         scope.area === "shared" &&
@@ -389,7 +400,9 @@ function detect(scope, content) {
     if (
       isModule &&
       /drizzle[.]provider/.test(imp.spec) &&
-      /\b(?:DRIZZLE|PG_POOL|DrizzleDb|DrizzleTx|DrizzleSchema)\b/.test(imp.clause)
+      /\b(?:DRIZZLE|PG_POOL|DrizzleDb|DrizzleTx|DrizzleSchema)\b/.test(
+        imp.clause
+      )
     ) {
       add(RULES.root, imp.line, imp.text)
     }
@@ -409,21 +422,34 @@ function detect(scope, content) {
   }
 
   const repoFile =
-    scope.layer === "infrastructure" && /[.](?:repository|reader)[.]ts$/.test(file)
+    scope.layer === "infrastructure" &&
+    /[.](?:repository|reader)[.]ts$/.test(file)
   lines.forEach((line, index) => {
     const number = index + 1
-    if (isModule && /\bconsole[.](?:log|info|warn|error|debug|trace)\(/.test(line))
+    if (
+      isModule &&
+      /\bconsole[.](?:log|info|warn|error|debug|trace)\(/.test(line)
+    )
       add(RULES.console, number, line)
-    if ((isModule || scope.area === "shared") && /\b(?:Result|Either)</.test(line))
+    if (
+      (isModule || scope.area === "shared") &&
+      /\b(?:Result|Either)</.test(line)
+    )
       add(RULES.result, number, line)
-    if (isModule && /\bforwardRef\(/.test(line)) add(RULES.forward, number, line)
-    if (isModule && repoFile && /[(,]\s*(?:tx|trx)\s*\??\s*:(?!\s*TransactionManager)/.test(line))
+    if (isModule && /\bforwardRef\(/.test(line))
+      add(RULES.forward, number, line)
+    if (
+      isModule &&
+      repoFile &&
+      /[(,]\s*(?:tx|trx)\s*\??\s*:(?!\s*TransactionManager)/.test(line)
+    )
       add(RULES.repoTx, number, line)
   })
 
   if (isModule && scope.inner.startsWith("application/use-cases/")) {
     const at = lines.findIndex((line) => line.includes("@UseCase("))
-    if (at !== -1 && !TX_MARKER.test(text)) add(RULES.useCaseTx, at + 1, lines[at])
+    if (at !== -1 && !TX_MARKER.test(text))
+      add(RULES.useCaseTx, at + 1, lines[at])
   }
   return hits
 }

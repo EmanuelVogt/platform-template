@@ -41,9 +41,9 @@ function session() {
   return id
 }
 
-const handbook = () => join(fixture, ".agents/skills/backend-architecture/SKILL.md")
-const modFile = (rest) =>
-  join(fixture, "apps/api/src/modules/billing", rest)
+const handbook = () =>
+  join(fixture, ".agents/skills/backend-architecture/SKILL.md")
+const modFile = (rest) => join(fixture, "apps/api/src/modules/billing", rest)
 
 function mark(sid, toolInput, extra = {}) {
   return runHook(
@@ -302,23 +302,17 @@ test("forward-ref blocks forwardRef(", () => {
 
 test("repository-tx-param blocks a tx parameter, allows the injected manager", () => {
   const file = modFile("infrastructure/a.repository.ts")
+  assert.equal(writeRule(file, "async save(a: A, tx: DrizzleTx) {}\n").code, 2)
   assert.equal(
-    writeRule(file, "async save(a: A, tx: DrizzleTx) {}\n").code,
-    2
-  )
-  assert.equal(
-    writeRule(
-      file,
-      "constructor(private readonly tx: TransactionManager) {}\n"
-    ).code,
+    writeRule(file, "constructor(private readonly tx: TransactionManager) {}\n")
+      .code,
     0
   )
 })
 
 test("use-case-tx-decorator blocks an undecorated use case, accepts NonTransactional with a reason", () => {
   const file = modFile("application/use-cases/do.use-case.ts")
-  const body = (decorator) =>
-    `@UseCase("x")\n${decorator}export class Do {}\n`
+  const body = (decorator) => `@UseCase("x")\n${decorator}export class Do {}\n`
   assert.equal(writeRule(file, body("")).code, 2)
   assert.equal(writeRule(file, body("@NonTransactional()\n")).code, 2)
   assert.equal(writeRule(file, body('@NonTransactional("pure")\n')).code, 0)
@@ -348,7 +342,10 @@ test("an Edit on a file with an existing violation passes when it adds no new hi
 })
 
 test("MultiEdit applies edits in order against the current file", () => {
-  const file = join(fixture, "apps/api/src/modules/billing/application/multi.ts")
+  const file = join(
+    fixture,
+    "apps/api/src/modules/billing/application/multi.ts"
+  )
   writeFileSync(file, "export const a = 1\nexport const b = 1\n")
   const sid = marked()
   const { code, stderr } = gate(sid, {

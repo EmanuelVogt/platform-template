@@ -1,6 +1,6 @@
 ---
 name: code-quality
-description: Mandatory cross-cutting code-quality rules for apps/api and apps/web — comments, naming, typing, errors, async, lint/format and PR scope. Required reading before writing any code in this repo; also use when reviewing a diff against the code-review checklist.
+description: Mandatory cross-cutting code-quality rules for apps/api and apps/web — comments, naming, typing, errors, async, lint/format and PR scope. Required reading before writing any code in this repo.
 ---
 
 # Code Quality — Mandatory Rules
@@ -30,8 +30,8 @@ Cross-cutting. Applies to `apps/api` and `apps/web`. **Required reading before w
 
 1. Non-obvious invariant the type does not capture — `// requires ORDER BY id ASC; the cursor depends on it`.
 2. Workaround for an external bug, with a reference — `// Safari <17: requestIdleCallback does not fire in a background tab`.
-3. Domain constraint outside the adjacent code — `// CPF may have leading zeros — keep it a string`.
-4. Counterintuitive decision another dev "would fix" — `// intentional sleep: Meta rate limit = 1 req/s`.
+3. Domain constraint outside the adjacent code — `// the ID may have leading zeros — keep it a string`.
+4. Counterintuitive decision another dev "would fix" — `// intentional sleep: the provider rate limit is 1 req/s`.
 
 Not one of the 4 → badly named/badly structured code, fix the cause.
 
@@ -39,7 +39,7 @@ Not one of the 4 → badly named/badly structured code, fix the cause.
 
 **Boy-scout when editing.** Touched a file → audit the pre-existing comments of the **region you changed** against the 4 cases and delete the noise (especially AI-generated) in the same edit. Scope = the touched region, not the whole file: it does not become a broad refactor nor gets mixed with `feat`/`fix` in the same PR (surgical edit).
 
-**Also banned:** TODO without a measurable condition (ok: `// TODO(2026-Q3): remove after the auth migration, issue #142`), comment left stale when editing adjacent code, multi-paragraph block inside a function (extract a function), commented-out code (git keeps it).
+**Also banned:** TODO without a measurable condition (ok: `// TODO(2026-Q3): remove after the auth migration`), comment left stale when editing adjacent code, multi-paragraph block inside a function (extract a function), commented-out code (git keeps it).
 
 **JSDoc/TSDoc:** only on public API (export consumed outside the module/slice) AND when the signature does not cover the contract (idempotency, side effect, ordering, lock). Documents the contract, never the implementation. Text in the product locale (`AGENTS.md`, Two standing rules); tags/types in English. Paraphrasing the signature = AI comment, delete.
 
@@ -50,7 +50,7 @@ Not one of the 4 → badly named/badly structured code, fix the cause.
 ## Language
 
 - Identifiers vs. comments/docstrings/user-facing errors: see [`AGENTS.md`](../../../AGENTS.md) (Two standing rules).
-- Stack technical terms (`stream`, `cache`, `webhook`, `payload`, `idempotente`, `outbox`): English.
+- Stack technical terms (`stream`, `cache`, `webhook`, `payload`, `outbox`): English.
 - Internal logs: the product locale with English stack terms (`unauthorized`, `forbidden`, `not found`, `timeout`).
 - Never leak stack traces/SQL/internal paths in a user-facing message.
 
@@ -119,34 +119,9 @@ Casing table by kind and file naming: back in `../backend-architecture/SKILL.md`
 - **Suppressing lint is forbidden** — no `eslint-disable` in any form, no turning a rule off in the file. Conflict with a mandatory framework pattern → escalate to the user, never suppress inline.
 - CI blocks merge on lint/format/typecheck error.
 
-## Tests
-
-- Pyramid: unit (pure `domain/`) > integration (`application/` + real Postgres) > e2e.
-- No database mock in integration/e2e — `testcontainers`.
-- The test name describes behavior, not implementation.
-- AAA: arrange, act, assert.
-- No tests for trivial getters/setters.
-- Coverage: `domain/` (entities + VOs) ≥ 80%. The rest = consequence, not target.
-- Snapshots only for stable structure (OpenAPI, schema), never a React component.
-
 ## PR / scope
 
 - Single declared scope: `feat:` / `fix:` / `refactor:` do not mix.
 - Adjacent refactor only when it reduces the risk of the fix — justify it.
 - Rename in a separate PR; move + rename = 2 commits.
 - No mass reformatting (no "format only" PR).
-
-## Code review checklist
-
-CI covers lint, format, typecheck, `any`, `console.log`, floating promises, import order. Review focuses on the rest.
-
-```
-□ Comments only in the 4 cases; nothing descriptive; JSDoc only for a non-obvious contract
-□ Function: 1 responsibility, no boolean flag, ≤50 lines
-□ Error: DomainError subclass, throw is the only path (no Result<T>); no swallowing
-□ Promise.all on parallelizable calls (await-in-loop only with a dependency)
-□ Tests name behavior; no database mock in integration/e2e; domain/ ≥ 80%
-□ Single-scope PR; no mass reformat; no eslint-disable
-□ Language: see AGENTS.md (Two standing rules)
-□ Follows the layer handbook (backend-architecture / frontend-architecture)
-```

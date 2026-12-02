@@ -27,8 +27,8 @@ const plan = (wave2Touches) => `# Tasks
 
 const withPlan = (content, fn) => {
   const root = mkdtempSync(join(tmpdir(), "wave-plan-"))
-  const file = join(root, ".specs", "features", "order", "tasks.md")
-  mkdirSync(join(root, ".specs", "features", "order"), { recursive: true })
+  const file = join(root, ".ca-plans", "order", "plan.md")
+  mkdirSync(join(root, ".ca-plans", "order"), { recursive: true })
   writeFileSync(file, content)
   try {
     fn(file, root)

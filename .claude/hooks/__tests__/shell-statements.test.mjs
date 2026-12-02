@@ -1,7 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import { firstSegment, statements } from "../lib/shell-statements.mjs"
-import { cleanupSessionState, runHook, uniqueSessionId } from "./run-hook.mjs"
 
 const COMMIT = `git add -- a.mjs && git commit -m "fix(harness): x
 
@@ -49,41 +48,5 @@ describe("statements", () => {
       `grep -E "a|b" file`
     )
     assert.equal(firstSegment("a || b"), "a || b")
-  })
-})
-
-const run = (hook, command, extra = {}) =>
-  runHook(
-    hook,
-    { tool_name: "Bash", tool_input: { command }, ...extra },
-    { env: { PLATFORM_DELEGATE_OFF: "" } }
-  )
-
-describe("delegate-to-subagent", () => {
-  test("a commit message with navigation words is not navigation", () => {
-    const session = uniqueSessionId("statements")
-    try {
-      for (let i = 0; i < 6; i++)
-        assert.equal(
-          run("delegate-to-subagent", COMMIT, { session_id: session }).code,
-          0
-        )
-    } finally {
-      cleanupSessionState(session)
-    }
-  })
-
-  test("real navigation past the quota is still blocked", () => {
-    const session = uniqueSessionId("statements")
-    try {
-      const codes = [1, 2, 3, 4, 5].map(
-        () =>
-          run("delegate-to-subagent", "rg -n foo apps", { session_id: session })
-            .code
-      )
-      assert.deepEqual(codes, [0, 0, 0, 0, 2])
-    } finally {
-      cleanupSessionState(session)
-    }
   })
 })

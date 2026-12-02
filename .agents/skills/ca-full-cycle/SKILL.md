@@ -4,7 +4,7 @@ description: End-to-end feature pipeline with ONE human gate before code — Res
 license: CC-BY-4.0
 metadata:
   version: 1.2.0
-  based-on: ca-spec-driven 1.0.0, itself derived from TLC Spec-Driven 3.2.0 by Felipe Rodrigues (github.com/felipfr), CC-BY-4.0. Keeps the wave/cluster delegation model, the tier-per-dispatch economics and the independent-verification stance; trims four phase gates down to one, adds a per-wave verifier and closes with a human QA loop.
+  based-on: TLC Spec-Driven 3.2.0 by Felipe Rodrigues (github.com/felipfr), CC-BY-4.0. Keeps the wave/cluster delegation model, the tier-per-dispatch economics and the independent-verification stance; trims four phase gates down to one, adds a per-wave verifier and closes with a human QA loop.
 ---
 
 # CA Full-Cycle — Research · Plan · Implement · Review
@@ -130,7 +130,7 @@ the phase the status names.
 
 The window that ran Research and Plan is the orchestrator — the most expensive context in the
 session. During Implement it dispatches, collects, records; it never edits code, never runs a test
-itself (measured in ca-spec-driven's origin project: a worker pays a median 21 turns and 94k of
+itself (measured on a sibling harness: a worker pays a median 21 turns and 94k of
 context before its first edit — which is why clusters are vertical slices, not single tasks).
 
 | Role                          | Does                                                                                                                                                                         | Tier per dispatch                                           | Card / contract                                                 |
@@ -154,9 +154,8 @@ old category list leaked copy tweaks, lint fixes and merge conflicts into high).
 
 **Harness mapping (Claude Code):** workers/verifiers/Reviewer dispatch as
 `Agent(subagent_type: "general-purpose", model: <tier>)` with the card path in the payload; scouts
-as the native `Explore` agent. Of ca-spec-driven's installed role templates, prefer only
-`repo-scout` and `shell-runner` — the others (`spec-worker`, `spec-verifier`) embed the parent's
-contract and artifact paths and will hunt files that do not exist here. **Resuming a live
+as the native `Explore` agent. Of the installed role templates, only
+`repo-scout` and `shell-runner` fit. **Resuming a live
 sub-agent** (fix loops, gap re-checks) is `SendMessage` to the agent id from its dispatch result,
 held in the orchestrator's context; agents die with the session, so after a restart every "resume"
 degrades to a fresh dispatch carrying the resumed scope. **No heavy command raw in a window** —

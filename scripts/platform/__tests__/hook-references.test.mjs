@@ -144,8 +144,8 @@ function isKnownHandbookException(relFile, reference) {
   )
 }
 
-test("the harness ships exactly 32 hook files under .claude/hooks (27 hooks + 5 in lib/)", () => {
-  assert.equal(listHookFiles().length, 32)
+test("the harness ships exactly 29 hook files under .claude/hooks (24 hooks + 5 in lib/)", () => {
+  assert.equal(listHookFiles().length, 29)
 })
 
 test("the hook tests ship with the harness and `harness:test` runs them", () => {
@@ -222,41 +222,21 @@ test("no shipped doc or skill under .agents/skills/**, .claude/agents/** names t
   }
 })
 
-// v4.1.0 brings `wave-plan-check.mjs` back (ca-spec-driven `tasks.md` and
-// ca-full-cycle `plan*.md`); `.specs/` is ca-spec-driven's artifact directory
-// again, so the v4.0.0 `.specs` bans on hooks and the shipped set are gone —
-// only the removed `tlc-spec-driven` framework stays banned.
-test("plans-in-english.mjs and wave-plan-check.mjs are registered; specs-in-english.mjs is gone", () => {
+test("plans-in-english.mjs and wave-plan-check.mjs are registered; the telemetry and spec hooks are gone", () => {
   const settings = readFileSync(SETTINGS_FILE, "utf8")
   assert.match(settings, /plans-in-english\.mjs/)
   assert.match(settings, /wave-plan-check\.mjs/)
-  assert.doesNotMatch(settings, /specs-in-english\.mjs/)
+  for (const gone of [
+    "specs-in-english",
+    "delegate-to-subagent",
+    "dispatch-log",
+    "subagent-model-required",
+  ]) {
+    assert.doesNotMatch(settings, new RegExp(`${gone}\\.mjs`))
+    assert.equal(existsSync(path.join(HOOKS_DIR, `${gone}.mjs`)), false)
+  }
   assert.equal(existsSync(path.join(HOOKS_DIR, "plans-in-english.mjs")), true)
   assert.equal(existsSync(path.join(HOOKS_DIR, "wave-plan-check.mjs")), true)
-  assert.equal(existsSync(path.join(HOOKS_DIR, "specs-in-english.mjs")), false)
-})
-
-// .claude/agents/** joins the sweep per plan-01 QA carry-over (review.md item 9), same
-// reasoning as the tlc-spec-driven sweep above.
-test("every spec-worker/spec-verifier card a hook, top-level script or agent card names exists (AC-09)", () => {
-  const scriptsDir = path.join(REPO_ROOT, "scripts")
-  const topLevelScripts = readdirSync(scriptsDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".mjs"))
-    .map((entry) => path.join(scriptsDir, entry.name))
-  const agentsDir = path.join(REPO_ROOT, ".claude", "agents")
-  const agentCards = readdirSync(agentsDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-    .map((entry) => path.join(agentsDir, entry.name))
-  for (const file of [...listHookFiles(), ...topLevelScripts, ...agentCards]) {
-    for (const [card] of readFileSync(file, "utf8").matchAll(
-      /spec-(worker|verifier)\.md/g
-    )) {
-      assert.ok(
-        existsSync(path.join(agentsDir, card)),
-        `${path.relative(REPO_ROOT, file)} names ${card}, which does not exist`
-      )
-    }
-  }
 })
 
 // AC-03 sweep hardening: the checks above are scoped to individual harness

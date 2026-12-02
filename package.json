@@ -13,8 +13,6 @@
     "contract:check": "pnpm contract && git diff --exit-code openapi.json packages/api-client/src packages/api-client/generated",
     "contract:consumers": "node scripts/contract-consumers.mjs",
     "contract:diff": "node scripts/contract-diff.mjs",
-    "tokens:report": "node scripts/token-report.mjs",
-    "dispatch:report": "node scripts/dispatch-report.mjs",
     "typecheck": "turbo typecheck",
     "prepare": "lefthook install || true",
     "test": "vitest run",

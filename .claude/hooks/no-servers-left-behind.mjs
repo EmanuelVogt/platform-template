@@ -14,7 +14,7 @@
 //
 // Only servers that carry this session's CLAUDE_CODE_SESSION_ID are listed: a
 // parallel session's fan-out shares the process table too.
-// State per session in the tmpdir, as in dispatch-log.mjs. A stop event never
+// State per session in the tmpdir, keyed by session id. A stop event never
 // fails: every failure exits 0. PLATFORM_SERVER_SWEEP_OFF=1 disables the sweep
 // (a server booted by an agent for the main thread to use survives).
 // Harness tooling — not app code.

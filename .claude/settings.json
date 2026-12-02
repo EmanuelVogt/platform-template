@@ -117,41 +117,11 @@
             "statusMessage": "Checking shell writes into docs"
           }
         ]
-      },
-      {
-        "matcher": "Bash|Grep|Glob|Read",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegate-to-subagent.mjs\"",
-            "statusMessage": "Checking whether this goes to a subagent"
-          }
-        ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-model-required.mjs\"",
-            "statusMessage": "Checking the subagent tier"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/dispatch-log.mjs\" dispatch",
-            "statusMessage": "Logging the dispatch"
-          }
-        ]
       }
     ],
     "SubagentStart": [
       {
         "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/dispatch-log.mjs\" start",
-            "statusMessage": "Logging the subagent start"
-          },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-servers-left-behind.mjs\" arm",
@@ -163,11 +133,6 @@
     "SubagentStop": [
       {
         "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/dispatch-log.mjs\" stop",
-            "statusMessage": "Logging the subagent run"
-          },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-servers-left-behind.mjs\" sweep",
@@ -194,11 +159,6 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-context-checkpoint.mjs\"",
             "statusMessage": "Measuring the session context"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegate-to-subagent.mjs\" reset",
-            "statusMessage": "Resetting the turn's navigation quota"
           },
           {
             "type": "command",

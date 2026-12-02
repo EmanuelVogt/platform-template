@@ -14,6 +14,7 @@ import { Reflector } from "@nestjs/core"
 import { firstValueFrom, from, type Observable } from "rxjs"
 
 import { RequestContext } from "../context/request-context"
+import { DomainError } from "../errors/domain.error"
 
 import {
   IdempotencyRepository,
@@ -25,6 +26,43 @@ import {
 } from "./idempotent.decorator"
 
 import type { Request, Response } from "express"
+
+class StoredDomainError extends DomainError {
+  readonly type: string
+  readonly status: number
+  override readonly extensions?: Record<string, unknown>
+
+  constructor(
+    stored: { type: string; title: string; status: number; detail?: string },
+    extensions: Record<string, unknown>
+  ) {
+    super(stored.title, stored.detail)
+    this.type = stored.type
+    this.status = stored.status
+    this.extensions = extensions
+  }
+}
+
+function toStoredDomainError(
+  body: unknown,
+  status: number
+): StoredDomainError | null {
+  if (body === null || typeof body !== "object") {
+    return null
+  }
+  const { type, title, detail, ...extensions } = body as Record<string, unknown>
+  if (typeof type !== "string" || typeof title !== "string") {
+    return null
+  }
+  return new StoredDomainError(
+    { type, title, status, ...(typeof detail === "string" && { detail }) },
+    extensions
+  )
+}
+
+function isRetryable(status: number): boolean {
+  return status >= 500 || status === 429
+}
 
 const KEY_FORMAT = /^[A-Za-z0-9_-]{1,200}$/
 
@@ -143,6 +181,13 @@ export class IdempotencyInterceptor implements NestInterceptor {
         if (persistedStatus >= 400) {
           // Replay de erro: re-lança pro ProblemDetailsFilter formatar RFC 7807
           // idêntico à 1ª resposta (senão a 2ª devolveria corpo cru / null).
+          const stored = toStoredDomainError(
+            existing.responseBody,
+            persistedStatus
+          )
+          if (stored) {
+            throw stored
+          }
           throw new HttpException(
             (existing.responseBody ?? "Erro") as
               | string
@@ -169,7 +214,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
   // O snapshot (complete) roda APÓS o COMMIT do use case — o @Transactional do
   // handler abre/fecha a própria tx via ALS antes daqui, então este write é
   // separado, não atômico. Não envolver em tx do handler (acoplaria o kernel ao
-  // decorator do use case). A janela in_progress órfã é reclamada por expires_at.
+  // decorator do use case). Uma in_progress órfã é reclamada pelo retry após a janela de staleness.
   private async execute(
     scope: string,
     key: string,
@@ -184,11 +229,28 @@ export class IdempotencyInterceptor implements NestInterceptor {
       await this.repo.complete(scope, key, "completed", res.statusCode, result)
       return result
     } catch (err) {
-      const status = err instanceof HttpException ? err.getStatus() : 500
-      const persistedStatus: IdempotencyStatus =
-        status >= 500 ? "failed" : "completed"
-      const body =
-        err instanceof HttpException && status < 500 ? err.getResponse() : null
+      const status =
+        err instanceof HttpException
+          ? err.getStatus()
+          : err instanceof DomainError
+            ? err.status
+            : 500
+      const persistedStatus: IdempotencyStatus = isRetryable(status)
+        ? "failed"
+        : "completed"
+      let body: unknown = null
+      if (!isRetryable(status)) {
+        if (err instanceof HttpException) {
+          body = err.getResponse()
+        } else if (err instanceof DomainError) {
+          body = {
+            ...(err.extensions ?? {}),
+            type: err.type,
+            title: err.title,
+            detail: err.message,
+          }
+        }
+      }
       await this.repo.complete(scope, key, persistedStatus, status, body)
       throw err
     }

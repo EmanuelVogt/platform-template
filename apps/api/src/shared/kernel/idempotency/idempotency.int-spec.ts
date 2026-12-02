@@ -97,6 +97,45 @@ describe("IdempotencyRepository (integração)", () => {
     expect(rows[0]?.status).toBe("in_progress")
   })
 
+  it("in_progress órfã (antiga) é reclamada antes do TTL", async () => {
+    await suite.txm.run(() =>
+      repo.tryReserve({
+        scope: "s",
+        key: "k-orphan",
+        endpoint: "POST /x",
+        requestHash: "old",
+        expiresAt: inOneHour(),
+      })
+    )
+    await suite.db
+      .update(idempotencyKeys)
+      .set({ createdAt: new Date(Date.now() - 10 * 60_000) })
+      .where(eq(idempotencyKeys.key, "k-orphan"))
+    const res = await suite.txm.run(() =>
+      repo.tryReserve({
+        scope: "s",
+        key: "k-orphan",
+        endpoint: "POST /x",
+        requestHash: "new",
+        expiresAt: inOneHour(),
+      })
+    )
+    expect(res).toBeNull()
+  })
+
+  it("in_progress recente não é reclamada", async () => {
+    const input = {
+      scope: "s",
+      key: "k-fresh",
+      endpoint: "POST /x",
+      requestHash: "h",
+      expiresAt: inOneHour(),
+    }
+    await suite.txm.run(() => repo.tryReserve(input))
+    const res = await suite.txm.run(() => repo.tryReserve(input))
+    expect(res?.status).toBe("in_progress")
+  })
+
   it("reopen é CAS: 1ª chamada em 'failed' true, 2ª (já in_progress) false", async () => {
     await suite.txm.run(() =>
       repo.tryReserve({

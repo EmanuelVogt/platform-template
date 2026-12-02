@@ -32,6 +32,7 @@ import { remoteSpanContextFromTraceparent } from "../tracing/event-trace-propaga
 import { TransactionManager } from "../transactional/transaction-manager"
 
 import { outbox, outboxDead, type OutboxRow } from "./outbox.table"
+import { processedEvents } from "./processed-events.table"
 
 import type { EventEnvelope } from "../events/domain-event.base"
 import type { Client } from "pg"
@@ -43,8 +44,13 @@ const BATCH_SIZE = 20
 export const MAX_ATTEMPTS = 8
 const NOTIFY_CHANNEL = "outbox_new"
 // Janela de lease: tempo que uma linha claimada fica reservada antes de outro
-// worker poder re-claimá-la. Maior que o handler mais lento esperado.
-const LEASE_MS = 60_000
+// worker poder re-claimá-la. Maior que o handler mais lento esperado. Renovada
+// por linha, no relógio do Postgres, imediatamente antes de cada handler.
+const LEASE_SECONDS = 60
+
+function pgNowPlus(seconds: number) {
+  return sql`now() + make_interval(secs => ${seconds})`
+}
 // Retenção: apaga linhas publicadas há mais de N dias (a fila não cresce sem
 // limite). Replay continua possível pela CLI (reset ou reinsert do dead).
 const RETENTION_DAYS = 30
@@ -112,6 +118,19 @@ export class OutboxDispatcher implements OnModuleInit, OnApplicationShutdown {
       .where(and(isNotNull(outbox.publishedAt), lt(outbox.publishedAt, cutoff)))
       .returning({ eventId: outbox.eventId })
     this.log.info("outbox.purge", { removed: deleted.length })
+  }
+
+  // Mesma retenção do outbox: uma marca mais velha que a janela de replay não
+  // tem mais evento para deduplicar.
+  @MaintenanceJob("processed-events.purge")
+  async purgeProcessedEvents(): Promise<void> {
+    const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000)
+    const deleted = await this.txm
+      .getExecutor()
+      .delete(processedEvents)
+      .where(lt(processedEvents.processedAt, cutoff))
+      .returning({ eventId: processedEvents.eventId })
+    this.log.info("processed-events.purge", { removed: deleted.length })
   }
 
   @MaintenanceJob("outbox-dead.purge")
@@ -192,7 +211,7 @@ export class OutboxDispatcher implements OnModuleInit, OnApplicationShutdown {
         if (claimed.length > 0) {
           await tx
             .update(outbox)
-            .set({ nextAttemptAt: new Date(Date.now() + LEASE_MS) })
+            .set({ nextAttemptAt: pgNowPlus(LEASE_SECONDS) })
             .where(
               inArray(
                 outbox.eventId,
@@ -206,6 +225,10 @@ export class OutboxDispatcher implements OnModuleInit, OnApplicationShutdown {
       // Fase 2 (fora de tx): emite os handlers e marca published por linha.
       for (const row of rows) {
         try {
+          await this.db
+            .update(outbox)
+            .set({ nextAttemptAt: pgNowPlus(LEASE_SECONDS) })
+            .where(eq(outbox.eventId, row.eventId))
           await this.processClaimed(row)
         } catch (err) {
           this.log.error("outbox.row_failed", { eventId: row.eventId, err })
@@ -324,7 +347,7 @@ export class OutboxDispatcher implements OnModuleInit, OnApplicationShutdown {
       .set({
         attempts,
         lastError,
-        nextAttemptAt: new Date(Date.now() + backoffMs(attempts)),
+        nextAttemptAt: pgNowPlus(backoffMs(attempts) / 1000),
       })
       .where(eq(outbox.eventId, row.eventId))
     this.log.warn("outbox.dispatch_failed", {

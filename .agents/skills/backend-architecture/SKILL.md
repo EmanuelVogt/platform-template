@@ -75,7 +75,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   Session (cookie, not JWT), CSRF, rate limiting and the permission catalog live in the policy-providing entry.
 - **Idempotency.** `Idempotency-Key` is optional (absent → no dedupe; a domain constraint guards duplicates) and the
   **only** header accepted as caller input: the same key and payload replay the stored response, a reused key with a
-  different payload is rejected, a stored server failure is retryable. Never on GET or a pure-overwrite PUT.
+  different payload is rejected, a stored server failure (5xx, 429) is retryable, and so is an `in_progress` row orphaned by a crash (reclaimed after 5 minutes). Never on GET or a pure-overwrite PUT.
 - **Contract.** Schemas in `api/contracts/` yield DTOs (`createZodDto`) and use-case types (`z.infer`). One document
   (`openapi-config.ts`) serves `/docs` and the export; `@Public` routes get `security: []`. Transport headers
   (`Origin`, `X-CSRF-Token`, `X-Correlation-Id`) are **never** operation parameters — the api-client interceptor adds
@@ -132,7 +132,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   never the caller. Each handler runs in an event context and a linked span and receives the raw `EventEnvelope` under
   a **stable** consumer id (renaming re-runs history). Guarantees: **at-least-once** with backoff and a dead-letter
   table after the retry budget; a missing listener is not success; no global ordering (best-effort FIFO per aggregate);
-  leases compare on the Postgres clock; published rows are purged by a kernel job; replay via `outbox:replay`; shutdown
+  the lease is set and renewed per row on the Postgres clock; published rows and `processed_events` are purged by kernel jobs; `outbox:replay` refuses events whose payload was redacted (the owning flow re-emits); shutdown
   drains in-flight work. An IO handler accepts a duplicate in the crash window; stateful per-delivery IO uses its own queue.
 - **Maintenance jobs.** `@MaintenanceJob("<scope>.<action>")`, registered via `registerMaintenanceJob` **at the top of
   the job's own file** with cron and a unique `lockId`; a duplicate name or `lockId` throws at boot — a collision

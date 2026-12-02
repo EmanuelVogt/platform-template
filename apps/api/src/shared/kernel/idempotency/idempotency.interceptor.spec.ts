@@ -16,6 +16,7 @@ import {
   RequestContext,
   type RequestContextStore,
 } from "../context/request-context"
+import { DomainError } from "../errors/domain.error"
 
 import { IdempotencyInterceptor } from "./idempotency.interceptor"
 
@@ -550,6 +551,86 @@ describe("IdempotencyInterceptor — falha do handler", () => {
       key: "k-1",
       status: "failed",
       responseStatus: 500,
+      responseBody: null,
+    })
+  })
+})
+
+class OutOfStockError extends DomainError {
+  readonly status = 409
+  readonly type = "https://errors.example.com/out-of-stock"
+  override readonly extensions = { sku: "A1" }
+  constructor() {
+    super("Sem estoque", "Item A1 esgotado")
+  }
+}
+
+describe("IdempotencyInterceptor — DomainError", () => {
+  it("grava DomainError 4xx como completed com o problema mínimo", async () => {
+    const { interceptor, completed } = makeInterceptor()
+    const thrown = new OutOfStockError()
+    const error = await captureError(() =>
+      firstValueFrom(
+        interceptor.intercept(makeExecutionContext(), failingHandler(thrown))
+      )
+    )
+    expect(error).toBe(thrown)
+    expect(firstComplete(completed)).toEqual({
+      scope: "_:ip:_",
+      key: "k-1",
+      status: "completed",
+      responseStatus: 409,
+      responseBody: {
+        sku: "A1",
+        type: "https://errors.example.com/out-of-stock",
+        title: "Sem estoque",
+        detail: "Item A1 esgotado",
+      },
+    })
+  })
+
+  it("replay re-lança um DomainError com o mesmo problema", async () => {
+    const { interceptor } = makeInterceptor({
+      existing: {
+        status: "completed",
+        responseStatus: 409,
+        responseBody: {
+          sku: "A1",
+          type: "https://errors.example.com/out-of-stock",
+          title: "Sem estoque",
+          detail: "Item A1 esgotado",
+        },
+      },
+    })
+    const error = await captureError(() =>
+      firstValueFrom(interceptor.intercept(makeExecutionContext(), next))
+    )
+    expect(error).toBeInstanceOf(DomainError)
+    const replayed = error as DomainError
+    expect(replayed.status).toBe(409)
+    expect(replayed.type).toBe("https://errors.example.com/out-of-stock")
+    expect(replayed.title).toBe("Sem estoque")
+    expect(replayed.message).toBe("Item A1 esgotado")
+    expect(replayed.extensions).toEqual({ sku: "A1" })
+  })
+
+  it("grava DomainError 429 como failed (retryable) e sem corpo", async () => {
+    class Throttled extends DomainError {
+      readonly status = 429
+      readonly type = "https://errors.example.com/throttled"
+    }
+    const { interceptor, completed } = makeInterceptor()
+    await captureError(() =>
+      firstValueFrom(
+        interceptor.intercept(
+          makeExecutionContext(),
+          failingHandler(new Throttled("Muitas requisições"))
+        )
+      )
+    )
+    expect(firstComplete(completed)).toMatchObject({
+      status: "failed",
+      responseStatus: 429,
       responseBody: null,
     })
   })

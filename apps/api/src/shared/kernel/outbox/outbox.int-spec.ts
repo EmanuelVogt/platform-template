@@ -26,6 +26,7 @@ import { MAX_ATTEMPTS, OutboxDispatcher } from "./outbox.dispatcher"
 import { OutboxPublisher } from "./outbox.publisher"
 import { outbox, outboxDead } from "./outbox.table"
 import { ProcessedEventsRepository } from "./processed-events.repository"
+import { processedEvents } from "./processed-events.table"
 
 import type { NewOutboxRow } from "./outbox.table"
 import type { Env } from "../../config/env"
@@ -813,6 +814,24 @@ describe("Outbox (integração)", () => {
       .sort()
     expect(remaining).toEqual(["pending", "recent-pub"])
   })
+  it("purgeProcessedEvents remove marcas >30d e preserva as recentes", async () => {
+    await db.insert(processedEvents).values([
+      {
+        eventId: "e-old",
+        consumer: "c",
+        processedAt: new Date(Date.now() - 40 * 86_400_000),
+      },
+      { eventId: "e-new", consumer: "c" },
+    ])
+
+    await dispatcher.purgeProcessedEvents()
+
+    const remaining = (await db.select().from(processedEvents)).map(
+      (r) => r.eventId
+    )
+    expect(remaining).toEqual(["e-new"])
+  })
+
   it("ao marcar published redige a chave sensível do envelope (REM-16)", async () => {
     emitter.on("notification.requested", () => undefined)
     await db.insert(outbox).values({

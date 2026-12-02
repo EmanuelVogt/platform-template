@@ -184,7 +184,7 @@ Each rule names its gate; the sections above carry the rest.
 
 1. Layer direction and no sibling-slice import. Gate: lint (`boundaries`), `*.keys.ts` the one exception.
 2. Deep import from the defining file, no aggregating `index` barrel; api-client by symbol, the package root does not exist. Gate: lint `no-restricted-imports`.
-3. `@platform/api-client/hooks/*` only in `entities/<resource>/api/`; `/client` only in `app/`. Gate: lint `no-restricted-imports`.
+3. `@platform/api-client/hooks/*` only in `entities/<resource>/api/` (`react/` for a catalog entry); `/client` only in `app/`. Gate: lint `no-restricted-imports`.
 4. Server state is TanStack Query, never in `useState` or a global store; a mutation invalidates through the entity's keys. Gate: review.
 5. Never edit `generated/`; a contract value (schema, enum) is never retyped. Gate: `pnpm contract`, review.
 6. Every route declares `staticData.access`. Gate: typecheck.

@@ -17,7 +17,7 @@ export function apiClientBoundary(sourceFiles) {
             patterns: [
               {
                 group: ["@platform/api-client/hooks/*"],
-                message: `${MESSAGE}: hooks only in src/entities/<resource>/api/`,
+                message: `${MESSAGE}: hooks only in src/entities/<resource>/api/ (or react/ for a catalog entry)`,
               },
             ],
           },
@@ -25,7 +25,7 @@ export function apiClientBoundary(sourceFiles) {
       },
     },
     {
-      files: ["src/entities/*/api/**", "**/*.{test,spec}.{ts,tsx}"],
+      files: ["src/entities/*/{api,react}/**", "**/*.{test,spec}.{ts,tsx}"],
       rules: { "no-restricted-imports": "off" },
     },
   ]

@@ -30,9 +30,10 @@
 // small enough to scan, otherwise the row carries inherited_rows_possible.
 //
 // `dispatch` also enforces, on the main thread only, that a wave is ONE
-// message: the Tasks phase authors clusters so that a wave's workers run
+// message (only worker payloads — `Cluster C<k> of wave <w>` — count; a wave
+// verifier or Reviewer that merely mentions a cluster id is never blocked): the Tasks phase authors clusters so that a wave's workers run
 // concurrently, and 16 of 17 declared multi-cluster waves were instead
-// dispatched one worker at a time, 26–60 min apart (2026-08-20). Any Agent
+// dispatched one worker at a time, 26–60 min apart (2026-08-20). Any worker
 // dispatch whose payload names a wave and a cluster is blocked (exit 2, with a
 // `wave-split` row in the log) when another cluster of that wave went out more
 // than WAVE_SAME_MESSAGE_S ago — unless the label was already dispatched (a
@@ -118,6 +119,13 @@ const parseCluster = (prompt) => {
   return m ? m[1] : null
 }
 
+// The worker payload form: `Cluster C<k> of wave <w>`. Only this gates the
+// wave-split block; parseWave/parseCluster stay loose for the logged row.
+const parseWorker = (prompt) => {
+  const m = /\bCluster\s+([A-Z][\w-]*)\s+of\s+wave\s*(\d+)\b/.exec(prompt)
+  return m ? { cluster: m[1], wave: Number(m[2]) } : null
+}
+
 const parseSiblings = (prompt) => {
   const line = /Siblings in flight:\s*([^\n]*)/i.exec(prompt)
   return line ? [...new Set(line[1].match(/\bC\d+\b/g) ?? [])] : []
@@ -162,17 +170,12 @@ const writeWaveState = (session, state) => {
 
 // null = allowed (state updated); otherwise the block message and the log row
 const waveVerdict = (input, row) => {
-  if (
-    input.agent_id ||
-    row.wave === null ||
-    row.cluster === null ||
-    !row.session
-  )
-    return null
   const prompt = String(input.tool_input?.prompt ?? "")
+  const worker = parseWorker(prompt)
+  if (input.agent_id || !worker || !row.session) return null
   const now = Date.now()
   const state = readWaveState(row.session)
-  const key = String(row.wave)
+  const key = String(worker.wave)
   const entry = state[key] ?? { first_ts: now, clusters: {}, blocked_at: null }
   const serial = /serial-ok:\s*([^\n]*)/i.exec(prompt)
   const sameMessage = Object.values(entry.clusters).filter(
@@ -180,14 +183,14 @@ const waveVerdict = (input, row) => {
   ).length
   const allowed =
     !state[key] ||
-    entry.clusters[row.cluster] !== undefined ||
+    entry.clusters[worker.cluster] !== undefined ||
     now - entry.first_ts <= WAVE_SAME_MESSAGE_S * 1000 ||
     sameMessage >= WAVE_IN_FLIGHT_CAP ||
     serial !== null ||
     (entry.blocked_at !== null &&
       now - entry.blocked_at < WAVE_BLOCK_GRACE_S * 1000)
   if (allowed) {
-    entry.clusters[row.cluster] ??= now
+    entry.clusters[worker.cluster] ??= now
     state[key] = entry
     writeWaveState(row.session, state)
     if (serial) row.serial_ok = serial[1].trim().slice(0, 200)
@@ -200,9 +203,9 @@ const waveVerdict = (input, row) => {
   const firstLabel = ordered[0]?.[0] ?? "?"
   const minutes = Math.round((now - entry.first_ts) / 60000)
   const remaining = [
-    row.cluster,
+    worker.cluster,
     ...row.siblings.filter(
-      (c) => c !== row.cluster && entry.clusters[c] === undefined
+      (c) => c !== worker.cluster && entry.clusters[c] === undefined
     ),
   ]
   return {
@@ -210,14 +213,14 @@ const waveVerdict = (input, row) => {
       ev: "wave-split",
       ts: new Date().toISOString(),
       session: row.session,
-      wave: row.wave,
-      cluster: row.cluster,
+      wave: worker.wave,
+      cluster: worker.cluster,
       first_cluster: firstLabel,
       minutes_since_first: minutes,
       dispatched: ordered.map(([label]) => label),
     },
-    message: `Wave ${row.wave} is being dispatched serially: ${firstLabel} went out ${minutes} min ago, ${row.cluster} only now. A wave is ONE message with one \`Agent\` call per cluster — they run concurrently; one worker at a time forfeits the parallelism the Tasks phase was built for.
-Re-issue now: every remaining cluster of wave ${row.wave} (${remaining.join(", ")}) in this single message. A continuation of a STOPPED cluster keeps its label; a re-planned cluster gets the next wave number; a genuinely sequential dispatch states \`serial-ok: <reason>\` in the payload.
+    message: `Wave ${worker.wave} is being dispatched serially: ${firstLabel} went out ${minutes} min ago, ${worker.cluster} only now. A wave is ONE message with one \`Agent\` call per cluster — they run concurrently; one worker at a time forfeits the parallelism the Tasks phase was built for.
+Re-issue now: every remaining cluster of wave ${worker.wave} (${remaining.join(", ")}) in this single message. A continuation of a STOPPED cluster keeps its label; a re-planned cluster gets the next wave number; a genuinely sequential dispatch states \`serial-ok: <reason>\` in the payload.
 `,
   }
 }

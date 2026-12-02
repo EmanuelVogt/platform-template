@@ -11,21 +11,15 @@ at the root.
 - Docker Desktop (with WSL2 enabled on Windows).
 - pnpm (`npm install -g pnpm@10.33.4`).
 - Dependencies installed: `pnpm install` at the root.
-- Claude Code with the shared UI mods and the editor integration — once per machine, not per
-  repo: see [`claude-code-machine-setup.md`](claude-code-machine-setup.md).
 - `apps/api/.env` copied from `apps/api/.env.example` (`cp apps/api/.env.example apps/api/.env`
-  if it does not exist yet). Since the v2.1.0 kernel changes, `NODE_ENV` and `DATABASE_SSL`
-  have no code default — the boot fails fast without them — and `.env.example` already sets
-  both for local dev (`development` / `disable`). If an installed module declares its own
-  required variable with no default (e.g. `identity`'s `BREACH_CHECK_ENABLED`), `module add`
-  appends it to `.env.example` and it needs a real value before the app boots.
-- Since the v3.0.0 kernel changes, storage vars are provider-neutral: `R2_*` no longer exists,
-  and a local `.env` still declaring it just leaves storage unconfigured (boot succeeds; the
-  first storage call throws `StorageUnavailable`). To keep testing file uploads locally,
-  rename to `STORAGE_ACCESS_KEY_ID` / `STORAGE_SECRET_ACCESS_KEY` / `STORAGE_BUCKET` /
-  `STORAGE_ENDPOINT` and add the now-explicit `STORAGE_REGION` — see `.env.example` and
-  `docs/advisories/ADV-20260824-04.md` for `APP_TIMEZONE` and `docs/advisories/ADV-20260824-03.md`
-  for the cookie-name escape hatch.
+  if it does not exist yet). `NODE_ENV` and `DATABASE_SSL` have no code default — the boot
+  fails fast without them — and `.env.example` already sets both for local dev
+  (`development` / `disable`). If an installed module declares its own required variable with
+  no default (e.g. `identity`'s `BREACH_CHECK_ENABLED`), `module add` appends it to
+  `.env.example` and it needs a real value before the app boots.
+- Storage vars are provider-neutral (`STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`,
+  `STORAGE_BUCKET`, `STORAGE_ENDPOINT`, `STORAGE_REGION` — see `.env.example`); without them
+  boot succeeds and the first storage call throws `StorageUnavailable`.
 
 ## Bring up the infra
 

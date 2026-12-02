@@ -7,11 +7,11 @@ description: How to consume the platform's module catalog from a child repo — 
 
 ## The catalog
 
-Five entries at `catalog/<name>[/<variant>]/` in this template repo: `identity/single-tenant`, `attachment`, `audit`, `notification`, `tag`. Each has `module.json` (`name`, `version`, `dependsOn`, `apiModule`, `env`, `web`, `customMigrations` — schema at `catalog/schema/module.schema.json`, `additionalProperties: false`; there is **no `files` property** — installed files are discovered by directory convention, never listed in `module.json`), `README.md`, `CHANGELOG.md`, `api/`, optionally `web/`, `migrations/custom/`, `parity/`.
+Entries at `catalog/<name>[/<variant>]/` in this template repo (`ls catalog/`). Each has `module.json` (`name`, `version`, `dependsOn`, `apiModule`, `env`, `web`, `customMigrations` — schema at `catalog/schema/module.schema.json`, `additionalProperties: false`; there is **no `files` property** — installed files are discovered by directory convention, never listed in `module.json`), `README.md`, `CHANGELOG.md`, `api/`, optionally `web/`, `migrations/custom/`, `parity/`.
 
 Install convention: `api/**` → `apps/api/src/modules/<name>/**`; `web/core|react` → `<webRoot>/core|react`; `parity/*.parity.spec.ts` and `parity/contract.snapshot.json` → `apps/api/src/modules/<name>/__parity__/`.
 
-Dependency graph (after wave 4d, all ranges `>=1.0.0 <2.0.0`): `notification: []`, `identity: [notification]`, `audit/attachment/tag: [identity]` — acyclic, topological install order `notification, identity, audit, attachment, tag`. `resolveDeps` (`scripts/platform/lib/plan.mjs`) computes this order from the child's lock and the target's manifest, and rejects a cycle with exit code 5 (`EXIT_CODES.MISSING_DEPS`, shared with the "missing dependency" case).
+Dependency graph: acyclic, from each `module.json` `dependsOn`. `resolveDeps` (`scripts/platform/lib/plan.mjs`) computes this order from the child's lock and the target's manifest, and rejects a cycle with exit code 5 (`EXIT_CODES.MISSING_DEPS`, shared with the "missing dependency" case).
 
 ## Commands
 
@@ -36,5 +36,5 @@ Upstream (authoring a catalog entry in this template repo): the repo's own `comm
 
 ## Two standing decisions worth knowing before touching an entry
 
-- **AD-025**: port inversion (breaking a real dependency edge by inverting who calls whom) is only justified where an actual cycle exists; every other cross-entry relationship is a plain declared `dependsOn`.
-- **AD-026**: a cross-entry end-to-end test lives in the entry that is *downstream* in the dependency graph (the dependent), never in the dependency it reaches into.
+- Port inversion (breaking a real dependency edge by inverting who calls whom) is only justified where an actual cycle exists; every other cross-entry relationship is a plain declared `dependsOn`.
+- A cross-entry end-to-end test lives in the entry that is *downstream* in the dependency graph (the dependent), never in the dependency it reaches into.

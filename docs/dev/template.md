@@ -108,9 +108,7 @@ template repository (frontmatter with id, type, affected entry, version range, s
 and detection command, plus the reference to the entry's `CHANGELOG.md`). The product
 receives the file via `copier update`; a session-start hook cross-checks the lock against
 the affected version range and warns which advisories have not been applied yet — ledger
-in `docs/advisories/APPLIED.md`, also never rewritten by hand. Rule of the template
-repository: **a fix in `catalog/**` without a corresponding advisory is not accepted\*\* (the
-platform's commit-msg hook).
+in `docs/advisories/APPLIED.md`, also never rewritten by hand.
 
 ### Porting an entry update
 
@@ -118,17 +116,6 @@ platform's commit-msg hook).
 lock, resolves the entry's diff between the installed version and the catalog HEAD, applies
 on its own every file the product has not touched since installation, and stops at the ones
 the product has already modified — there the port is manual.
-
-### Gate before cutting an entry tag
-
-`pnpm catalog:check [entry…]`, in the template repository (the product does not receive
-the command), renders a kernel-only product in a throwaway directory, installs each entry
-in topological order and runs the tests; it is the catalog's pre-tag gate (minutes — it is
-not a commit hook). It simulates the kernel at the latest `## vX.Y.Z` of
-`docs/dev/template-changelog.md`; a product always reads the catalog at its own kernel tag,
-so this run is the proof every entry installs on that kernel (AD-033 superseded: no
-per-entry kernel range). Run the gate before the tag, not after: `v2.0.0` was cut without it and
-shipped entries no 2.x child could install (issue #9).
 
 ### Recipe: `/docs` protected by login
 
@@ -142,7 +129,7 @@ module. A product that needs the login back:
 3. Covers the behavior with a product-owned e2e test — the template no longer ships an
    authenticated `/docs` test.
 
-## Migrations (AD-015)
+## Migrations
 
 - Kernel: `apps/api/drizzle/migrations/0000_kernel_baseline.sql` (+ snapshot) and
   `0001_kernel_outbox_notify.sql`; `NNNN_kernel_<slug>` numbering continues from there.

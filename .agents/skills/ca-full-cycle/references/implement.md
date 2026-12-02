@@ -148,7 +148,7 @@ decide within the brief or stop with the card's STOPPED line.` · `Run the heavy
 - **Resume / fix rounds** (`gate-failed`, verifier gaps) while Codex is healthy: a new
   `codex-worker.sh` run, fresh label, payload = the original + the blocker and the previous summary
   pasted first. Strikes and tier escalation count as in § 4 — the second failure at a tier
-  re-runs at the next tier up (mid → high = Sol → Astra); a failure past high goes to a Claude
+  re-runs at the next tier up (mid → high); a failure past high goes to a Claude
   worker at high.
 - **Record** in `plan.md`'s header `Executor: Codex` — on a fallback, `Executor: Codex → Claude
 from wave <w> (<limit|auth-lock|failed>)`, one edit, and one chat line to the user.

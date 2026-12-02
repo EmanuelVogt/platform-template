@@ -3,9 +3,8 @@ name: ca-full-cycle
 description: End-to-end feature pipeline with ONE human gate before code — Research (grilling rounds + parallel code scouts; a raw concept is stress-tested before convergence), then autonomous Plan → Implement → Review — top-tier planning over mapped context, cheap workers in parallel waves, a verifier per wave, an independent Reviewer — closing with a human QA loop. Trigger on "full cycle", "research this and implement it", "resolve this end to end", "run the full cycle", "implement this autonomously", "QA findings", "resume full-cycle".
 license: CC-BY-4.0
 metadata:
-  author: Emanuel Vogt - github.com/EmanuelVogt
   version: 1.2.0
-  based-on: ca-spec-driven 1.0.0 (same author), itself derived from TLC Spec-Driven 3.2.0 by Felipe Rodrigues (github.com/felipfr), CC-BY-4.0. Keeps the wave/cluster delegation model, the tier-per-dispatch economics and the independent-verification stance; trims four phase gates down to one, adds a per-wave verifier and closes with a human QA loop.
+  based-on: ca-spec-driven 1.0.0, itself derived from TLC Spec-Driven 3.2.0 by Felipe Rodrigues (github.com/felipfr), CC-BY-4.0. Keeps the wave/cluster delegation model, the tier-per-dispatch economics and the independent-verification stance; trims four phase gates down to one, adds a per-wave verifier and closes with a human QA loop.
 ---
 
 # CA Full-Cycle — Research · Plan · Implement · Review
@@ -167,7 +166,7 @@ first, then run cluster by cluster in wave order in the current window under the
 ownership/git/gate rules, with a self-review pass at the end (reduced assurance — same window,
 author ≠ reviewer does not hold). Never fall back silently. **Codex as the executor (native):**
 the orchestrator stays here and dispatches each cluster to Codex CLI through
-`scripts/codex-worker.sh` with the same tier (low/mid/high → Luna/Sol/Astra) — ChatGPT-plan login only (auth lock), and on a plan limit the run
+`scripts/codex-worker.sh` with the same tier (low/mid/high) — ChatGPT-plan login only (auth lock), and on a plan limit the run
 continues on Claude workers, never waits ([implement.md](references/implement.md) § _Codex as the
 executor_). **Implement outside Claude Code** (the manual route): Codex CLI and
 Cursor read this same `.agents/skills/` copy — such a window owns Implement and nothing past it;
@@ -191,9 +190,8 @@ harness_). The one thing a foreign window does own past Implement is the **P0 se
 
 ## Progress Band
 
-When the window has a progress tool (`mcp__mods-menu__zen_progress`, from the user's
-`mods-menu` mod), the orchestrator keeps it current — it is how the user follows a run whose
-tool calls are hidden. Absent tool (Codex, Cursor, no mod) → skip silently.
+When the window has a progress tool, the orchestrator keeps it current — it is how the user follows a run whose
+tool calls are hidden. Absent tool (Codex, Cursor) → skip silently.
 
 - **Steps are the run's milestones**, sent whole on every call: `Research`, `Gate`, `Plan`, one
   `Wave N — <k> clusters` per planned wave, `Review`, `QA`. Title: the feature slug.

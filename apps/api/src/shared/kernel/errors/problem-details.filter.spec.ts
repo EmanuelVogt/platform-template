@@ -239,7 +239,7 @@ describe("ProblemDetailsFilter — 503 de saturação do pool", () => {
 describe("ProblemDetailsFilter — não-vazamento", () => {
   it("erro genérico vira 500 'Erro interno' sem detail/SQL/path/stack", () => {
     const r = run(
-      new Error("select * from users; at Object.<anonymous> /home/emanuel/x")
+      new Error("select * from users; at Object.<anonymous> /srv/app/x")
     )
     expect(r.status).toBe(500)
     const body = r.body as Record<string, unknown>
@@ -247,7 +247,7 @@ describe("ProblemDetailsFilter — não-vazamento", () => {
     expect(body).not.toHaveProperty("detail")
     const json = JSON.stringify(body)
     expect(json).not.toContain("select")
-    expect(json).not.toContain("/home/emanuel")
+    expect(json).not.toContain("/srv/app")
     expect(json).not.toContain("at Object")
   })
 

@@ -41,7 +41,7 @@ const dispatch = (ctx, cluster, extra = {}) =>
         subagent_type: "spec-worker",
         model: "sonnet",
         description: cluster,
-        prompt: `Wave 2, cluster ${cluster}`,
+        prompt: `Cluster ${cluster} of wave 2: T1 → T2.`,
       },
       ...extra,
     },
@@ -73,6 +73,59 @@ test("dispatch-log: blocks a wave dispatched one worker at a time, allows serial
     assert.equal(split.code, 2)
     assert.match(split.stderr, /Wave 2 is being dispatched serially/)
     assert.ok(rows(ctx.dir).some((row) => row.ev === "wave-split"))
+  })
+})
+
+const verifier = (ctx) =>
+  runHook(
+    "dispatch-log",
+    {
+      tool_name: "Agent",
+      session_id: ctx.session,
+      transcript_path: ctx.transcript,
+      tool_input: {
+        subagent_type: "spec-verifier",
+        model: "sonnet",
+        description: "wave 2 verifier",
+        prompt:
+          "Verify wave 2 of feat. Read references/cards/wave-verifier.md. Plan rows wave 2 + the `C4-fix` row … `### T26–T29 (C5)`",
+      },
+    },
+    { args: ["dispatch"] }
+  )
+
+const seedGap = (ctx) => {
+  const old = Date.now() - 10 * 60 * 1000
+  writeFileSync(
+    join(tmpdir(), `platform-wave-${ctx.session}.json`),
+    JSON.stringify({
+      2: { first_ts: old, clusters: { C5: old }, blocked_at: null },
+    })
+  )
+}
+
+test("dispatch-log: a wave verifier mentioning a cluster id is not blocked", () => {
+  withProjects((ctx) => {
+    seedGap(ctx)
+    assert.equal(verifier(ctx).code, 0)
+    assert.ok(!rows(ctx.dir).some((row) => row.ev === "wave-split"))
+  })
+})
+
+test("dispatch-log: a serial worker after the gap is still blocked, serial-ok passes", () => {
+  withProjects((ctx) => {
+    seedGap(ctx)
+    assert.equal(dispatch(ctx, "C4").code, 2)
+  })
+  withProjects((ctx) => {
+    seedGap(ctx)
+    const r = dispatch(ctx, "C4", {
+      tool_input: {
+        subagent_type: "spec-worker",
+        prompt: "Cluster C4 of wave 2: T1 → T2. serial-ok: depends on C5",
+      },
+    })
+    assert.equal(r.code, 0)
   })
 })
 

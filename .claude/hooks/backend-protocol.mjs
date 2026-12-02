@@ -28,7 +28,7 @@ const handbookPath = (skill) =>
 const WEB_RE = /(?:^|\/)apps\/web-(?:vite|next)\/src\//
 const CATALOG_RE = /(?:^|\/)catalog\/([^/]+)\/(?:api\/|[^/]+\/api\/)(.*)$/
 const TX_MARKER =
-  /@Transactional\(|@ReadOnly\(|@NonTransactional\(\s*"[^"]+"\s*\)|txManager[.]run\(|txm[.]run\(/
+  /@Transactional\(|@ReadOnly\(|@NonTransactional\(\s*"[^"]+"\s*\)/
 const LAYERS = ["api", "application", "domain", "infrastructure"]
 
 const mode = process.argv[2]

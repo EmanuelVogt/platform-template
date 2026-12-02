@@ -326,10 +326,14 @@ test("repository-tx-param blocks a tx parameter, allows the injected manager", (
   )
 })
 
-test("use-case-tx-decorator blocks an undecorated use case, accepts NonTransactional with a reason", () => {
+test("use-case-tx-decorator blocks an undecorated use case, accepts NonTransactional with a reason, rejects txManager.run", () => {
   const file = modFile("application/use-cases/do.use-case.ts")
   const body = (decorator) => `@UseCase("x")\n${decorator}export class Do {}\n`
   assert.equal(writeRule(file, body("")).code, 2)
+  assert.equal(
+    writeRule(file, body("this.txManager.run(() => fn())\n")).code,
+    2
+  )
   assert.equal(writeRule(file, body("@NonTransactional()\n")).code, 2)
   assert.equal(writeRule(file, body('@NonTransactional("pure")\n')).code, 0)
   assert.equal(writeRule(file, body("@Transactional()\n")).code, 0)

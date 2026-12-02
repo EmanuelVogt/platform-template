@@ -30,3 +30,6 @@ process.env.STORAGE_REGION = "test-region"
 process.env.MAIL_TRANSPORT = "log"
 delete process.env.RESEND_API_KEY
 delete process.env.MAIL_FROM
+
+// Docs: o gate monta /docs só com DOCS_ENABLED; o e2e do boot mede a ordem do mountDocs.
+process.env.DOCS_ENABLED = "true"

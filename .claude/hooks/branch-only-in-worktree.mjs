@@ -4,6 +4,7 @@
 // shared between agents: moving HEAD there changes the files underneath
 // whoever is working on main in parallel. A new branch only inside a worktree
 // (git worktree add). Harness tooling — not app code.
+import { execFileSync } from "node:child_process"
 import { readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { firstSegment, statements } from "./lib/shell-statements.mjs"
@@ -74,13 +75,26 @@ const currentBranch = (dir) => {
   }
 }
 
-// `checkout|switch <ref>` without `--` or a flag: the HEAD of the checkout moves
+// `checkout|switch <ref>` without `--` or a flag, where <ref> resolves to a commit: HEAD moves (a path does not)
 const movesHead = (rest, target) => {
   if (rest.includes("--") || rest.some((t) => t.startsWith("-") && t !== "-"))
     return false
   const [ref] = rest
   if (!ref || ref === ".") return false
-  return ref !== currentBranch(target)
+  if (ref === currentBranch(target)) return false
+  try {
+    execFileSync(
+      "git",
+      ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`],
+      {
+        cwd: target,
+        stdio: "ignore",
+      }
+    )
+    return true
+  } catch {
+    return false
+  }
 }
 
 const createsBranch = (tokens, gitIdx, cwd) => {

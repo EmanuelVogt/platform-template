@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main, develop]
+    paths-ignore: [CHANGELOG.md]
   pull_request:
 
 permissions:
@@ -33,29 +34,12 @@ jobs:
 
   suite:
     name: Full suite
-    needs: detect
-    if: needs.detect.outputs.template == 'true'
     uses: ./.github/workflows/full-suite.yml
-
-  unit:
-    name: Unit (api + web)
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    needs: detect
-    if: needs.detect.outputs.template != 'true'
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
 
   images:
     name: Images (api + web)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    needs: [detect, unit]
+    needs: [detect, suite]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/develop' &&
       needs.detect.outputs.template != 'true'
@@ -146,111 +130,3 @@ jobs:
           done
           echo "::error::staging did not report ${GITHUB_SHA} in time"
           exit 1
-
-  gates:
-    name: Gates
-    runs-on: ubuntu-latest
-    needs: detect
-    if: needs.detect.outputs.template == 'true'
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: ".nvmrc"
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pipx install 'copier==9.17.2'
-      # advisory `detect` commands may call `rg`; the runner image does not ship it
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
-      - run: pnpm test:scripts
-      - run: pnpm catalog:lint
-      - run: pnpm catalog:typecheck
-      - run: pnpm catalog:eslint
-      - name: ADV-04 no catalog fix without advisory (cada commit do PR)
-        if: github.event_name == 'pull_request'
-        run: >-
-          node scripts/platform/advisory-required.mjs --range
-          "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
-
-  catalog:
-    name: "catalog:check (${{ matrix.entry }} / ${{ matrix.web_stack }})"
-    runs-on: ubuntu-latest
-    needs: detect
-    if: needs.detect.outputs.template == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        entry: [identity, attachment, audit, notification, tag, professional]
-        web_stack: [vite, next]
-        exclude:
-          # `notification` não declara `web` nem `dependsOn`: as duas pernas
-          # instalam e testam o mesmo código. A única diferença — o `runGates` do
-          # shell em volta — já é coberta pela matriz `smoke`, sem o custo de
-          # render + install + contract de uma perna de catálogo.
-          - entry: notification
-            web_stack: next
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: devuser
-          POSTGRES_PASSWORD: devpassword
-          POSTGRES_DB: devdb
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U devuser" --health-interval 10s --health-timeout 5s --health-retries 5
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
-    env:
-      DATABASE_URL: postgres://devuser:devpassword@localhost:5432/devdb
-      REDIS_URL: redis://localhost:6379
-      WEB_ORIGIN: http://localhost:3000
-      STORAGE_ACCESS_KEY_ID: placeholder
-      STORAGE_SECRET_ACCESS_KEY: placeholder
-      STORAGE_BUCKET: placeholder
-      STORAGE_ENDPOINT: https://placeholder.r2.example.com
-      STORAGE_REGION: placeholder
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: ".nvmrc"
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pipx install 'copier==9.17.2'
-      - run: pnpm catalog:check ${{ matrix.entry }} --web-stack ${{ matrix.web_stack }}
-
-  smoke:
-    name: "template:smoke (${{ matrix.web_stack }})"
-    runs-on: ubuntu-latest
-    needs: detect
-    if: needs.detect.outputs.template == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        web_stack: [vite, next]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: ".nvmrc"
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pipx install 'copier==9.17.2'
-      - if: matrix.web_stack == 'next'
-        run: pnpm --filter web-next exec vitest run --coverage
-      - if: matrix.web_stack == 'next'
-        run: pnpm turbo storybook:build --filter=web-next
-      - run: pnpm template:smoke --web-stack ${{ matrix.web_stack }}

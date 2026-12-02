@@ -8,7 +8,7 @@ import { parse as parseYaml } from "yaml"
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.join(TESTS_DIR, "../../..")
 
-const WORKFLOWS = ["ci.yml", "template-release.yml"]
+const WORKFLOWS = ["template-ci.yml", "template-release.yml"]
 
 // `catalog:lint` chama `lintEntryBump`, que compara cada entrada com a última
 // tag estável `v*` alcançável a partir de HEAD. O checkout padrão do
@@ -57,16 +57,16 @@ for (const file of WORKFLOWS) {
   })
 }
 
-test("ci.yml: os jobs cobertos são exatamente gates e catalog", () => {
+test("template-ci.yml: os jobs cobertos são exatamente gates, catalog e catalog-all", () => {
   assert.deepEqual(
-    tagDependentJobs("ci.yml").map(([name]) => name),
-    ["gates", "catalog"]
+    tagDependentJobs("template-ci.yml").map(([name]) => name),
+    ["gates", "catalog", "catalog-all"]
   )
 })
 
-test("template-release.yml: os jobs cobertos são exatamente verify e catalog", () => {
+test("template-release.yml: os jobs cobertos são exatamente verify, catalog e catalog-all", () => {
   assert.deepEqual(
     tagDependentJobs("template-release.yml").map(([name]) => name),
-    ["verify", "catalog"]
+    ["verify", "catalog", "catalog-all"]
   )
 })

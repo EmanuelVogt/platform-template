@@ -1,4 +1,4 @@
-name: Release
+name: Template release
 
 # Dispatched by `pnpm platform release` (or "Run workflow" in the Actions tab): it
 # gates the given main commit and tags exactly that commit, so main never has to
@@ -14,7 +14,7 @@ on:
         type: string
 
 concurrency:
-  group: release
+  group: template-release
   cancel-in-progress: false
 
 permissions:
@@ -154,6 +154,50 @@ jobs:
       - run: pipx install 'copier==9.17.2'
       - run: pnpm catalog:check ${{ matrix.entry }} --web-stack ${{ matrix.web_stack }}
 
+  catalog-all:
+    name: "catalog:check (all entries together)"
+    needs: [resolve, verify]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: devuser
+          POSTGRES_PASSWORD: devpassword
+          POSTGRES_DB: devdb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U devuser" --health-interval 10s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgres://devuser:devpassword@localhost:5432/devdb
+      REDIS_URL: redis://localhost:6379
+      WEB_ORIGIN: http://localhost:3000
+      STORAGE_ACCESS_KEY_ID: placeholder
+      STORAGE_SECRET_ACCESS_KEY: placeholder
+      STORAGE_BUCKET: placeholder
+      STORAGE_ENDPOINT: https://placeholder.r2.example.com
+      STORAGE_REGION: placeholder
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pipx install 'copier==9.17.2'
+      - run: pnpm catalog:check identity attachment tag audit notification professional --web-stack vite
+
   smoke:
     name: "template:smoke (${{ matrix.web_stack }})"
     needs: [resolve, verify]
@@ -204,7 +248,7 @@ jobs:
 
   tag:
     name: Tag and push
-    needs: [resolve, verify, catalog, smoke, coverage]
+    needs: [resolve, verify, catalog, catalog-all, smoke, coverage]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -230,7 +274,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           MESSAGE="$(node scripts/platform/release-preflight.mjs --message "$VERSION")"
-          git tag -a "v$VERSION" "$SHA" -m "$MESSAGE"
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            test "$(git rev-list -n 1 "v$VERSION")" = "$SHA"
+            echo "tag v$VERSION already at $SHA; resuming a half-cut release"
+          else
+            git tag -a "v$VERSION" "$SHA" -m "$MESSAGE"
+          fi
           git push origin "v$VERSION"
 
       # Mesmo sha da tag do kernel: toda versão de entrada entregue por este
@@ -250,6 +299,10 @@ jobs:
           VERSION: ${{ needs.resolve.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "release v$VERSION already exists"
+            exit 0
+          fi
           node scripts/platform/release-preflight.mjs --notes "$VERSION" \
             > "$RUNNER_TEMP/release-notes.md"
           gh release create "v$VERSION" \

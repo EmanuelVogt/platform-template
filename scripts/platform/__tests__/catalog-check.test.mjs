@@ -905,7 +905,7 @@ test("runCatalogCheck fails fast when the rendered apps/web does not match --web
 
 // ACC-11 nasceu contra catalog.yml; AD-036 fundiu esse workflow em ci.yml, então
 // a matriz web_stack é verificada onde ela passou a viver.
-test("ci.yml carries web_stack: [vite, next] in both the catalog and smoke job matrices and passes it to the command (ACC-11)", () => {
+test("template-ci.yml carries web_stack: [vite, next] in both the catalog and smoke job matrices and passes it to the command (ACC-11)", () => {
   const repoRoot = path.resolve(
     path.dirname(new URL(import.meta.url).pathname),
     "..",
@@ -913,7 +913,10 @@ test("ci.yml carries web_stack: [vite, next] in both the catalog and smoke job m
     ".."
   )
   const workflow = parseYaml(
-    readFileSync(path.join(repoRoot, ".github", "workflows", "ci.yml"), "utf8")
+    readFileSync(
+      path.join(repoRoot, ".github", "workflows", "template-ci.yml"),
+      "utf8"
+    )
   )
 
   const catalogJob = workflow.jobs.catalog

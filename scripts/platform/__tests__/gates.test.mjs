@@ -19,6 +19,10 @@ const API_PACKAGE_JSON_PATH = path.join(ROOT_DIR, "apps/api/package.json")
 const LEFTHOOK_PATH = path.join(ROOT_DIR, "lefthook.yml")
 const LEFTHOOK_LOCAL_PATH = path.join(ROOT_DIR, "lefthook-local.yml")
 const CI_WORKFLOW_PATH = path.join(ROOT_DIR, ".github/workflows/ci.yml")
+const TEMPLATE_CI_PATH = path.join(
+  ROOT_DIR,
+  ".github/workflows/template-ci.yml"
+)
 const FULL_SUITE_PATH = path.join(ROOT_DIR, ".github/workflows/full-suite.yml")
 const CATALOG_WORKFLOW_PATH = path.join(
   ROOT_DIR,
@@ -195,12 +199,12 @@ test("AD-027: nenhum comando do pre-push é ligado a Docker", () => {
   assert.deepEqual(dockerBound, [])
 })
 
-test("GAT-06: full-suite.yml test-unit e test-coverage rodam após quality, e o ci.yml só o chama depois de detect", () => {
+test("GAT-06: full-suite.yml test-unit e test-coverage rodam após quality, e o ci.yml o chama sempre", () => {
   const { jobs } = readYaml(FULL_SUITE_PATH)
   const caller = readYaml(CI_WORKFLOW_PATH).jobs.suite
   assert.equal(caller.uses, "./.github/workflows/full-suite.yml")
-  assert.equal(caller.needs, "detect")
-  assert.equal(caller.if, "needs.detect.outputs.template == 'true'")
+  assert.equal(caller.needs, undefined)
+  assert.equal(caller.if, undefined)
   const testUnitRuns = jobs["test-unit"].steps
     .map((step) => step.run)
     .filter(Boolean)
@@ -220,7 +224,7 @@ test("CI-01: .github/workflows/catalog.yml não existe mais", () => {
   assert.equal(existsSync(CATALOG_WORKFLOW_PATH), false)
 })
 
-test("CI-02: turbo lint typecheck e pnpm test aparecem exatamente uma vez em full-suite.yml, e pnpm test uma vez no job unit do ci.yml", () => {
+test("CI-02: turbo lint typecheck e pnpm test aparecem exatamente uma vez em full-suite.yml, e o ci.yml não repete nenhum dos dois", () => {
   const suiteRuns = allRunSteps(readYaml(FULL_SUITE_PATH).jobs)
   const ciRuns = allRunSteps(readYaml(CI_WORKFLOW_PATH).jobs)
   assert.equal(
@@ -232,12 +236,13 @@ test("CI-02: turbo lint typecheck e pnpm test aparecem exatamente uma vez em ful
     ciRuns.filter((run) => run === "pnpm turbo lint typecheck").length,
     0
   )
-  assert.equal(ciRuns.filter((run) => run === "pnpm test").length, 1)
+  assert.equal(ciRuns.filter((run) => run === "pnpm test").length, 0)
 })
 
 test("CI-03: ci.yml e full-suite.yml pedem todos os comandos que os dois workflows originais rodavam, e nenhum a mais", () => {
   const runs = [
     ...allRunSteps(readYaml(CI_WORKFLOW_PATH).jobs),
+    ...allRunSteps(readYaml(TEMPLATE_CI_PATH).jobs),
     ...allRunSteps(readYaml(FULL_SUITE_PATH).jobs),
   ]
   const expectedCommands = [
@@ -282,7 +287,7 @@ test("CI-04: ci.yml dispara em push main/develop e pull_request, nunca em tag", 
 })
 
 test("CI-05: só o step ADV-04 carrega if de pull_request", () => {
-  const { jobs } = readYaml(CI_WORKFLOW_PATH)
+  const { jobs } = readYaml(TEMPLATE_CI_PATH)
   const allSteps = Object.values(jobs).flatMap((job) => job.steps ?? [])
   const stepsWithPrIf = allSteps.filter(
     (step) =>
@@ -293,22 +298,16 @@ test("CI-05: só o step ADV-04 carrega if de pull_request", () => {
   assert.ok(stepsWithPrIf[0].run.includes("advisory-required.mjs"))
 })
 
-test("CI-06: todo job que roda catalog:*, test:scripts ou template:smoke depende de detect e checa needs.detect.outputs.template", () => {
+test("CI-06: nenhum job do ci.yml (o que o filho recebe) roda catalog:*, test:scripts ou template:smoke", () => {
   const { jobs } = readYaml(CI_WORKFLOW_PATH)
-  const gatedCommandPattern = /catalog:|test:scripts|template:smoke/
+  const templateOnly = /catalog:|test:scripts|template:smoke/
   for (const [jobName, job] of Object.entries(jobs)) {
-    const runs = (job.steps ?? []).map((step) => step.run).filter(Boolean)
-    if (!runs.some((run) => gatedCommandPattern.test(run))) continue
-    const needsList = Array.isArray(job.needs) ? job.needs : [job.needs]
-    assert.ok(
-      needsList.includes("detect"),
-      `${jobName} deveria depender de detect`
-    )
-    assert.ok(
-      typeof job.if === "string" &&
-        job.if.includes("needs.detect.outputs.template"),
-      `${jobName} deveria checar needs.detect.outputs.template`
-    )
+    for (const step of job.steps ?? []) {
+      assert.ok(
+        !templateOnly.test(step.run ?? ""),
+        `${jobName} carrega um gate template-only para o filho`
+      )
+    }
   }
 })
 
@@ -320,7 +319,7 @@ test("detect do ci.yml roda sempre — sem if que pule algum push", () => {
 })
 
 test("gates job mantém fetch-depth: 0 no checkout (lintEntryBump precisa da tag anterior)", () => {
-  const { jobs } = readYaml(CI_WORKFLOW_PATH)
+  const { jobs } = readYaml(TEMPLATE_CI_PATH)
   const checkoutStep = jobs.gates.steps.find(
     (step) =>
       typeof step.uses === "string" && step.uses.startsWith("actions/checkout")

@@ -44,9 +44,13 @@ jobs:
           else
             echo "active=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: HEAD must be on develop
+      - name: Run from production, HEAD must be on develop
         if: steps.gate.outputs.active == 'true'
         run: |
+          if [ "$GITHUB_REF" != "refs/heads/production" ]; then
+            echo "::error::release runs from the production branch (got $GITHUB_REF); promote with pnpm release"
+            exit 1
+          fi
           git fetch origin develop
           if ! git merge-base --is-ancestor HEAD origin/develop; then
             echo "::error::HEAD is not an ancestor of origin/develop; promote with pnpm release"

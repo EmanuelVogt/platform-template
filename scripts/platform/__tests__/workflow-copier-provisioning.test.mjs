@@ -8,7 +8,7 @@ import { parse as parseYaml } from "yaml"
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.join(TESTS_DIR, "../../..")
 const WORKFLOW_PATHS = [
-  path.join(ROOT_DIR, ".github/workflows/ci.yml"),
+  path.join(ROOT_DIR, ".github/workflows/template-ci.yml"),
   path.join(ROOT_DIR, ".github/workflows/template-release.yml"),
 ]
 

@@ -57,11 +57,15 @@ function fakeExec({
   lsRemote = "",
   diffStatus = () => 0,
   showAt = () => undefined,
+  tagSha = "aaa",
+  headSha = "bbb",
 } = {}) {
   return (command, args) => {
     assert.equal(command, "git")
     const [sub] = args
     if (sub === "tag") return { status: 0, stdout: tagList }
+    if (sub === "rev-list") return { status: 0, stdout: `${tagSha}\n` }
+    if (sub === "rev-parse") return { status: 0, stdout: `${headSha}\n` }
     if (sub === "ls-remote") return { status: 0, stdout: lsRemote }
     if (sub === "diff") {
       const dir = args.at(-1)
@@ -107,6 +111,21 @@ test("runPreflight fails with ALREADY_INSTALLED when the tag already exists (dou
     })
     assert.equal(exitCode, EXIT_CODES.ALREADY_INSTALLED)
     assert.match(logs.join("\n"), /"v2\.1\.0" já existe/)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+test("runPreflight resumes (OK) when the existing tag already points at HEAD", async () => {
+  const dir = buildFixtureRepo()
+  try {
+    const exitCode = await runPreflight({
+      version: "2.1.0",
+      repoRoot: dir,
+      exec: fakeExec({ tagList: "v2.1.0\n", tagSha: "abc", headSha: "abc" }),
+      log: () => {},
+    })
+    assert.equal(exitCode, EXIT_CODES.OK)
   } finally {
     cleanup(dir)
   }

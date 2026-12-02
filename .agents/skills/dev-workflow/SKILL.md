@@ -126,14 +126,13 @@ and fails on the first failing step. Coverage runs in the release full suite, no
 Self-installs on `pnpm install` (`prepare` script). Emergency escape: `git push --no-verify`
 (the prod build still typechecks).
 
-**CI.** `.github/workflows/ci.yml` runs `unit` (`pnpm test`) on every PR and push; on push to
-`develop` it then builds both images (`:sha-<commit>`, `:staging`) and redeploys staging.
-The full suite lives in `.github/workflows/full-suite.yml`: `quality` (lint + typecheck +
-builds) / `test-unit` (api + web) / `test-coverage` (api integration + e2e, testcontainers).
-`release.yml` runs it before tagging; in the template `ci.yml` calls it. `ci.yml` also has
-`detect` (checks if `catalog/` exists) <!-- audience-contract: catalog/ — names what the CI `detect` job checks for; absent by design in a generated product -->
-and the four template-only catalog jobs (`catalog:lint`, `catalog:typecheck`, `catalog:eslint`,
-`catalog:check` matrix), inert in a generated product.
+**CI.** `.github/workflows/ci.yml` calls the full suite `.github/workflows/full-suite.yml` on
+every PR and push: `quality` (lint, typecheck, builds, contract check) / `test-unit`
+(api + web) / `test-coverage` (api integration + e2e, testcontainers). On push to `develop` it
+then builds both images (`:sha-<commit>`, `:staging`) and redeploys staging. `release.yml` runs
+the same suite before tagging, only from the `production` branch. The template-only gates
+(`catalog:*`, `test:scripts`, `template:smoke`) live in `template-ci.yml`, which a product does
+not receive.
 
 A **local commit triggers neither gate.** Run `pnpm check` before asking for review.
 

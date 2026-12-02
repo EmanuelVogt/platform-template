@@ -45,7 +45,7 @@ export const fsdConfig = tseslint.config(
         {
           default: "disallow",
           message:
-            "FSD: {{ from.type }} não pode importar {{ to.type }} daqui (camada acima ou slice irmão) — .agents/skills/frontend-architecture/SKILL.md, Golden Rules 1-2",
+            "FSD: {{ from.type }} não pode importar {{ to.type }} daqui (camada acima ou slice irmão) — .agents/skills/frontend-architecture/SKILL.md, Golden Rule 1",
           policies: [
             {
               from: fromType("app"),

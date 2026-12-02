@@ -1,19 +1,15 @@
 # Índice do catálogo
 
-Lista de entradas do catálogo disponíveis para `pnpm platform module add <name> [--variant]`.
+Entradas do catálogo disponíveis para `pnpm platform module add <name> [--variant]`.
 Cada entrada mora em `catalog/<name>[/<variant>]/` e segue o modelo descrito em
 [`docs/catalog/catalog.md`](../docs/catalog/catalog.md); o README de cada entrada segue o
 contrato fixo de seções em [`docs/platform/README-contract.md`](../docs/platform/README-contract.md).
 
 ## Entradas
 
-| Entrada | Variante | Versão | Descrição |
-| --- | --- | --- | --- |
-| identity | single-tenant | pendente | pendente — entrada chega na wave 3 (T17) |
-| attachment | — | pendente | pendente — entrada chega na wave 3 |
-| audit | — | pendente | pendente — entrada chega na wave 3 |
-| notification | — | pendente | pendente — entrada chega na wave 3 |
-| tag | — | pendente | pendente — entrada chega na wave 3 |
+`ls catalog/` lista as entradas. Nome, variante e versão estão no `module.json` de cada uma
+(`catalog/<name>[/<variant>]/module.json`) e a descrição no README da entrada; este arquivo
+não repete esses dados.
 
 ## Como adicionar uma entrada a um app filho
 

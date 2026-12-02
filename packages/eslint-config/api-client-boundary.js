@@ -1,4 +1,4 @@
-const MESSAGE = "frontend-architecture handbook, Golden Rules 4 and 13"
+const MESSAGE = "frontend-architecture handbook, Golden Rules 2 and 3"
 
 export function apiClientBoundary(sourceFiles) {
   return [

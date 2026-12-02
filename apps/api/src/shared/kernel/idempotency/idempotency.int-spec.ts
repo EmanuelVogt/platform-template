@@ -3,7 +3,10 @@ import { beforeAll, describe, expect, it } from "vitest"
 
 import { withTestDb } from "../../test/int/with-test-db"
 
-import { IdempotencyRepository } from "./idempotency.repository"
+import {
+  IdempotencyRepository,
+  STALE_IN_PROGRESS_SECONDS,
+} from "./idempotency.repository"
 import { idempotencyKeys } from "./idempotency.table"
 
 const inOneHour = (): Date => new Date(Date.now() + 3_600_000)
@@ -109,7 +112,11 @@ describe("IdempotencyRepository (integração)", () => {
     )
     await suite.db
       .update(idempotencyKeys)
-      .set({ createdAt: new Date(Date.now() - 10 * 60_000) })
+      .set({
+        createdAt: new Date(
+          Date.now() - (STALE_IN_PROGRESS_SECONDS + 60) * 1000
+        ),
+      })
       .where(eq(idempotencyKeys.key, "k-orphan"))
     const res = await suite.txm.run(() =>
       repo.tryReserve({

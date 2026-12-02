@@ -57,7 +57,7 @@ Layer direction and the sibling-slice veto are **lint errors** (`eslint-plugin-b
 `@workspace/eslint-config/fsd`): a layer imports only from layers below, a sibling slice is an
 error, imports inside the same slice are free. The one declared exception is
 `entities/*/api/*.keys.ts` — query keys are a public cross-entity surface because cache
-invalidation crosses domains (Golden Rule 4). FSD's `@x` folders do not exist here: without
+invalidation crosses domains (Golden Rule 1). FSD's `@x` folders do not exist here: without
 barrels there is nothing to re-export, every other entity-to-entity import is rejected, and a
 reference to another entity's id uses a branded type in `shared/types/`. `import-x` covers
 ordering, cycles, self-imports and duplicates; no-barrel is review. A JSDoc on an export

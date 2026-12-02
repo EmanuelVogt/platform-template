@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common"
 import { and, eq, lt, sql } from "drizzle-orm"
 
+import { HTTP_REQUEST_TIMEOUT_MS } from "../../config/http-limits"
 import { TransactionManager } from "../transactional/transaction-manager"
 
 import { idempotencyKeys, type IdempotencyRow } from "./idempotency.table"
@@ -8,8 +9,9 @@ import { idempotencyKeys, type IdempotencyRow } from "./idempotency.table"
 import type { DrizzleExecutor } from "../../infra/database/drizzle.provider"
 
 // Uma in_progress mais velha que isto é órfã (processo morto entre reserve e
-// complete): o retry a reclama em vez de esperar o TTL inteiro.
-const STALE_IN_PROGRESS_SECONDS = 300
+// complete): o retry a reclama em vez de esperar o TTL inteiro. A janela passa
+// do requestTimeout do servidor, senão um request ainda vivo seria reexecutado.
+export const STALE_IN_PROGRESS_SECONDS = HTTP_REQUEST_TIMEOUT_MS / 1000 + 300
 
 export type IdempotencyStatus = "in_progress" | "completed" | "failed"
 

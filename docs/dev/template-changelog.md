@@ -24,9 +24,9 @@ Breaking: products get a release model (issue #34). Work lands on `develop`, a p
 12. **`@platform/api-client` has no root export.** `src/index.ts` and the `.` export are gone; import by symbol subpath.
 13. **`/docs` follows `DOCS_ENABLED` only.** `shouldMountDocs` is `env.DOCS_ENABLED` in every `NODE_ENV`; dev and staging lose `/docs` unless the flag is set.
 14. **Maintenance `lockId` 9 is reserved** for `processed-events.purge` (next to `outbox-dead.purge` on 6).
-15. **Boot migrations take a `pg_advisory_lock`**, so concurrent replicas migrate one at a time.
+15. **The migration runner (`db:migrate:run`) takes a `pg_advisory_lock`**, so concurrent deploys migrate one at a time.
 16. **Compose ports bind to `127.0.0.1`.**
-17. **`outbox:replay` refuses redacted events** and throws `RedactedReplayError`.
+17. **`outbox:replay` refuses redacted events:** replaying one event id throws `RedactedReplayError`; the bulk replay skips them.
 18. **`module add --rollback` is guarded:** it refuses while dependents are installed or the entry's files were edited.
 
 ### Also in this release
@@ -67,7 +67,7 @@ Fixes for the defects products reported against v5.0.0, plus two web shell seams
 16. A product that relies on `/docs` in dev or staging sets `DOCS_ENABLED=true` there.
 17. A product with a custom maintenance job on `lockId` 9 moves it to a free id.
 18. A product whose tooling published compose ports beyond loopback must expose them explicitly in its own override.
-19. A product that replays redacted outbox events must stop; the command now refuses. A product that rolled back a module with dependents or edited files must remove those first.
+19. Re-emit a redacted event from its owning flow instead of replaying it; `outbox:replay` now refuses it. Run `module add --rollback` only after removing dependents and discarding local edits to the entry's files; it now refuses otherwise.
 
 ## v5.0.0
 

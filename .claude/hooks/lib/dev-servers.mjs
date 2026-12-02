@@ -1,5 +1,4 @@
-// Shared by kill-orphan-dev-servers.mjs (SessionEnd) and
-// no-servers-left-behind.mjs (SubagentStop): lists the dev servers alive in the
+// Shared by server-sweep.mjs (SubagentStart/SubagentStop/SessionEnd): lists the dev servers alive in the
 // checkouts of this repo and terminates them by family — the wrapper
 // (`pnpm dev`, `concurrently`) plus every watcher under it, because SIGTERM on
 // the leaf alone leaves the wrapper holding the port and it respawns. A process

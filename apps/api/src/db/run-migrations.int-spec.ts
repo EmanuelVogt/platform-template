@@ -1,8 +1,9 @@
 import { join } from "node:path"
 
+import { Client } from "pg"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { createTestPool } from "../shared/test/int/db"
+import { createTestPool, testDatabaseUrl } from "../shared/test/int/db"
 
 import { MIGRATION_LOCK_ID, runMigrations } from "./run-migrations"
 
@@ -10,22 +11,25 @@ import type { Pool } from "pg"
 
 const FOLDER = join(__dirname, "..", "..", "drizzle", "migrations")
 
+const LOCK_CONFIG = { connectionString: testDatabaseUrl() }
+
 describe("runMigrations (integração)", () => {
   let pool: Pool
 
   beforeAll(() => {
-    pool = createTestPool()
+    pool = createTestPool({ max: 1 })
   })
 
   afterAll(async () => {
     await pool.end()
   })
 
-  it("espera o advisory lock de outra sessão antes de migrar", async () => {
-    const holder = await pool.connect()
+  it("espera o advisory lock de outra sessão antes de migrar, com pool de 1 conexão", async () => {
+    const holder = new Client(LOCK_CONFIG)
+    await holder.connect()
     await holder.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK_ID])
     let done = false
-    const run = runMigrations(pool, FOLDER).then(() => {
+    const run = runMigrations(pool, FOLDER, LOCK_CONFIG).then(() => {
       done = true
     })
     await vi.waitFor(async () => {
@@ -36,7 +40,7 @@ describe("runMigrations (integração)", () => {
     })
     expect(done).toBe(false)
     await holder.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID])
-    holder.release()
+    await holder.end()
     await run
     expect(done).toBe(true)
   })

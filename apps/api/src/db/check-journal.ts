@@ -170,6 +170,17 @@ export function checkTagRanges(
   }
 }
 
+// A faixa só vale para o que entra agora: migration já na base pode estar
+// aplicada e nunca é renomeada — inclusive a de entrada adotada (`module adopt`
+// grava `migrations: []` no lock) ou a de produto com número antigo.
+export function entriesAddedSince(
+  entries: readonly JournalEntry[],
+  base: readonly JournalEntry[]
+): JournalEntry[] {
+  const baseTags = new Set(base.map((entry) => entry.tag))
+  return entries.filter((entry) => !baseTags.has(entry.tag))
+}
+
 function checkFilePairing(entries: JournalEntry[], problems: string[]): void {
   const tags = new Set(entries.map((entry) => entry.tag))
   for (const entry of entries) {
@@ -305,13 +316,6 @@ function main(): void {
 
   checkFilePairing(entries, problems)
   checkWhenOrdering(entries, problems)
-  checkTagRanges(
-    entries,
-    readLockMigrationTags(
-      existsSync(LOCK_PATH) ? readFileSync(LOCK_PATH, "utf8") : null
-    ),
-    problems
-  )
 
   const base = readBaseEntries()
   if (base === null) {
@@ -320,6 +324,13 @@ function main(): void {
     )
   } else {
     checkAgainstBase(entries, base, problems, warnings)
+    checkTagRanges(
+      entriesAddedSince(entries, base),
+      readLockMigrationTags(
+        existsSync(LOCK_PATH) ? readFileSync(LOCK_PATH, "utf8") : null
+      ),
+      problems
+    )
   }
 
   for (const warning of warnings) {

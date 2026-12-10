@@ -7,6 +7,7 @@ import {
   checkAgainstBase,
   checkTagRanges,
   checkWhenOrdering,
+  entriesAddedSince,
   parseJournal,
   readLockMigrationTags,
   resolveBaseRef,
@@ -280,5 +281,19 @@ describe("check-journal — faixa das tags", () => {
     const problems: string[] = []
     checkTagRanges(branchJournal(), new Set(), problems)
     expect(problems).toEqual([])
+  })
+
+  it("só as entradas novas contra a base entram na regra — histórico já aplicado não é renomeado", () => {
+    const base = [entry(0, "0000_kernel_baseline"), entry(1, "0005_legacy")]
+    const head = [...base, entry(2, "0006_accounts"), entry(3, "1000_billing")]
+
+    expect(entriesAddedSince(head, base).map((e) => e.tag)).toEqual([
+      "0006_accounts",
+      "1000_billing",
+    ])
+    const problems: string[] = []
+    checkTagRanges(entriesAddedSince(head, base), new Set(), problems)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain("0006_accounts")
   })
 })

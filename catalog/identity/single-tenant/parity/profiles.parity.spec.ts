@@ -1,15 +1,21 @@
 import { getTableColumns } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 
+import { BASE_ACCESS_PROFILES } from "../domain/access/access-profile.types"
+import { PRODUCT_ACCESS_PROFILES } from "../domain/access/product-access-profiles"
 import { accessProfile, users } from "../infrastructure/tables/user.table"
 
 describe("paridade dos perfis de acesso do identity", () => {
   it("mantém os perfis base como enum do banco, sem o literal profissional (AD-002, AD-004, AD-035)", () => {
     expect(accessProfile.enumName).toBe("access_profile")
     expect(accessProfile.schema).toBe("identity")
-    // Encolher este literal é o re-snapshot do corte do agregado (AD-035), não
-    // uma regressão: quem quer `professional` de volta usa o slot de produto.
-    expect([...accessProfile.enumValues]).toEqual(["master", "admin"])
+    // O enum é o conjunto base mais o slot de produto, então a asserção vale
+    // com o slot vazio e preenchido. Encolher o conjunto base é o re-snapshot
+    // do corte do agregado (AD-035), não uma regressão.
+    expect([...accessProfile.enumValues]).toEqual(
+      [...BASE_ACCESS_PROFILES, ...PRODUCT_ACCESS_PROFILES].map((p) => p.key)
+    )
+    expect(BASE_ACCESS_PROFILES.map((p) => p.key)).toEqual(["master", "admin"])
   })
 
   it("liga o perfil do usuário ao enum, com admin como padrão", () => {

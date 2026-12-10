@@ -4,6 +4,12 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [4.0.1]
+
+### Fixed
+
+- `__parity__/profiles.parity.spec.ts` and `__e2e__/access-catalog.e2e-spec.ts` no longer pin the exact `master|admin` set: they assert the enum and the `GET /v1/access-catalog` profiles against `BASE_ACCESS_PROFILES` plus `PRODUCT_ACCESS_PROFILES` (base label and `assignable` stay strict), so a filled product slot no longer turns the entry's own specs red. Tests only, no behavior change. Advisory: ADV-20261210-01.
+
 ## [4.0.0]
 
 ### Breaking

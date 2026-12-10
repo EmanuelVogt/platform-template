@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest"
 
 import {
   checkAgainstBase,
+  checkTagRanges,
   checkWhenOrdering,
   parseJournal,
+  readLockMigrationTags,
   resolveBaseRef,
 } from "./check-journal"
 
@@ -205,5 +207,78 @@ describe("resolveBaseRef", () => {
 
   it("nada encontrado cai em origin/main", () => {
     expect(resolveBaseRef(gitWith([]), {})).toBe("origin/main")
+  })
+})
+
+describe("check-journal — faixa das tags", () => {
+  const entry = (idx: number, tag: string): JournalEntry => ({
+    idx,
+    when: 1_000 + idx,
+    tag,
+  })
+  const LOCK = JSON.stringify({
+    modules: {
+      identity: {
+        migrations: ["0002_identity_baseline.sql", "0003_identity_hook.sql"],
+      },
+      tag: { migrations: [] },
+      audit: {},
+    },
+  })
+
+  function problemsOf(tags: string[], lockRaw: string | null): string[] {
+    const problems: string[] = []
+    checkTagRanges(
+      tags.map((tag, idx) => entry(idx, tag)),
+      readLockMigrationTags(lockRaw),
+      problems
+    )
+    return problems
+  }
+
+  it("sem lock (o template) passam só kernel e produto >= 1000", () => {
+    expect(
+      problemsOf(
+        ["0000_kernel_baseline", "0001_kernel_x", "1000_accounts"],
+        null
+      )
+    ).toEqual([])
+  })
+
+  it("tag de produto com o índice do journal falha e nomeia o conserto", () => {
+    const problems = problemsOf(["0000_kernel_baseline", "0002_accounts"], null)
+
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain("0002_accounts: tag fora das faixas")
+    expect(problems[0]).toContain("db:generate:product")
+  })
+
+  it("tag de entrada de catálogo registrada no lock passa", () => {
+    expect(
+      problemsOf(
+        [
+          "0000_kernel_baseline",
+          "0002_identity_baseline",
+          "0003_identity_hook",
+        ],
+        LOCK
+      )
+    ).toEqual([])
+  })
+
+  it("com lock, tag abaixo de 1000 fora do lock continua falhando", () => {
+    expect(
+      problemsOf(["0000_kernel_baseline", "0004_accounts"], LOCK)
+    ).toHaveLength(1)
+  })
+
+  it("tag sem número falha", () => {
+    expect(problemsOf(["accounts"], null)).toHaveLength(1)
+  })
+
+  it("o journal do template passa na regra", () => {
+    const problems: string[] = []
+    checkTagRanges(branchJournal(), new Set(), problems)
+    expect(problems).toEqual([])
   })
 })

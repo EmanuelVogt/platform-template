@@ -345,3 +345,90 @@ test("rollback remove exatamente os files[] do lock, o bloco de env e as linhas 
   assert.doesNotMatch(readFileSync(envPath, "utf8"), /# alpha/)
   assert.match(readFileSync(envExamplePath, "utf8"), /DB_URL=x/)
 })
+
+test("writeEnv semeia um .env ausente com o .env.example e acrescenta o bloco do módulo sem duplicar chaves", () => {
+  const child = makeChild()
+  const envExamplePath = path.join(child, "apps/api/.env.example")
+  const envPath = path.join(child, "apps/api/.env")
+  mkdirSync(path.dirname(envExamplePath), { recursive: true })
+  writeFileSync(
+    envExamplePath,
+    "NODE_ENV=development\nDATABASE_URL=postgres://localhost/app\n",
+    "utf8"
+  )
+  const envVars = [
+    { name: "IDENTITY_SESSION_TTL_SECONDS", example: "86400", required: false },
+  ]
+
+  writeEnv({ envExamplePath, envPath, moduleName: "identity", envVars })
+
+  const lines = readFileSync(envPath, "utf8").split("\n").filter(Boolean)
+  assert.deepEqual(lines, [
+    "NODE_ENV=development",
+    "DATABASE_URL=postgres://localhost/app",
+    "# identity",
+    "IDENTITY_SESSION_TTL_SECONDS=86400",
+  ])
+})
+
+test("writeEnv sem .env nem .env.example cria o .env só com o bloco do módulo", () => {
+  const child = makeChild()
+  const envPath = path.join(child, ".env")
+
+  writeEnv({
+    envExamplePath: path.join(child, ".env.example"),
+    envPath,
+    moduleName: "identity",
+    envVars: [{ name: "IDENTITY_X", example: "1", required: false }],
+  })
+
+  assert.equal(readFileSync(envPath, "utf8"), "# identity\nIDENTITY_X=1\n")
+})
+
+test("writeEnv com .env existente não o semeia: só acrescenta as chaves ausentes", () => {
+  const child = makeChild()
+  const envExamplePath = path.join(child, ".env.example")
+  const envPath = path.join(child, ".env")
+  writeFileSync(
+    envExamplePath,
+    "NODE_ENV=development\nEXAMPLE_ONLY=1\n",
+    "utf8"
+  )
+  writeFileSync(envPath, "NODE_ENV=test\n", "utf8")
+
+  writeEnv({
+    envExamplePath,
+    envPath,
+    moduleName: "identity",
+    envVars: [{ name: "IDENTITY_X", example: "1", required: false }],
+  })
+
+  assert.equal(
+    readFileSync(envPath, "utf8"),
+    "NODE_ENV=test\n\n# identity\nIDENTITY_X=1\n"
+  )
+})
+
+test("rollback de um .env criado pelo instalador remove o bloco do módulo e mantém as chaves do kernel", () => {
+  const child = makeChild()
+  const lockPath = path.join(child, "platform.lock.json")
+  const envExamplePath = path.join(child, ".env.example")
+  const envPath = path.join(child, ".env")
+  writeFileSync(envExamplePath, "NODE_ENV=development\n", "utf8")
+  writeEnv({
+    envExamplePath,
+    envPath,
+    moduleName: "identity",
+    envVars: [{ name: "IDENTITY_X", example: "1", required: false }],
+  })
+  writeFileSync(
+    lockPath,
+    JSON.stringify({ modules: { identity: { files: [] } } }),
+    "utf8"
+  )
+
+  rollback({ lockPath, name: "identity", envExamplePath, envPath })
+
+  assert.equal(readFileSync(envPath, "utf8"), "NODE_ENV=development\n")
+  assert.equal(readFileSync(envExamplePath, "utf8"), "NODE_ENV=development\n")
+})

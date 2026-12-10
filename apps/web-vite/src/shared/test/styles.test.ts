@@ -34,12 +34,8 @@ function unlayeredSelectors(source: string): string[] {
 }
 
 describe("app stylesheet", () => {
-  it("has no unlayered universal-selector rule (it would beat every Tailwind utility)", () => {
-    const universal = unlayeredSelectors(css).filter((selector) =>
-      selector.includes("*")
-    )
-
-    expect(universal).toEqual([])
+  it("has no element rule outside an @layer (it would beat every Tailwind utility, e.g. `hidden` on an svg)", () => {
+    expect(unlayeredSelectors(css)).toEqual([])
   })
 
   it("keeps every @source pointing at an existing path", () => {

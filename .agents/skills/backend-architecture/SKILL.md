@@ -117,7 +117,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   owners → both names); once applied it is never renamed or rewritten. `db:check:journal` (first pre-push step) checks
   journal ↔ SQL pairing, increasing `when` and a new migration against origin's default branch — one born in the past is silently
   skipped forever. `module add` generates an entry's migrations inside the product. A product's own migrations come from
-  `pnpm --filter api db:generate:product <name>` (numbered `1000+`; the journal check rejects any other range).
+  `pnpm --filter api db:generate:product <name>` (numbered `1000+`; the journal check rejects any other range for a new migration).
 
 ## Communication and asynchronous work
 

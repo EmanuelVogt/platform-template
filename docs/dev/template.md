@@ -121,7 +121,7 @@ module. A product that needs the login back:
   `pnpm --filter api db:generate:product <name>` (not bare `db:generate`, which names the file
   by journal index, e.g. `0005_x.sql`): it runs `drizzle-kit generate`, then renames the new
   `.sql` and its journal `tag` to the next free `1000+` number, leaving `idx`, `when` and the
-  snapshots as drizzle-kit wrote them. `pnpm --filter api db:check:journal` enforces the range:
+  snapshots as drizzle-kit wrote them. `pnpm --filter api db:check:journal` enforces the range on every migration not yet on origin's default branch (history already there is never renamed):
   every tag must be a kernel tag (`NNNN_kernel_<slug>`), a catalog-entry migration recorded in
   `.platform-modules.lock` (`modules.<entry>.migrations`), or a product tag numbered `>= 1000`.
 - Single journal (`apps/api/drizzle/migrations/meta/_journal.json`) — after a

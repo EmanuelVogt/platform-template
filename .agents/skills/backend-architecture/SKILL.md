@@ -62,7 +62,9 @@ are the other module's `api/facades/`, `api/events/` and `*.module.ts`. **The ta
 `module-boundaries.spec.ts` resolves every production import and fails any other crossing. It also keeps the
 kernel/product split — **RULE A**: `shared/**` never imports `modules/**`, type imports included; **RULE C**: no
 catalog-entry vocabulary (a closed token list) survives in the template shell (`shared/**`, `app.module.ts`,
-`db/schema.ts`, the web `app/` and `shared/`), in code, comment or string. The kernel learns about the product only by
+`db/schema.ts`, the platform-owned web paths: `app/`/`_app/` minus the product slots, `shared/{config,lib,store,test}`
+and the template-shipped `home`/`error`/`not-found` pages — never the product's `pages/`, `shared/ui` or
+`product-routes.tsx`), in code, comment or string. The kernel learns about the product only by
 a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or the request context's extension bag.
 
 ## HTTP edge
@@ -114,7 +116,8 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   `NNNN_<module>_<slug>.sql` plus a journal entry whose `when` exceeds every existing one; it touches one schema (two
   owners → both names); once applied it is never renamed or rewritten. `db:check:journal` (first pre-push step) checks
   journal ↔ SQL pairing, increasing `when` and a new migration against origin's default branch — one born in the past is silently
-  skipped forever. `module add` generates an entry's migrations inside the product.
+  skipped forever. `module add` generates an entry's migrations inside the product. A product's own migrations come from
+  `pnpm --filter api db:generate:product <name>` (numbered `1000+`; the journal check rejects any other range for a new migration).
 
 ## Communication and asynchronous work
 

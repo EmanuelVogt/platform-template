@@ -37,6 +37,14 @@ const PLATFORM_PREFIXES = [
 const PLATFORM_FILES = new Set([
   "AGENTS.md",
   "apps/api/Dockerfile",
+  // Arquivos do kernel em apps/api/src/db: a pasta inteira não entra, porque o
+  // `schema.ts` dela é do produto.
+  "apps/api/drizzle.config.ts",
+  "apps/api/src/db/check-journal.ts",
+  "apps/api/src/db/check-journal.spec.ts",
+  "apps/api/src/db/generate-product.ts",
+  "apps/api/src/db/generate-product.spec.ts",
+  "apps/api/src/db/migration-ranges.ts",
   "apps/web/Dockerfile",
   "docker-compose.yml",
   "turbo.json",

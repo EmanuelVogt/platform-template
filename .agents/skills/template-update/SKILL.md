@@ -127,7 +127,7 @@ platform files**.
   regenerate (`pnpm install`, `pnpm contract`).
 - **Migrations** → a kernel `0000_`/`0001_` that "was born in the past" of the product's
   journal is re-stamped (`docs/dev/template.md` § Migrations); product migrations keep
-  `1000_`.
+  `1000_` (`pnpm --filter api db:generate:product <name>`).
 - **`AGENTS.md`/`CLAUDE.md`** → template side; `CLAUDE.md` stays the symlink.
 
 ## Report

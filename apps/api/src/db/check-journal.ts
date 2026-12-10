@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
+
+import { PRODUCT_MIGRATION_MIN } from "./migration-ranges"
 
 // O migrator só aplica entrada cujo `when` seja maior que o maior `created_at`
 // já registrado no banco. Migration que entra na base com `when` retroativo
@@ -50,6 +52,9 @@ const BASE_REF = resolveBaseRef(runGit, process.env)
 const JOURNAL_REPO_PATH = "apps/api/drizzle/migrations/meta/_journal.json"
 const MIGRATIONS_DIR = join(process.cwd(), "drizzle", "migrations")
 const JOURNAL_PATH = join(MIGRATIONS_DIR, "meta", "_journal.json")
+// Lock do produto, na raiz do monorepo (cwd = apps/api). O template em si não
+// tem lock: nele só passam tag do kernel e tag de produto.
+const LOCK_PATH = resolve(process.cwd(), "..", "..", ".platform-modules.lock")
 
 // Passo entre `when` consecutivos, seguindo o padrão das entradas recentes.
 const WHEN_STEP = 10_000_000
@@ -115,6 +120,65 @@ function readBaseEntries(): JournalEntry[] | null {
   } catch {
     return null
   }
+}
+
+const KERNEL_TAG_RE = /^\d{4}_kernel_/
+const TAG_NUMBER_RE = /^(\d+)_/
+
+// Migrations de entrada de catálogo que o `module add` registrou no lock
+// (`modules.<entry>.migrations`, nomes de arquivo `.sql`), como tags.
+export function readLockMigrationTags(raw: string | null): Set<string> {
+  const tags = new Set<string>()
+  if (raw === null) return tags
+  const data: unknown = JSON.parse(raw)
+  const modules =
+    typeof data === "object" && data !== null
+      ? (data as Record<string, unknown>).modules
+      : undefined
+  if (typeof modules !== "object" || modules === null) return tags
+  for (const entry of Object.values(modules)) {
+    const migrations =
+      typeof entry === "object" && entry !== null
+        ? (entry as Record<string, unknown>).migrations
+        : undefined
+    if (!Array.isArray(migrations)) continue
+    for (const file of migrations) {
+      if (typeof file === "string") tags.add(file.replace(/\.sql$/, ""))
+    }
+  }
+  return tags
+}
+
+// Toda tag é do kernel (`NNNN_kernel_<slug>`), de entrada de catálogo (gravada no
+// lock) ou de produto com número >= 1000. `drizzle-kit generate` nomeia pelo
+// índice do journal (`0005_x`), então migration de produto gerada sem
+// `db:generate:product` cai aqui.
+export function checkTagRanges(
+  entries: readonly JournalEntry[],
+  lockTags: ReadonlySet<string>,
+  problems: string[]
+): void {
+  for (const entry of entries) {
+    if (KERNEL_TAG_RE.test(entry.tag) || lockTags.has(entry.tag)) continue
+    const number = Number(TAG_NUMBER_RE.exec(entry.tag)?.[1])
+    if (number >= PRODUCT_MIGRATION_MIN) continue
+    problems.push(
+      `${entry.tag}: tag fora das faixas — migration de produto precisa de número >= ${PRODUCT_MIGRATION_MIN}, ` +
+        `e as do kernel (NNNN_kernel_*) e de entrada de catálogo (.platform-modules.lock) são as únicas abaixo disso. ` +
+        `Renomeie o .sql e o tag do journal, ou gere com \`pnpm --filter api db:generate:product <nome>\``
+    )
+  }
+}
+
+// A faixa só vale para o que entra agora: migration já na base pode estar
+// aplicada e nunca é renomeada — inclusive a de entrada adotada (`module adopt`
+// grava `migrations: []` no lock) ou a de produto com número antigo.
+export function entriesAddedSince(
+  entries: readonly JournalEntry[],
+  base: readonly JournalEntry[]
+): JournalEntry[] {
+  const baseTags = new Set(base.map((entry) => entry.tag))
+  return entries.filter((entry) => !baseTags.has(entry.tag))
 }
 
 function checkFilePairing(entries: JournalEntry[], problems: string[]): void {
@@ -260,6 +324,13 @@ function main(): void {
     )
   } else {
     checkAgainstBase(entries, base, problems, warnings)
+    checkTagRanges(
+      entriesAddedSince(entries, base),
+      readLockMigrationTags(
+        existsSync(LOCK_PATH) ? readFileSync(LOCK_PATH, "utf8") : null
+      ),
+      problems
+    )
   }
 
   for (const warning of warnings) {

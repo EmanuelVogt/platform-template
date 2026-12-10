@@ -9,6 +9,7 @@
     "start": "node dist/main",
     "start:prod": "node dist/main",
     "db:generate": "drizzle-kit generate",
+    "db:generate:product": "ts-node src/db/generate-product.ts",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",

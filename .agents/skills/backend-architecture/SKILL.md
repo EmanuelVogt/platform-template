@@ -62,7 +62,9 @@ are the other module's `api/facades/`, `api/events/` and `*.module.ts`. **The ta
 `module-boundaries.spec.ts` resolves every production import and fails any other crossing. It also keeps the
 kernel/product split — **RULE A**: `shared/**` never imports `modules/**`, type imports included; **RULE C**: no
 catalog-entry vocabulary (a closed token list) survives in the template shell (`shared/**`, `app.module.ts`,
-`db/schema.ts`, the web `app/` and `shared/`), in code, comment or string. The kernel learns about the product only by
+`db/schema.ts`, the platform-owned web paths: `app/`/`_app/` minus the product slots, `shared/{config,lib,store,test}`
+and the template-shipped `home`/`error`/`not-found` pages — never the product's `pages/`, `shared/ui` or
+`product-routes.tsx`), in code, comment or string. The kernel learns about the product only by
 a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or the request context's extension bag.
 
 ## HTTP edge

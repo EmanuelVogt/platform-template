@@ -1,7 +1,10 @@
 import { QueryClient } from "@tanstack/react-query"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { createAppRouter, router } from "./router"
+
+// O slot de rotas é do produto: estes testes afirmam só a árvore do kernel.
+vi.mock("./product-routes", () => ({ productRoutes: [] }))
 
 function makeClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -9,17 +12,15 @@ function makeClient() {
 
 describe("routeTree", () => {
   it("registra a raiz, o layout da área logada e o início — sem login", () => {
-    expect(Object.keys(router.routesById)).toEqual(
-      expect.arrayContaining([
-        "/",
-        "/authenticated",
-        "/authenticated/inicio",
-        "__root__",
-      ])
-    )
+    expect(Object.keys(router.routesById).sort()).toEqual([
+      "/",
+      "/authenticated",
+      "/authenticated/inicio",
+      "__root__",
+    ])
   })
 
-  it("toda rota da árvore declara staticData.access — inclusive as do produto", () => {
+  it("toda rota da árvore declara staticData.access — todas as do kernel", () => {
     const kinds = Object.values(router.routesById).map(
       (route) => route.options.staticData.access.kind
     )

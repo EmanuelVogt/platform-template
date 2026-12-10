@@ -1,5 +1,15 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
-import { dirname, resolve, sep } from "node:path"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve, sep } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
@@ -641,20 +651,87 @@ function webShellRoots(): string[] {
   ).filter((dir) => existsSync(dir))
 }
 
+// Só o que a tabela de ownership de docs/dev/template.md chama de plataforma.
+// `pages/`, `_pages/`, `shared/ui` e `app/<rota>` inteiros são do produto: a
+// regra é a mesma no template e num produto gerado, sem detectar onde roda, e
+// uma página de produto que cite `identity` não reprova a suíte da api (#49).
+//
 // `app/` é a camada FSD na Vite shell; no Next `app/` é reservado pelo
-// framework e a camada vira `_app/` com um re-export em `app/` — a varredura
-// soma as duas, e `kernelSurfaceFiles()` já ignora a que não existir.
-function webShellSurfaceRoots(): string[] {
-  return webShellRoots().flatMap((shellRoot) => {
-    const srcDir = resolve(shellRoot, "src")
-    return [
-      resolve(srcDir, "app"),
-      resolve(srcDir, "_app"),
-      resolve(srcDir, "shared"),
-      resolve(srcDir, "pages"),
-    ]
-  })
+// framework e a camada vira `_app/` — as duas entram, e a que não existir some
+// na varredura.
+const WEB_PLATFORM_DIRS = [
+  "src/app",
+  "src/_app",
+  "src/shared/config",
+  "src/shared/lib",
+  "src/shared/store",
+  "src/shared/test",
+  "src/pages/error",
+  "src/pages/home",
+  "src/pages/not-found",
+  "src/_pages/error",
+  "src/_pages/home",
+  "src/_pages/not-found",
+] as const
+
+// Arquivos que o template entrega na raiz `app/` do Next (a rota do produto é
+// `app/<rota>/page.tsx`, que fica de fora).
+const WEB_PLATFORM_FILES = [
+  "app/error.tsx",
+  "app/inicio/page.tsx",
+  "app/layout.tsx",
+  "app/not-found.tsx",
+  "app/page.tsx",
+] as const
+
+// Slots do produto dentro das árvores da plataforma: nascem como no-op e o
+// produto os edita.
+const WEB_PRODUCT_SLOTS = [
+  "src/app/router/product-routes.tsx",
+  "src/_app/layout/product-shell.tsx",
+  "src/_app/product/register.ts",
+] as const
+
+type WebSurface = { roots: string[]; excluded: string[] }
+
+function webShellSurface(shellRoot: string): WebSurface {
+  return {
+    roots: [...WEB_PLATFORM_DIRS, ...WEB_PLATFORM_FILES].map((rel) =>
+      resolve(shellRoot, rel)
+    ),
+    excluded: WEB_PRODUCT_SLOTS.map((rel) => resolve(shellRoot, rel)),
+  }
 }
+
+function collectSurfaceFiles(
+  roots: readonly string[],
+  excluded: ReadonlySet<string>
+): string[] {
+  const files: string[] = []
+  for (const root of roots) {
+    if (!existsSync(root)) continue
+    if (statSync(root).isFile()) {
+      if (!excluded.has(root)) files.push(root)
+      continue
+    }
+    for (const entry of readdirSync(root, {
+      recursive: true,
+      encoding: "utf8",
+    })) {
+      const abs = resolve(root, entry)
+      if (excluded.has(abs)) continue
+      if (isScannedFile(abs) && statSync(abs).isFile()) files.push(abs)
+    }
+  }
+  return files
+}
+
+function webShellSurfaceFiles(shellRoot: string): string[] {
+  const { roots, excluded } = webShellSurface(shellRoot)
+  return collectSurfaceFiles(roots, new Set(excluded))
+}
+
+const WEB_SURFACES = webShellRoots().map(webShellSurface)
 
 const KERNEL_SURFACE: readonly string[] = [
   SHARED_DIR,
@@ -663,8 +740,12 @@ const KERNEL_SURFACE: readonly string[] = [
   resolve(SRC_DIR, "openapi"),
   resolve(SRC_DIR, "docs"),
   resolve(SRC_DIR, "..", "test"),
-  ...webShellSurfaceRoots(),
+  ...WEB_SURFACES.flatMap((surface) => surface.roots),
 ]
+
+const KERNEL_SURFACE_EXCLUDED: ReadonlySet<string> = new Set(
+  WEB_SURFACES.flatMap((surface) => surface.excluded)
+)
 
 // Um nome de módulo sobrevive em dois lugares deliberados. (1) A fixture de
 // teste: existe para simular a entrada que não está instalada. (2) O harness
@@ -683,22 +764,15 @@ function isScannedFile(path: string): boolean {
 }
 
 function kernelSurfaceFiles(): string[] {
-  const files: string[] = []
-  for (const root of KERNEL_SURFACE) {
-    if (!existsSync(root)) continue
-    if (statSync(root).isFile()) {
-      files.push(root)
-      continue
-    }
-    for (const entry of readdirSync(root, {
-      recursive: true,
-      encoding: "utf8",
-    })) {
-      const abs = resolve(root, entry)
-      if (isScannedFile(abs) && statSync(abs).isFile()) files.push(abs)
-    }
+  return collectSurfaceFiles(KERNEL_SURFACE, KERNEL_SURFACE_EXCLUDED)
+}
+
+function surfaceOffenses(shellRoot: string): string[] {
+  const offenses: string[] = []
+  for (const abs of webShellSurfaceFiles(shellRoot)) {
+    offenses.push(...tokenOffensesIn(abs, readFileSync(abs, "utf8")))
   }
-  return files
+  return offenses
 }
 
 function tokenOffensesIn(rel: string, source: string): string[] {
@@ -752,10 +826,91 @@ describe("module-boundaries — RULE C: o vocabulário do kernel não conhece m�
     expect(KERNEL_SURFACE).toContain(resolve(SRC_DIR, "..", "test"))
   })
 
-  it("KERNEL_SURFACE inclui src/pages de cada casca web (BRAND-07)", () => {
+  it("KERNEL_SURFACE inclui só as páginas que o template entrega, nunca src/pages inteiro (#49)", () => {
     for (const root of webShellRoots()) {
-      expect(KERNEL_SURFACE).toContain(resolve(root, "src", "pages"))
+      expect(KERNEL_SURFACE).not.toContain(resolve(root, "src", "pages"))
+      expect(KERNEL_SURFACE).not.toContain(resolve(root, "src", "_pages"))
+      expect(KERNEL_SURFACE).not.toContain(resolve(root, "src", "shared"))
+      expect(KERNEL_SURFACE).toContain(resolve(root, "src", "shared", "lib"))
     }
+  })
+
+  describe("superfície web do produto fica de fora (#49)", () => {
+    function withShell(
+      layout: Record<string, string>,
+      check: (shellRoot: string) => void
+    ): void {
+      const shellRoot = mkdtempSync(join(tmpdir(), "web-surface-"))
+      try {
+        for (const [rel, content] of Object.entries(layout)) {
+          const abs = resolve(shellRoot, rel)
+          mkdirSync(dirname(abs), { recursive: true })
+          writeFileSync(abs, content)
+        }
+        check(shellRoot)
+      } finally {
+        rmSync(shellRoot, { recursive: true, force: true })
+      }
+    }
+
+    function scannedRel(shellRoot: string): string[] {
+      return webShellSurfaceFiles(shellRoot)
+        .map((abs) => toPosix(abs).slice(toPosix(shellRoot).length + 1))
+        .sort()
+    }
+
+    it("página de produto e product-routes.tsx com `identity` não entram; arquivo do kernel em app/ entra", () => {
+      withShell(
+        {
+          "src/app/router/shell.tsx": "export const shell = 1\n",
+          "src/app/router/product-routes.tsx": "import '@/entities/identity'\n",
+          "src/pages/checkout/ui/checkout-page.tsx":
+            "import '@/entities/identity'\n",
+          "src/pages/home/ui/home-page.tsx": "export const home = 1\n",
+          "src/shared/ui/button.tsx": "// identity\n",
+          "src/shared/lib/problem-details.ts": "export const p = 1\n",
+        },
+        (shellRoot) => {
+          expect(scannedRel(shellRoot)).toEqual([
+            "src/app/router/shell.tsx",
+            "src/pages/home/ui/home-page.tsx",
+            "src/shared/lib/problem-details.ts",
+          ])
+        }
+      )
+    })
+
+    it("um token no kernel de app/ continua sendo ofensa", () => {
+      withShell(
+        { "src/app/router/shell.tsx": "import '@/entities/identity'\n" },
+        (shellRoot) => {
+          const offenses = surfaceOffenses(shellRoot)
+          expect(offenses).toHaveLength(1)
+        }
+      )
+    })
+
+    it("Next: slots do produto e rotas app/<rota> ficam de fora, o resto do _app e app/ do template entra", () => {
+      withShell(
+        {
+          "src/_app/layout/product-shell.tsx": "// identity\n",
+          "src/_app/product/register.ts": "// identity\n",
+          "src/_app/product/seams.tsx": "export const s = 1\n",
+          "src/_app/layout/root-layout.tsx": "export const r = 1\n",
+          "src/_pages/billing/ui/billing-page.tsx": "// identity\n",
+          "src/shared/ui/card.tsx": "// identity\n",
+          "app/layout.tsx": "export const l = 1\n",
+          "app/billing/page.tsx": "// identity\n",
+        },
+        (shellRoot) => {
+          expect(scannedRel(shellRoot)).toEqual([
+            "app/layout.tsx",
+            "src/_app/layout/root-layout.tsx",
+            "src/_app/product/seams.tsx",
+          ])
+        }
+      )
+    })
   })
 
   it("a varredura alcança de fato apps/api/test e apps/api/src/openapi", () => {

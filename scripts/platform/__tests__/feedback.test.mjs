@@ -464,6 +464,14 @@ test("classifyPath espelha a tabela de ownership", () => {
   const lock = new Set(["tag"])
   assert.equal(classifyPath("apps/api/src/shared/tx/tx.ts", lock).ok, true)
   assert.equal(classifyPath("docs/arch/back.md", lock).ok, true)
+  for (const kernelDbFile of [
+    "apps/api/src/db/check-journal.ts",
+    "apps/api/src/db/generate-product.ts",
+    "apps/api/drizzle.config.ts",
+  ]) {
+    assert.equal(classifyPath(kernelDbFile, lock).ok, true, kernelDbFile)
+  }
+  assert.equal(classifyPath("apps/api/src/db/schema.ts", lock).ok, false)
   assert.equal(
     classifyPath(".agents/skills/backend-architecture/SKILL.md", lock).ok,
     true

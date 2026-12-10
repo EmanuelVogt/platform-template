@@ -18,7 +18,7 @@ import path from "node:path"
 // A long-lived process of this stack: it holds a port or a watcher and only
 // stops when someone kills it. One-shot commands (`vite build`, `vitest run`)
 // stay out — they end on their own.
-const SERVER_PATTERNS = [
+export const SERVER_PATTERNS = [
   /vite\/bin\/vite\.js(?!\s+\S*build)/,
   /-n\s+vite,types/,
   /@nestjs\/cli\/bin\/nest\.js\s+start/,
@@ -28,7 +28,9 @@ const SERVER_PATTERNS = [
   /\btsx\s+watch\b/,
   /\bts-node-dev\b/,
   /\btsc\b[^|]*--watch\b/,
-  /\bvitest\b(?![^|]*\brun\b)/,
+  // the executable token (`vitest`, `.../vitest.mjs`), never a word inside a file name
+  // such as `--config vitest.integration.mts`
+  /(?<![\w.@-])vitest(?:\.m?js)?(?=\s|$)(?![^|]*\brun\b)/,
   /\bjest\b[^|]*--watch\b/,
   /drizzle-kit\s+studio\b/,
   /\bnode\s+dist\/main\b/,

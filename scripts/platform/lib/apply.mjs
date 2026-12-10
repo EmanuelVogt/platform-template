@@ -82,9 +82,19 @@ function appendEnvMissingKeys(filePath, moduleName, envVars) {
   appendLines(filePath, lines)
 }
 
+// Um `.env` ausente (worktree novo) nasce como cópia do `.env.example`: só com as chaves do
+// módulo, o passo seguinte (contrato) falha na validação de env do kernel. Sem
+// `.env.example` também, o comportamento anterior vale: o arquivo nasce só com o bloco do módulo.
+function seedEnvFromExample(envPath, envExamplePath) {
+  if (existsSync(envPath) || !existsSync(envExamplePath)) return
+  mkdirSync(path.dirname(envPath), { recursive: true })
+  writeFileSync(envPath, readFileSync(envExamplePath, "utf8"), "utf8")
+}
+
 export function writeEnv({ envExamplePath, envPath, moduleName, envVars }) {
   if (!envVars || envVars.length === 0) return
   appendEnvExampleBlock(envExamplePath, moduleName, envVars)
+  seedEnvFromExample(envPath, envExamplePath)
   appendEnvMissingKeys(envPath, moduleName, envVars)
 }
 

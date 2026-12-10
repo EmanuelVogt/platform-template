@@ -11,6 +11,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { baseEnv, runHook } from "./run-hook.mjs"
+import { SERVER_PATTERNS } from "../lib/dev-servers.mjs"
 
 const SESSION = "session-under-test"
 // pids no live process holds (Linux pid_max is 4194304); dry-run signals nothing anyway
@@ -390,4 +391,69 @@ test("server-sweep end: deletes this session's platform-* tmp state and nothing 
   } finally {
     for (const file of [...mine, ...others]) rmSync(file, { force: true })
   }
+})
+
+// the root package.json test lines, verbatim, and their `ps` form under pnpm
+const ONE_SHOT_VITEST = [
+  "vitest run --config vitest.integration.mts --project api-int",
+  "vitest run --config vitest.integration.mts --project api-e2e",
+  "vitest run --config vitest.integration.mts",
+  "vitest run --config vitest.coverage.mts --coverage",
+]
+const VITEST_MJS =
+  "/repo/node_modules/.pnpm/vitest@3.2.4/node_modules/vitest/vitest.mjs"
+
+const isServerCommand = (command) =>
+  SERVER_PATTERNS.some((pattern) => pattern.test(command))
+
+test("SERVER_PATTERNS: one-shot vitest runs naming vitest.*.mts configs are not servers", () => {
+  for (const line of ONE_SHOT_VITEST) {
+    const psLine = `node ${VITEST_MJS} ${line.replace(/^vitest /, "")}`
+    for (const command of [line, psLine, `pnpm ${line}`]) {
+      assert.equal(isServerCommand(command), false, command)
+    }
+  }
+})
+
+test("SERVER_PATTERNS: bare vitest, --watch and the vitest.mjs entry without run stay watchers", () => {
+  for (const command of [
+    "vitest",
+    "vitest --watch",
+    "pnpm vitest",
+    "pnpm vitest --project api",
+    `node ${VITEST_MJS}`,
+    `node ${VITEST_MJS} --config vitest.integration.mts`,
+  ]) {
+    assert.equal(isServerCommand(command), true, command)
+  }
+})
+
+test("SERVER_PATTERNS: vite and next named only inside a file name or path are not servers", () => {
+  for (const command of [
+    "node /repo/scripts/lint.mjs --config vite.config.ts",
+    "node /repo/node_modules/vite/bin/vite.js build --config vite.config.ts",
+    "node /repo/scripts/check-next-config.mjs next.config.ts",
+    "node /repo/node_modules/next/dist/bin/next build",
+  ]) {
+    assert.equal(isServerCommand(command), false, command)
+  }
+})
+
+test("server-sweep end: a background vitest run with an integration config survives; a bare watcher does not", () => {
+  withWorkspace((root) => {
+    const vitestMjs = `${root}/node_modules/vitest/vitest.mjs`
+    const { stdout } = killOrphans(root, [
+      row(
+        PID,
+        1,
+        "?",
+        root,
+        SESSION,
+        `node ${vitestMjs} run --config vitest.integration.mts --project api-e2e`
+      ),
+      row(PID + 1, 1, "?", root, SESSION, `node ${vitestMjs}`),
+    ])
+
+    assert.deepEqual(killedPids(stdout), [PID + 1])
+  })
 })

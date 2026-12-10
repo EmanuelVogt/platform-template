@@ -117,7 +117,13 @@ module. A product that needs the login back:
   `migrations/custom/NN_<slug>.sql`; the product generates the real migration on
   `module add` (`drizzle-kit generate` + `--custom` per manual file) — numbering,
   `when` and the snapshot chain belong to the product.
-- The product's business migrations keep the `1000_` prefix.
+- The product's business migrations keep the `1000_` prefix. Generate them with
+  `pnpm --filter api db:generate:product <name>` (not bare `db:generate`, which names the file
+  by journal index, e.g. `0005_x.sql`): it runs `drizzle-kit generate`, then renames the new
+  `.sql` and its journal `tag` to the next free `1000+` number, leaving `idx`, `when` and the
+  snapshots as drizzle-kit wrote them. `pnpm --filter api db:check:journal` enforces the range:
+  every tag must be a kernel tag (`NNNN_kernel_<slug>`), a catalog-entry migration recorded in
+  `.platform-modules.lock` (`modules.<entry>.migrations`), or a product tag numbered `>= 1000`.
 - Single journal (`apps/api/drizzle/migrations/meta/_journal.json`) — after a
   `copier update` that brings new kernel `0000`/`0001`, if
   `pnpm --filter api db:check:journal` fails because a platform entry "was born in the

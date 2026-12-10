@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 
 import { describe, expect, it } from "vitest"
@@ -64,6 +64,21 @@ function branchJournal(): JournalEntry[] {
     "_journal.json"
   )
   return parseJournal(readFileSync(path, "utf8"))
+}
+
+// O lock do produto, na raiz do monorepo; o template não tem lock.
+function installedLockTags(): Set<string> {
+  const path = resolve(
+    __dirname,
+    "..",
+    "..",
+    "..",
+    "..",
+    ".platform-modules.lock"
+  )
+  return readLockMigrationTags(
+    existsSync(path) ? readFileSync(path, "utf8") : null
+  )
 }
 
 describe("check-journal — ordem contra a base", () => {
@@ -277,9 +292,9 @@ describe("check-journal — faixa das tags", () => {
     expect(problemsOf(["accounts"], null)).toHaveLength(1)
   })
 
-  it("o journal do template passa na regra", () => {
+  it("o journal do repositório passa na regra, com as entradas do lock quando houver", () => {
     const problems: string[] = []
-    checkTagRanges(branchJournal(), new Set(), problems)
+    checkTagRanges(branchJournal(), installedLockTags(), problems)
     expect(problems).toEqual([])
   })
 

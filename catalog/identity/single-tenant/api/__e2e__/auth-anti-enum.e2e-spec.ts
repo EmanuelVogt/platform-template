@@ -10,10 +10,15 @@ import { IDENTITY_CONFIG, parseIdentityConfig } from "../identity.config"
 import { seedUser, TEST_PASSWORD } from "../testing"
 
 import type { E2eApp } from "../../../shared/test/e2e/app"
+import type { IdentityConfig } from "../identity.config"
 
 const EXISTING = "anti-enum-existe@example.com"
 
 const db = withE2ePool()
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
 
 function bodyShape(body: Record<string, unknown>) {
   // remove o que PODE variar (correlationId/instance); o resto deve ser
@@ -64,13 +69,27 @@ describe("Login — anti-enumeração byte-idêntica (e2e)", () => {
   })
 
   it("não vaza token de sessão em login falho", async () => {
+    // O nome vem da config com que o app e2e sobe (COOKIE_NAME=app_session,
+    // sem __Host-); um literal velho tornaria a asserção incapaz de falhar.
+    const { COOKIE_NAME } = e2e.app.get<IdentityConfig>(IDENTITY_CONFIG)
+    const sessionToken = new RegExp(
+      `${escapeRegExp(COOKIE_NAME)}=[A-Za-z0-9_-]{20,}`
+    )
+
+    // controle positivo: o mesmo matcher casa o Set-Cookie de um login válido.
+    const ok = await e2e.http
+      .post("/v1/auth/login")
+      .set("Origin", E2E_ORIGIN)
+      .send({ email: EXISTING, password: TEST_PASSWORD, rememberMe: true })
+      .expect(200)
+    expect(cookieHeader(ok).join(";")).toMatch(sessionToken)
+
     const res = await e2e.http
       .post("/v1/auth/login")
       .set("Origin", E2E_ORIGIN)
       .send({ email: EXISTING, password: "errada", rememberMe: true })
       .expect(401)
-    const joined = cookieHeader(res).join(";")
-    expect(joined).not.toMatch(/__Host-rit_session=[A-Za-z0-9_-]{20,}/)
+    expect(cookieHeader(res).join(";")).not.toMatch(sessionToken)
   })
 })
 

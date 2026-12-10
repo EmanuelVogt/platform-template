@@ -9,6 +9,7 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 ### Fixed
 
 - `__parity__/profiles.parity.spec.ts` and `__e2e__/access-catalog.e2e-spec.ts` no longer pin the exact `master|admin` set: they assert the enum and the `GET /v1/access-catalog` profiles against `BASE_ACCESS_PROFILES` plus `PRODUCT_ACCESS_PROFILES` (base label and `assignable` stay strict), so a filled product slot no longer turns the entry's own specs red. Tests only, no behavior change. Advisory: ADV-20261210-01.
+- `__e2e__/auth-anti-enum.e2e-spec.ts` matched a stale pre-3.0.0 session cookie name, so the "no session token on a failed login" assertion could never fail. It now builds the matcher from the `COOKIE_NAME` of the e2e app's `IDENTITY_CONFIG` and proves it against the `Set-Cookie` of a successful login. Tests only, no behavior change. Advisory: ADV-20261210-02.
 
 ## [4.0.0]
 

@@ -95,6 +95,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/qa-retro-ledger.mjs\"",
             "statusMessage": "Checking the QA retro ledger"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/proposal-retired.mjs\"",
+            "statusMessage": "Checking the run's proposal is retired"
           }
         ]
       }

@@ -123,16 +123,20 @@ hook blocks it.
 
 1. Any fix commit since the last full-suite run → ONE closing Final gate (log-on-disk); red →
    back to § 3, the finding is real.
-2. `plan.md` header → `Status: Done`; `review.md` QA Log closed with the final round, every
+2. `plan.md` header → `Status: Done` (after step 4 for a UI run); `review.md` QA Log closed with the final round, every
    finding line carrying its § 3.5 marker.
 3. Segmented run (`research.md` § Segments): mark this segment's line, then author the next
    segment's plan (plan.md § 0) — the confirmed brief is the standing authorization; the next
    human contact is that segment's QA.
-4. One closing line: commit range, AC count delivered, the issues filed from `Findings:` during the
+4. UI run (design-loop): retire the proposal in the closeout commit — delete
+   `.ca-plans/<slug>/design/*.stories.tsx` and helper modules only they import; the `AC-<nn>.png`
+   snapshots stay. Segmented run: at the last segment (the proposal is shared). The
+   `proposal-retired` hook blocks run-level `Status: Done` while one remains.
+5. One closing line: commit range, AC count delivered, the issues filed from `Findings:` during the
    run (`#<n>` list, or none), anything consciously left in Assumptions or Out of Scope that the
    user may want as a next run.
 
-Nothing moves, nothing renames. Merging/pushing stays the user's call — finished work is not
+Nothing moves, nothing renames — except step 4, which deletes the proposal. Merging/pushing stays the user's call — finished work is not
 permission to push (offer only if the project's own flow says so). Once the merge lands — by
 the user, or by you on their word — close the checkout in the same turn: `git worktree remove
 .worktrees/<slug>` and delete the local branch (dev-workflow skill § A branch is only born inside a

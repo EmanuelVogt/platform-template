@@ -4,6 +4,12 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [4.0.2]
+
+### Fixed
+
+- The avatar upload controllers (`POST /v1/auth/avatar` and `POST /v1/auth/access-link/avatar`) passed `file.originalname` on as multer's latin1 decoding delivered it, so a non-ASCII file name such as `ação.png` was stored mangled. Both `FileInterceptor`s now set `defParamCharset: "utf8"`. Advisory: ADV-20261214-01.
+
 ## [4.0.1]
 
 ### Fixed

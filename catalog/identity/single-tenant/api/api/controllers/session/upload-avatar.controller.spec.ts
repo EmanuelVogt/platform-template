@@ -62,11 +62,17 @@ describe("UploadAvatarController", () => {
       INTERCEPTORS_METADATA,
       controllerPrototype.handle as object
     ) as [
-      new () => { multer: { limits?: { fileSize?: number; fields?: number } } },
+      new () => {
+        multer: {
+          limits?: { fileSize?: number; fields?: number }
+          defParamCharset?: string
+        }
+      },
     ]
 
     const { multer } = new FileInterceptor()
 
     expect(multer.limits).toEqual({ fileSize: 5 * 1024 * 1024, fields: 0 })
+    expect(multer.defParamCharset).toBe("utf8")
   })
 })

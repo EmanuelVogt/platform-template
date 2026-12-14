@@ -4,6 +4,27 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v7.1.0
+
+Product business migrations get a generator and a guard: `pnpm --filter api db:generate:product <name>` numbers them in the `1000+` range, and the journal check rejects a new migration outside the kernel, catalog-entry and product ranges. The kernel's own specs stop going red when the product fills its documented slots (routes, web pages, access profiles), `module add` works in a fresh worktree without `.env`, and the harness no longer kills background integration runs. `identity` 4.0.1 fixes two of its specs.
+
+### Changes
+
+1. **`db:generate:product` and the migration range rule (#46).** `apps/api/src/db/generate-product.ts` runs `drizzle-kit generate --name <name>`, then renames the new `.sql` and its journal `tag` to the next free `1000+` number (`idx`, `when` and snapshots untouched). `db:check:journal` (`check-journal.ts`) rejects a migration not yet on origin's default branch whose tag is neither `NNNN_kernel_*`, a catalog-entry migration recorded in `.platform-modules.lock`, nor numbered `>= 1000`; history already on the default branch is never renamed. `docs/dev/template.md` § Migrations names the command.
+2. **RULE C scans only platform-owned web paths (#49).** `module-boundaries.spec.ts` checks `app/`/`_app/` minus the product slots (`product-routes.tsx`, `product-shell.tsx`, `register.ts`), `shared/{config,lib,store,test}`, the template-shipped home/error/not-found pages and the Next root files. A product page, `shared/ui` or `product-routes.tsx` naming `identity` no longer fails the api suite.
+3. **Kernel router test isolated from the product slot (#48).** `apps/web/src/app/router/router.test.tsx` mocks `./product-routes`, so registering a product route no longer turns it red.
+4. **Stylesheet guard tightened.** `apps/web/src/shared/test/styles.test.ts` fails any element rule outside an `@layer` in `app/styles.css`, not only universal selectors.
+5. **`module add` seeds a missing `.env` (#45).** When `apps/api/.env` is absent, `scripts/platform/lib/apply.mjs` copies `.env.example` before appending the entry's keys, so the contract step passes kernel env validation.
+6. **The dev-server sweep spares integration runs (#47).** `.claude/hooks/lib/dev-servers.mjs` matches only the `vitest` executable token, so `vitest run --config vitest.integration.mts` (`test:int`, `test:e2e`, `test:db`) is no longer killed at SubagentStop.
+7. **Feedback drafts can cite the kernel db files.** `PLATFORM_PREFIXES` in `scripts/platform/lib/commands/feedback.mjs` lists `drizzle.config.ts`, `check-journal.ts`, `generate-product.ts` and `migration-ranges.ts`; `db/schema.ts` stays product-owned.
+8. **`identity` 4.0.1 (ADV-20261210-01, ADV-20261210-02).** The profiles parity spec and the access-catalog e2e assert against `BASE_ACCESS_PROFILES` + `PRODUCT_ACCESS_PROFILES` (#53); the anti-enumeration e2e reads the session cookie name from the app config and proves its matcher on a successful login (#52). Tests only.
+9. **ADV-20260825-05 ignores comments (#51).** Its `detect` drops comment lines before matching `birth_date`, so an install that is already fixed reports not affected.
+
+### Child migration steps (copier update from v7.0.0)
+
+1. `pnpm --filter api db:check:journal` — a business migration not yet on the default branch and numbered below `1000` now fails: rename its `.sql` and journal `tag` to the next free `1000+` number, or regenerate it with `pnpm --filter api db:generate:product <name>`.
+2. `pnpm platform status` — a product with `identity/single-tenant` below 4.0.1 sees ADV-20261210-01/-02; port 4.0.1 with the `port-module-update` skill.
+
 ## v7.0.0
 
 Breaking: the kernel gets leaner and safer. Object storage moves into the `attachment` entry, Redis becomes optional and the rate limiter never fails open, `identity` 4.0.0 throttles login on failures only (a third party can no longer lock a known account), the Next shell gains product seams, and the harness drops the second feature pipeline and its telemetry hooks. Update the kernel and the installed entries in the same step.

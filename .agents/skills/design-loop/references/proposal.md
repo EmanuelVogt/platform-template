@@ -2,7 +2,7 @@
 
 The run preview is code: `.ca-plans/<slug>/design/proposal.stories.tsx`. Storybook lists it
 under `Proposals/` (the glob exists only when `.ca-plans` does); `pnpm design:proposals` renders
-every proposal story and fails when one throws.
+every proposal story and fails when one throws. A proposal may import any web dependency, e.g. the icon library.
 
 ## End of life
 

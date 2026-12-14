@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url"
 
 import { mergeConfig } from "vite"
 
+import { proposalDeps } from "./proposal-deps"
+
 import type { StorybookConfig } from "@storybook/nextjs-vite"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -18,9 +20,10 @@ const config: StorybookConfig = {
   addons: ["@storybook/addon-docs", "msw-storybook-addon"],
   framework: "@storybook/nextjs-vite",
   staticDirs: ["./public"],
-  // Proposal stories live outside the app; they must share its single React copy.
+  // Proposal stories live outside the app: one React copy, and the app's dependencies.
   viteFinal: (viteConfig) =>
     mergeConfig(viteConfig, {
+      plugins: [proposalDeps(path.resolve(here, ".."))],
       resolve: { dedupe: ["react", "react-dom"] },
     }),
 }

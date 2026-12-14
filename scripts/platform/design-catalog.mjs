@@ -14,10 +14,13 @@ const REGEN_COMMAND = "pnpm design:catalog"
 const CATALOG_PATH = "docs/design/catalog.md"
 const GROUPS = ["UI", "Widgets", "Layouts"]
 const TITLE_PATTERN = /\btitle:\s*(["'`])((?:UI|Widgets|Layouts)\/[^"'`$\n]+)\1/
-// A JSDoc body may not contain `*/`, so a match never spans two comments. The tail
-// is either `export` or a bare declaration, captured by name for the export-list check.
+const META_COMPONENT = /\bcomponent:\s*([A-Za-z_$][\w$]*)/
+// A JSDoc body may not contain `*/`, so a match never spans two comments. The tail is
+// an `export` that is not a type or interface (a prop type's doc is not the component's;
+// its name is captured when the declaration is named) or a bare declaration, captured
+// by name for the export-list check.
 const JSDOC_BEFORE_DECLARATION =
-  /\/\*\*((?:(?!\*\/)[\s\S])*?)\*\/\s*(export\b|(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*))/g
+  /\/\*\*((?:(?!\*\/)[\s\S])*?)\*\/\s*(export\b(?!\s+(?:type|interface)\b)(?:\s+default)?(?:\s+(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*))?|(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*))/g
 const EXPORT_LIST = /^export\s*\{([^}]*)\}/gm
 
 function listStoryFiles(dir) {
@@ -50,7 +53,7 @@ function storyExports(source) {
     .filter((name) => name !== "__namedExportsOrder")
 }
 
-function summaryOf(componentFile) {
+function summaryOf(componentFile, componentName) {
   if (!existsSync(componentFile)) return ""
   const source = readFileSync(componentFile, "utf8")
   const listed = new Set(
@@ -66,9 +69,15 @@ function summaryOf(componentFile) {
         .filter(Boolean)
     )
   )
-  const match = [...source.matchAll(JSDOC_BEFORE_DECLARATION)].find(
-    (candidate) => candidate[3] === undefined || listed.has(candidate[3])
+  const candidates = [...source.matchAll(JSDOC_BEFORE_DECLARATION)].filter(
+    (candidate) => candidate[4] === undefined || listed.has(candidate[4])
   )
+  const match =
+    candidates.find(
+      (candidate) =>
+        componentName !== undefined &&
+        (candidate[3] ?? candidate[4]) === componentName
+    ) ?? candidates[0]
   if (!match) return ""
   const firstLine = match[1]
     .split("\n")
@@ -99,7 +108,10 @@ export function collectEntries(appDir) {
     entries.push({
       title,
       importPath: importPathOf(srcDir, storyFile, title),
-      summary: summaryOf(storyFile.replace(/\.stories(\.tsx?)$/, ".tsx")),
+      summary: summaryOf(
+        storyFile.replace(/\.stories(\.tsx?)$/, ".tsx"),
+        META_COMPONENT.exec(source)?.[1]
+      ),
       storyIds: storyExports(source).map((name) => storyId(title, name)),
     })
   }

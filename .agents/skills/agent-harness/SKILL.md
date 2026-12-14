@@ -9,9 +9,11 @@ Not a code rule — read it when the tooling behaves in a way the repo doesn't e
 
 ## Bash goes through rtk
 
-A global hook rewrites shell commands to `rtk <cmd>`, a proxy that compresses output. `git`, `rg`,
-`npx` and `tsc` are exempt (`exclude_commands`) because compression destroyed evidence; `pnpm` and
-`node` are not rewritten. Odd output: `which rtk`, then `rtk hook check "<cmd>"` shows the rewrite
+A global hook rewrites shell commands to `rtk <cmd>`, a proxy that compresses output. `exclude_commands`
+must list `git`, `rg`, `npx`, `tsc`, `prettier`, `eslint` and `lint`: compression destroyed evidence and
+reported success on failing gates. `pnpm exec prettier --check` and `pnpm lint` are rewritten to
+`rtk prettier` / `rtk lint`; `node` is not. A gate verdict comes from the exit code; on any mismatch
+between the text and the exit code, re-run with `rtk proxy <cmd>`. Odd output: `which rtk`, then `rtk hook check "<cmd>"` shows the rewrite
 and `rtk proxy <cmd>` re-runs it unfiltered. Use `rtk proxy` for any command whose exit code or
 exact output you rely on.
 
@@ -59,7 +61,7 @@ user's own shell, never typed by an agent).
 | `backend-protocol`        | Pre Edit/Write, Post Read/Skill   | Blocks a production edit under `apps/api/src` or a catalog `api/` until the agent loaded `backend-architecture` (and `frontend-architecture` for `apps/web-*/src`); blocks write-time layer violations the edit would add; blocks hand edits of generated files |
 | `backend-conformance`     | Stop, SubagentStop                | Runs the api conformance specs in the edited checkout; keeps the agent working while they fail on its own files (3 blocks max)                                                                                                                                  |
 | `plans-in-english`        | Pre Edit/Write                    | Blocks a `.ca-plans/` write that reads as pt-BR prose                                                                                                                                                                                                           |
-| `docs-stay-lean`          | Pre Edit/Write                    | Blocks a handbook edit that grows it past the cap or adds rationale prose (`code-quality` § Documentation)                                                                                                                                                      |
+| `docs-stay-lean`          | Pre Edit/Write                    | Blocks a handbook edit that grows it past the cap or adds rationale prose; ledgers and `docs/adr/` records are exempt (`code-quality` § Documentation)                                                                                                          |
 | `wave-plan-check`         | Post Edit/Write                   | Re-checks a `plan*.md` wave table: sibling clusters share no path, an `Exclusive` task is alone in its wave                                                                                                                                                     |
 | `qa-retro-ledger`         | Pre Edit/Write                    | Blocks `Status: Done` while a QA Log finding lacks its retro marker                                                                                                                                                                                             |
 | `contract-consumers`      | Post Edit/Write                   | Adds the consuming front files as context when a `*.contract.ts` changes                                                                                                                                                                                        |

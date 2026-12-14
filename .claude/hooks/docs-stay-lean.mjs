@@ -9,7 +9,8 @@
 //   2. rationale prose in the text the write adds ("porque", "descartado", "optamos"…,
 //      headings like "Why…", "Alternatives", "Context").
 // Template files keep the `.md.jinja` suffix and count as handbooks too. Ledgers are
-// exempt: docs/advisories/ and docs/dev/template-changelog.md are append-only records.
+// exempt: docs/advisories/, docs/dev/template-changelog.md and docs/adr/ (except its
+// README.md index) are records — an ADR exists to hold the decision, motive and alternatives.
 // A longer text is the user's call: PLATFORM_DOCS_LEAN_OFF=1 for that session.
 // Harness tooling — not app code.
 import { existsSync, readFileSync } from "node:fs"
@@ -19,7 +20,7 @@ const MAX_NEW_FILE = 80
 
 const DOC = String.raw`\.md(\.jinja)?`
 const HANDBOOK = new RegExp(
-  String.raw`(^|/)(docs/(?!advisories/)[^\n]*${DOC}|\.agents/skills/[^\n]*${DOC}|(CLAUDE|AGENTS)${DOC})$`
+  String.raw`(^|/)(docs/(?!advisories/|adr/(?!README\.md))[^\n]*${DOC}|\.agents/skills/[^\n]*${DOC}|(CLAUDE|AGENTS)${DOC})$`
 )
 const FROZEN = /(^|\/)(docs\/advisories\/|docs\/dev\/template-changelog\.md$)/
 

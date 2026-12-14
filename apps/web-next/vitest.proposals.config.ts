@@ -4,6 +4,8 @@ import path from "node:path"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vitest/config"
 
+import { proposalDeps } from "./.storybook/proposal-deps"
+
 const root = path.resolve(__dirname, "../..")
 export const PROPOSALS_CHECK = "src/shared/test/proposals.check.tsx"
 export const proposalsInclude = (has: boolean) => (has ? [PROPOSALS_CHECK] : [])
@@ -16,7 +18,7 @@ export const hasProposals =
 // default suite (its include is `src/**/*.{test,spec}`), run via `pnpm design:proposals`.
 // No proposals: nothing is included and the run passes.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), proposalDeps(__dirname)],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

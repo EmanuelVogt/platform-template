@@ -2,7 +2,13 @@
 
 The run preview is code: `.ca-plans/<slug>/design/proposal.stories.tsx`. Storybook lists it
 under `Proposals/` (the glob exists only when `.ca-plans` does); `pnpm design:proposals` renders
-every proposal story and fails when one throws.
+every proposal story and fails when one throws. A proposal may import any web dependency, e.g. the icon library.
+
+## End of life
+
+A proposal lives from the brief gate to run-level Done. The closeout deletes
+`design/*.stories.tsx` (and helpers only they import); the `AC-<nn>.png` stay. After Done the
+truth is the `Screens/` stories; the `proposal-retired` hook blocks Done while one remains.
 
 ## Titles
 

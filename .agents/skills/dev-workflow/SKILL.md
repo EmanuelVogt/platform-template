@@ -52,7 +52,7 @@ git worktree move <src> <dst>     # moving an existing one
 
 **Closing a worktree:** merge locally into the default branch; the run's own closeout — `.ca-plans/<feature>/`
 stays where it is, `plan.md`'s header flips to `Status: Done` — happens in place. **Never** move or rename the run's folder: nothing moves,
-nothing renames — a finished run is found by its `Status:` line, not by which directory it sits in.
+nothing renames (the closeout only deletes a UI run's `design/*.stories.tsx`) — a finished run is found by its `Status:` line, not by which directory it sits in.
 
 ## Run artifacts live in `.ca-plans/`, on the default branch
 

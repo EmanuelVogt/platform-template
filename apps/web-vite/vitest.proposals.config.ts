@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 
 import { mergeConfig } from "vitest/config"
 
+import { proposalDeps } from "./.storybook/proposal-deps"
 import base from "./vitest.config"
 
 const root = path.resolve(
@@ -18,6 +19,7 @@ export const hasProposals =
   globSync("*/design/*.stories.tsx", { cwd: root }).length > 0
 
 export default mergeConfig(base, {
+  plugins: [proposalDeps(path.dirname(fileURLToPath(import.meta.url)))],
   resolve: { dedupe: ["react", "react-dom"] },
   test: {
     name: "web-proposals",

@@ -43,6 +43,8 @@ Non-UI runs never read this skill.
    component), `pnpm design:proposals` (a throwing proposal fails before the gate).
 6. **QA.** The QA script lists each `Screens/<slice>/<Page>` story. The reviewer compares it
    with the approved PNG; divergence is a finding.
+7. **Retire.** A proposal lives from the brief gate to run-level Done; the closeout deletes it
+   (the PNGs stay). After Done the truth is the `Screens/` stories.
 
 ## Foundation run
 

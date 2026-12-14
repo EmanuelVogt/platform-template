@@ -32,7 +32,8 @@ if (typeof data.tool_input?.new_string === "string")
 for (const edit of data.tool_input?.edits ?? []) {
   if (typeof edit?.new_string === "string") texts.push(edit.new_string)
 }
-if (!texts.some((text) => /Status:\s*Done\b/.test(text))) process.exit(0)
+if (!texts.some((text) => /Status:(?:\*\*)?\s*Done\b/.test(text)))
+  process.exit(0)
 
 const runDir = dirname(filePath)
 const reviewPath = join(runDir, "review.md")

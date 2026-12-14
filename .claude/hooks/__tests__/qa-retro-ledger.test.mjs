@@ -59,3 +59,15 @@ test("a marker without a guarded lesson blocks, other files never fire", () => {
     0
   )
 })
+
+test("the bold `**Status:** Done` the plan template uses also fires", () => {
+  mkdirSync(join(tree, ".ca-plans", "bold"), { recursive: true })
+  writeFileSync(
+    join(tree, ".ca-plans", "bold", "review.md"),
+    "## QA Log\n- F1 · broken button\n"
+  )
+  const { code } = runHook("qa-retro-ledger", {
+    tool_input: { file_path: plan("bold"), new_string: "**Status:** Done" },
+  })
+  assert.equal(code, 2)
+})

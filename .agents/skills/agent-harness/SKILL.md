@@ -9,9 +9,11 @@ Not a code rule — read it when the tooling behaves in a way the repo doesn't e
 
 ## Bash goes through rtk
 
-A global hook rewrites shell commands to `rtk <cmd>`, a proxy that compresses output. `git`, `rg`,
-`npx` and `tsc` are exempt (`exclude_commands`) because compression destroyed evidence; `pnpm` and
-`node` are not rewritten. Odd output: `which rtk`, then `rtk hook check "<cmd>"` shows the rewrite
+A global hook rewrites shell commands to `rtk <cmd>`, a proxy that compresses output. `exclude_commands`
+must list `git`, `rg`, `npx`, `tsc`, `prettier`, `eslint` and `lint`: compression destroyed evidence and
+reported success on failing gates. `pnpm exec prettier --check` and `pnpm lint` are rewritten to
+`rtk prettier` / `rtk lint`; `node` is not. A gate verdict comes from the exit code; on any mismatch
+between the text and the exit code, re-run with `rtk proxy <cmd>`. Odd output: `which rtk`, then `rtk hook check "<cmd>"` shows the rewrite
 and `rtk proxy <cmd>` re-runs it unfiltered. Use `rtk proxy` for any command whose exit code or
 exact output you rely on.
 

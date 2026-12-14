@@ -1,0 +1,54 @@
+diff --git a/dist/components-6F5RoYuJ.js b/dist/components-6F5RoYuJ.js
+index ae4b3208b3656a1477f0b652e9eb88d49147246f..18f7a563d55945098c9a64440db59f517d5096c2 100644
+--- a/dist/components-6F5RoYuJ.js
++++ b/dist/components-6F5RoYuJ.js
+@@ -2048,12 +2048,16 @@ function parse({ current, siblings, name }, options) {
+ 		current: schema,
+ 		siblings
+ 	}, options)).filter(Boolean));
+-	if (isKeyword(current, schemaKeywords.array)) return typeKeywordMapper.array(current.args.items.map((schema) => parse({
+-		parent: current,
+-		name,
+-		current: schema,
+-		siblings
+-	}, options)).filter(Boolean));
++	if (isKeyword(current, schemaKeywords.array)) {
++		const itemNodes = current.args.items.map((schema) => parse({
++			parent: current,
++			name,
++			current: schema,
++			siblings
++		}, options)).filter(Boolean);
++		const isNullableItem = current.args.items.some((schema) => isKeyword(schema, schemaKeywords.nullable));
++		return typeKeywordMapper.array(isNullableItem ? [typeKeywordMapper.union([...itemNodes, factory.keywordTypeNodes.null])] : itemNodes);
++	}
+ 	if (isKeyword(current, schemaKeywords.enum)) return typeKeywordMapper.enum(current.args.typeName);
+ 	if (isKeyword(current, schemaKeywords.ref)) return typeKeywordMapper.ref(current.args.name);
+ 	if (isKeyword(current, schemaKeywords.blob)) return value();
+diff --git a/dist/components-B-Jx1kI5.cjs b/dist/components-B-Jx1kI5.cjs
+index dae4aea2b4d79084b19c6c96993a0725857c75a4..53e2e37cf28b9b19f880a30cc8e230bb687eb987 100644
+--- a/dist/components-B-Jx1kI5.cjs
++++ b/dist/components-B-Jx1kI5.cjs
+@@ -2047,12 +2047,16 @@ function parse({ current, siblings, name }, options) {
+ 		current: schema,
+ 		siblings
+ 	}, options)).filter(Boolean));
+-	if ((0, __kubb_plugin_oas.isKeyword)(current, __kubb_plugin_oas.schemaKeywords.array)) return typeKeywordMapper.array(current.args.items.map((schema) => parse({
+-		parent: current,
+-		name,
+-		current: schema,
+-		siblings
+-	}, options)).filter(Boolean));
++	if ((0, __kubb_plugin_oas.isKeyword)(current, __kubb_plugin_oas.schemaKeywords.array)) {
++		const itemNodes = current.args.items.map((schema) => parse({
++			parent: current,
++			name,
++			current: schema,
++			siblings
++		}, options)).filter(Boolean);
++		const isNullableItem = current.args.items.some((schema) => (0, __kubb_plugin_oas.isKeyword)(schema, __kubb_plugin_oas.schemaKeywords.nullable));
++		return typeKeywordMapper.array(isNullableItem ? [typeKeywordMapper.union([...itemNodes, __kubb_parser_ts_factory.keywordTypeNodes.null])] : itemNodes);
++	}
+ 	if ((0, __kubb_plugin_oas.isKeyword)(current, __kubb_plugin_oas.schemaKeywords.enum)) return typeKeywordMapper.enum(current.args.typeName);
+ 	if ((0, __kubb_plugin_oas.isKeyword)(current, __kubb_plugin_oas.schemaKeywords.ref)) return typeKeywordMapper.ref(current.args.name);
+ 	if ((0, __kubb_plugin_oas.isKeyword)(current, __kubb_plugin_oas.schemaKeywords.blob)) return value();

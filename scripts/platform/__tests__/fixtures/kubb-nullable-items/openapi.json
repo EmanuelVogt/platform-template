@@ -1,0 +1,42 @@
+{
+  "openapi": "3.0.0",
+  "info": { "title": "kubb-nullable-items", "version": "1" },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "ItemDto": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } },
+        "required": ["id"]
+      },
+      "SeriesDto": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "minItems": 12,
+            "maxItems": 12,
+            "type": "array",
+            "items": { "nullable": true, "type": "string" }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "nullable": true,
+              "allOf": [{ "$ref": "#/components/schemas/ItemDto" }]
+            }
+          },
+          "nested": {
+            "type": "array",
+            "items": {
+              "nullable": true,
+              "type": "array",
+              "items": { "nullable": true, "type": "number" }
+            }
+          },
+          "tags": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["values", "items", "nested", "tags"]
+      }
+    }
+  }
+}

@@ -16,6 +16,11 @@ overrides:
   vite: ^8.0.16
   undici: ^7.29.0
 
+patchedDependencies:
+  '@kubb/plugin-ts@3.18.3':
+    hash: 0a0b123cac72438b0aaa38efa63ec8f580859fa8bc8f5ff6c96e71bb60df8eaf
+    path: patches/@kubb__plugin-ts@3.18.3.patch
+
 importers:
 
   .:
@@ -473,7 +478,7 @@ importers:
         version: 3.18.3(@kubb/react@3.18.3)(axios@1.16.1)
       '@kubb/plugin-ts':
         specifier: ^3.0.0
-        version: 3.18.3(@kubb/react@3.18.3)
+        version: 3.18.3(patch_hash=0a0b123cac72438b0aaa38efa63ec8f580859fa8bc8f5ff6c96e71bb60df8eaf)(@kubb/react@3.18.3)
       '@kubb/plugin-zod':
         specifier: ^3.0.0
         version: 3.18.3(@kubb/react@3.18.3)
@@ -9714,7 +9719,7 @@ snapshots:
       '@kubb/core': 3.18.3
       '@kubb/oas': 3.18.3
       '@kubb/plugin-oas': 3.18.3(@kubb/react@3.18.3)
-      '@kubb/plugin-ts': 3.18.3(@kubb/react@3.18.3)
+      '@kubb/plugin-ts': 3.18.3(patch_hash=0a0b123cac72438b0aaa38efa63ec8f580859fa8bc8f5ff6c96e71bb60df8eaf)(@kubb/react@3.18.3)
       '@kubb/plugin-zod': 3.18.3(@kubb/react@3.18.3)
       '@kubb/react': 3.18.3
     optionalDependencies:
@@ -9739,7 +9744,7 @@ snapshots:
       '@kubb/oas': 3.18.3
       '@kubb/plugin-client': 3.18.3(@kubb/react@3.18.3)(axios@1.16.1)
       '@kubb/plugin-oas': 3.18.3(@kubb/react@3.18.3)
-      '@kubb/plugin-ts': 3.18.3(@kubb/react@3.18.3)
+      '@kubb/plugin-ts': 3.18.3(patch_hash=0a0b123cac72438b0aaa38efa63ec8f580859fa8bc8f5ff6c96e71bb60df8eaf)(@kubb/react@3.18.3)
       '@kubb/plugin-zod': 3.18.3(@kubb/react@3.18.3)
       '@kubb/react': 3.18.3
       remeda: 2.37.0
@@ -9747,7 +9752,7 @@ snapshots:
       - axios
       - encoding
 
-  '@kubb/plugin-ts@3.18.3(@kubb/react@3.18.3)':
+  '@kubb/plugin-ts@3.18.3(patch_hash=0a0b123cac72438b0aaa38efa63ec8f580859fa8bc8f5ff6c96e71bb60df8eaf)(@kubb/react@3.18.3)':
     dependencies:
       '@kubb/core': 3.18.3
       '@kubb/oas': 3.18.3
@@ -9763,7 +9768,7 @@ snapshots:
       '@kubb/oas': 3.18.3
       '@kubb/parser-ts': 3.18.3
       '@kubb/plugin-oas': 3.18.3(@kubb/react@3.18.3)
-      '@kubb/plugin-ts': 3.18.3(@kubb/react@3.18.3)
+      '@kubb/plugin-ts': 3.18.3(patch_hash=0a0b123cac72438b0aaa38efa63ec8f580859fa8bc8f5ff6c96e71bb60df8eaf)(@kubb/react@3.18.3)
       '@kubb/react': 3.18.3
     transitivePeerDependencies:
       - encoding

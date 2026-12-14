@@ -61,6 +61,8 @@ export class UploadAccessLinkAvatarController {
   @UseInterceptors(
     FileInterceptor("file", {
       limits: { fileSize: MAX_UPLOAD_BYTES, fields: 1 },
+      // multer decodes the filename as latin1 by default; browsers send UTF-8
+      defParamCharset: "utf8",
     })
   )
   async handle(

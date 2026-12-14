@@ -261,3 +261,40 @@ export function Tooltip() {}
   assert.match(line, / · Real\. · /)
   assert.doesNotMatch(line, /Orphan/)
 })
+
+test("a JSDoc on an exported prop type or interface never becomes the summary of the component", () => {
+  const root = fixtureRepo({
+    [`${APP}/src/shared/ui/button/button.stories.tsx`]: `export default { title: "UI/Button" }\nexport const Default = {}\n`,
+    [`${APP}/src/shared/ui/button/button.tsx`]: `/** Props of the button. */
+export type ButtonProps = {}
+
+/** Options of the button. */
+export interface ButtonOptions {}
+
+/** Clickable action. */
+export function Button() {}
+`,
+  })
+
+  const line = summaryLine(root, "UI/Button")
+
+  assert.match(line, / · Clickable action\. · /)
+  assert.doesNotMatch(line, /Props of|Options of/)
+})
+
+test("the story's meta component picks the declaration with that name", () => {
+  const root = fixtureRepo({
+    [`${APP}/src/shared/ui/card/card.stories.tsx`]: `export default { title: "UI/Card", component: Card }\nexport const Default = {}\n`,
+    [`${APP}/src/shared/ui/card/card.tsx`]: `/** Card header. */
+export function CardHeader() {}
+
+/** Surface container. */
+export const Card = () => null
+`,
+  })
+
+  const line = summaryLine(root, "UI/Card")
+
+  assert.match(line, / · Surface container\. · /)
+  assert.doesNotMatch(line, /Card header/)
+})

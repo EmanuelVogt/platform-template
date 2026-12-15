@@ -4,6 +4,27 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v7.2.0
+
+The generated client stops lying about nullable array items, design proposals can import any web dependency and retire themselves when a run closes, ADRs can record their rationale, and the harness gates trust exit codes. `identity` 4.0.2 keeps accents in avatar file names.
+
+### Changes
+
+1. **Nullable array items in the generated client (#59).** `@kubb/plugin-ts@3.18.3` dropped `nullable` on array items (`string[]` for `z.array(z.string().nullable())`); a pnpm patch (`patches/@kubb__plugin-ts@3.18.3.patch`, `pnpm.patchedDependencies` in the root `package.json`) types them as `(T | null)[]`. Zod and React Query output are unchanged. A future `@kubb/plugin-ts` bump must re-check the bug and drop or redo the patch.
+2. **Proposals import any web dependency (#56).** A `proposal-deps` Vite plugin (`.storybook/proposal-deps.ts`, wired into `.storybook/main.ts` and `vitest.proposals.config.ts`) resolves a `.ca-plans/**` proposal's bare imports from the web app's `package.json`, so a draft composes the app's icon library instead of redrawing it.
+3. **A finished run retires its proposal (#55).** ca-full-cycle closeout deletes `.ca-plans/<slug>/design/*.stories.tsx` at run-level Done (last segment of a segmented run; `AC-*.png` stay), and the new `proposal-retired` hook blocks a run-level `Status: Done` while a proposal is still on disk.
+4. **The QA retro ledger fires on real plans.** `qa-retro-ledger` matched only `Status: Done`; plans write `**Status:** Done`, so the retro check never ran. It now matches both.
+5. **ADRs are records (#58).** `docs-stay-lean` exempts `docs/adr/**` from the rationale-prose block and the 80-line cap; `docs/adr/README.md` stays under the rule.
+6. **Gate verdicts come from the exit code (#57).** The agent-harness skill lists `prettier`, `eslint` and `lint` in rtk's `exclude_commands` (rtk had printed success on failing gates) and tells verifiers to re-run with `rtk proxy <cmd>` on any text/exit mismatch. Each machine's rtk config needs the same three entries.
+7. **`design:catalog` summary (#54).** A JSDoc on an exported prop type or interface is no longer taken as the component summary; the declaration named by the story's `component:` wins.
+8. **`identity` 4.0.2 (ADV-20261214-01, #61).** Both avatar upload interceptors pass `defParamCharset: "utf8"` to multer, so `ação.png` is no longer stored as `aÃ§Ã£o.png`.
+
+### Child migration steps (copier update from v7.1.0)
+
+1. `pnpm install` — applies the `@kubb/plugin-ts` patch.
+2. `pnpm contract` — regenerates `packages/api-client`: arrays of nullable items become `(T | null)[]`; commit the output and handle the new `null` where front-end code assumed none.
+3. `pnpm platform status` — a product with `identity/single-tenant` below 4.0.2 sees ADV-20261214-01; port 4.0.2 with the `port-module-update` skill.
+
 ## v7.1.0
 
 Product business migrations get a generator and a guard: `pnpm --filter api db:generate:product <name>` numbers them in the `1000+` range, and the journal check rejects a new migration outside the kernel, catalog-entry and product ranges. The kernel's own specs stop going red when the product fills its documented slots (routes, web pages, access profiles), `module add` works in a fresh worktree without `.env`, and the harness no longer kills background integration runs. `identity` 4.0.1 fixes two of its specs.

@@ -2,13 +2,13 @@ import { Module } from "@nestjs/common"
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core"
 import { EventEmitterModule } from "@nestjs/event-emitter"
 import { ScheduleModule } from "@nestjs/schedule"
-import { ZodValidationPipe } from "nestjs-zod"
 
 import * as schema from "./db/schema"
 import { PLATFORM_MODULES } from "./platform-modules"
 import { DatabaseModule } from "./shared/infra/database/database.module"
 import { ProblemDetailsFilter } from "./shared/kernel/errors/problem-details.filter"
 import { HealthModule } from "./shared/kernel/health/health.module"
+import { StrictZodValidationPipe } from "./shared/kernel/http/strict-zod-validation.pipe"
 import { IdempotencyInterceptor } from "./shared/kernel/idempotency/idempotency.interceptor"
 import { LogInterceptor } from "./shared/kernel/logging/log.interceptor"
 import { SharedKernelModule } from "./shared/kernel/shared-kernel.module"
@@ -26,7 +26,7 @@ import { SharedKernelModule } from "./shared/kernel/shared-kernel.module"
     ...PLATFORM_MODULES,
   ],
   providers: [
-    { provide: APP_PIPE, useClass: ZodValidationPipe },
+    { provide: APP_PIPE, useClass: StrictZodValidationPipe },
     { provide: APP_INTERCEPTOR, useClass: LogInterceptor },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },

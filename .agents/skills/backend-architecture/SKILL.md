@@ -45,7 +45,7 @@ modules/<entry>/   <entry>.module.ts (exports facades only) · <entry>.config.ts
   provider → those operations degrade), **audit-trail purger** (no provider → no-op).
 - **Boot**: `tracing.bootstrap.ts`, the first import of `main.ts`, validates the env (fail-fast) and starts OTel before
   `NestFactory`; `main.ts` then wires `/v1` URI versioning (`versioning.ts`, shared with the export), security middleware, `RequestContext` and `/docs`. The Zod
-  pipe, log and idempotency interceptors and the problem-details filter are `AppModule` providers; `AccessGuard` ships
+  pipe (strict: a `@Body/@Query/@Param` typed with anything but a Zod DTO answers 500, never passes unvalidated), log and idempotency interceptors and the problem-details filter are `AppModule` providers; `AccessGuard` ships
   with the kernel; every `<module>.config.ts` is validated at boot.
 
 ## Layers and boundaries

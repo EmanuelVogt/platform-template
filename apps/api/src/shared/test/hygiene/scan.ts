@@ -382,3 +382,38 @@ export function compareToBaseline(
 
   return { unrecorded, stale }
 }
+
+/**
+ * Soma duas leituras do baseline: o do template e o overlay do produto. A
+ * contagem de cada (arquivo, regra) é a soma das duas — o produto só registra
+ * o que o template não cobre.
+ */
+export function mergeBaselines(...parts: readonly Baseline[]): Baseline {
+  const merged: Baseline = {}
+  for (const part of parts) {
+    for (const [key, rules] of Object.entries(part)) {
+      const target = merged[key] ?? {}
+      for (const [rule, count] of Object.entries(rules)) {
+        target[rule] = (target[rule] ?? 0) + count
+      }
+      merged[key] = target
+    }
+  }
+  return merged
+}
+
+/**
+ * O que `current` registra além de `base`: o overlay do produto, calculado a
+ * partir do baseline do template, que o `write` nunca reescreve.
+ */
+export function baselineOverlay(current: Baseline, base: Baseline): Baseline {
+  const overlay: Baseline = {}
+  for (const [key, rules] of Object.entries(current)) {
+    for (const [rule, count] of Object.entries(rules)) {
+      const extra = count - (base[key]?.[rule] ?? 0)
+      if (extra <= 0) continue
+      overlay[key] = { ...overlay[key], [rule]: extra }
+    }
+  }
+  return overlay
+}

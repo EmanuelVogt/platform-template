@@ -80,6 +80,9 @@ _skip_if_exists:
   - apps/web/.storybook/manager.product.ts
   - apps/web/src/_app/product/register.ts
   - docs/design/README.md
+  # overlay do baseline de higiene: o produto registra aqui os specs dele (e os
+  # das entradas instaladas); o baseline do template ao lado é da plataforma
+  - apps/api/src/shared/test/hygiene/harness-hygiene-baseline.product.json
 
 _tasks:
   # O manifest é copiado literal: `_exclude` casa pelo caminho de DESTINO, então um

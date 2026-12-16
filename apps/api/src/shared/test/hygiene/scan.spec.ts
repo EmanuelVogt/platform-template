@@ -6,10 +6,12 @@ import { describe, expect, it } from "vitest"
 
 import {
   canonicalKey,
+  baselineOverlay,
   collectScanFiles,
   compareToBaseline,
   entriesOf,
   formatViolation,
+  mergeBaselines,
   scanSource,
   type Baseline,
 } from "./scan"
@@ -361,5 +363,50 @@ describe("scan — o relato e o contrato do baseline", () => {
     ).toEqual([
       `single-testing-module · ${TEMPLATE_WEB} · baseline registra 1, a árvore tem 0 — rode o gerador do baseline`,
     ])
+  })
+
+  describe("baseline do template + overlay do produto (#77)", () => {
+    const template: Baseline = {
+      "apps/api/src/a.spec.ts": { "no-unsafe-cast": 2 },
+    }
+    const product: Baseline = {
+      "apps/api/src/a.spec.ts": { "no-unsafe-cast": 1, "no-sleep-as-proof": 1 },
+      "module:tag/x.spec.ts": { "typed-deps": 3 },
+    }
+
+    it("mergeBaselines soma a contagem por arquivo e regra", () => {
+      expect(mergeBaselines(template, product)).toEqual({
+        "apps/api/src/a.spec.ts": {
+          "no-unsafe-cast": 3,
+          "no-sleep-as-proof": 1,
+        },
+        "module:tag/x.spec.ts": { "typed-deps": 3 },
+      })
+    })
+
+    it("mergeBaselines não muta as entradas", () => {
+      const before = structuredClone(template)
+      mergeBaselines(template, product)
+      expect(template).toEqual(before)
+    })
+
+    it("baselineOverlay guarda só o que passa do baseline do template", () => {
+      const current: Baseline = {
+        "apps/api/src/a.spec.ts": { "no-unsafe-cast": 3 },
+        "module:tag/x.spec.ts": { "typed-deps": 3 },
+      }
+      expect(baselineOverlay(current, template)).toEqual({
+        "apps/api/src/a.spec.ts": { "no-unsafe-cast": 1 },
+        "module:tag/x.spec.ts": { "typed-deps": 3 },
+      })
+    })
+
+    it("o overlay é vazio quando a árvore não passa do template, e merge(template, overlay) volta à árvore", () => {
+      expect(baselineOverlay(template, template)).toEqual({})
+      const current = mergeBaselines(template, product)
+      expect(
+        mergeBaselines(template, baselineOverlay(current, template))
+      ).toEqual(current)
+    })
   })
 })

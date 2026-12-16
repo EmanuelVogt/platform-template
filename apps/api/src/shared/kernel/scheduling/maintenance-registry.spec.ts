@@ -1,8 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs"
-import { join, sep } from "node:path"
+import { join, posix, sep } from "node:path"
 
 import { Cron } from "@nestjs/schedule"
+import ts from "typescript"
 import { describe, expect, it, vi } from "vitest"
+
+import { decoratorCalls } from "../../test/unit/source-survey"
 
 import { MaintenanceJob } from "./maintenance-job.decorator"
 import {
@@ -179,12 +182,14 @@ describe("@MaintenanceJob", () => {
 })
 
 const SRC_DIR = join(__dirname, "..", "..", "..")
-const DECORATOR = /^\s*@MaintenanceJob\(\s*"([^"]+)"/gm
 const JOB_NAME =
   /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const OUTSIDE_TX_MARKER = "outsideTransaction("
+const DECORATOR_NAME = "MaintenanceJob"
 
 type JobBodyIndex = ReadonlyMap<string, readonly string[]>
+
+type SourceMap = ReadonlyMap<string, string>
 
 function sourceFiles(): string[] {
   return readdirSync(SRC_DIR, { recursive: true, encoding: "utf8" })
@@ -192,16 +197,155 @@ function sourceFiles(): string[] {
     .filter((entry) => entry.endsWith(".ts") && !entry.endsWith("spec.ts"))
 }
 
-function indexJobBodyFiles(): JobBodyIndex {
+function readSourceMap(): SourceMap {
+  return new Map(
+    sourceFiles().map((rel) => [rel, readFileSync(join(SRC_DIR, rel), "utf8")])
+  )
+}
+
+function unwrap(expression: ts.Expression): ts.Expression {
+  let current = expression
+  while (
+    ts.isAsExpression(current) ||
+    ts.isParenthesizedExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isNonNullExpression(current)
+  ) {
+    current = current.expression
+  }
+  return current
+}
+
+type Located = { expression: ts.Expression; file: string }
+
+// Nome de job pode ser literal ou constante (`const PURGE = "x.purge"`, a mesma
+// constante exportada de outro arquivo, `JOBS.purge`): o índice que só lê
+// literal esconde o job de toda checagem que parte dele. O que não resolve
+// vira ofensa em vez de sumir.
+class JobNameResolver {
+  private readonly parsed = new Map<string, ts.SourceFile>()
+
+  constructor(private readonly sources: SourceMap) {}
+
+  private parse(file: string): ts.SourceFile | null {
+    const cached = this.parsed.get(file)
+    if (cached) return cached
+    const source = this.sources.get(file)
+    if (source === undefined) return null
+    const sourceFile = ts.createSourceFile(
+      file,
+      source,
+      ts.ScriptTarget.Latest,
+      true
+    )
+    this.parsed.set(file, sourceFile)
+    return sourceFile
+  }
+
+  private importedFile(from: string, specifier: string): string | null {
+    if (!specifier.startsWith(".")) return null
+    const base = posix
+      .join(posix.dirname(from), specifier)
+      .replace(/\.[cm]?js$/, "")
+    return (
+      [`${base}.ts`, `${base}/index.ts`].find((candidate) =>
+        this.sources.has(candidate)
+      ) ?? null
+    )
+  }
+
+  private lookupConst(
+    file: string,
+    name: string,
+    depth: number
+  ): Located | null {
+    const sourceFile = this.parse(file)
+    if (sourceFile === null || depth > 8) return null
+    for (const statement of sourceFile.statements) {
+      if (ts.isVariableStatement(statement)) {
+        for (const declaration of statement.declarationList.declarations) {
+          if (
+            ts.isIdentifier(declaration.name) &&
+            declaration.name.text === name &&
+            declaration.initializer
+          ) {
+            return { expression: declaration.initializer, file }
+          }
+        }
+      }
+      if (
+        ts.isImportDeclaration(statement) &&
+        ts.isStringLiteralLike(statement.moduleSpecifier) &&
+        statement.importClause?.namedBindings &&
+        ts.isNamedImports(statement.importClause.namedBindings)
+      ) {
+        for (const element of statement.importClause.namedBindings.elements) {
+          if (element.name.text !== name) continue
+          const target = this.importedFile(file, statement.moduleSpecifier.text)
+          if (target === null) return null
+          return this.lookupConst(
+            target,
+            (element.propertyName ?? element.name).text,
+            depth + 1
+          )
+        }
+      }
+    }
+    return null
+  }
+
+  resolve(expression: ts.Expression, file: string, depth = 0): string | null {
+    if (depth > 8) return null
+    const node = unwrap(expression)
+    if (ts.isStringLiteralLike(node)) return node.text
+    if (ts.isIdentifier(node)) {
+      const found = this.lookupConst(file, node.text, 0)
+      return found
+        ? this.resolve(found.expression, found.file, depth + 1)
+        : null
+    }
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression)
+    ) {
+      const found = this.lookupConst(file, node.expression.text, 0)
+      if (!found) return null
+      const object = unwrap(found.expression)
+      if (!ts.isObjectLiteralExpression(object)) return null
+      for (const property of object.properties) {
+        if (
+          ts.isPropertyAssignment(property) &&
+          (ts.isIdentifier(property.name) ||
+            ts.isStringLiteralLike(property.name)) &&
+          property.name.text === node.name.text
+        ) {
+          return this.resolve(property.initializer, found.file, depth + 1)
+        }
+      }
+    }
+    return null
+  }
+}
+
+type JobScan = { index: JobBodyIndex; unresolved: string[] }
+
+function indexJobBodyFiles(sources: SourceMap): JobScan {
+  const resolver = new JobNameResolver(sources)
   const index = new Map<string, string[]>()
-  for (const rel of sourceFiles()) {
-    const source = readFileSync(join(SRC_DIR, rel), "utf8")
-    for (const [, name] of source.matchAll(DECORATOR)) {
-      if (name === undefined) continue
+  const unresolved: string[] = []
+  for (const [rel, source] of sources) {
+    for (const call of decoratorCalls(source)) {
+      if (call.name !== DECORATOR_NAME) continue
+      const [argument] = call.args
+      const name = argument ? resolver.resolve(argument, rel) : null
+      if (name === null) {
+        unresolved.push(`${rel}:${call.line}`)
+        continue
+      }
       index.set(name, [...(index.get(name) ?? []), rel])
     }
   }
-  return index
+  return { index, unresolved }
 }
 
 function atomicJobsUsingOutsideTransaction(
@@ -223,10 +367,15 @@ function atomicJobsUsingOutsideTransaction(
 // em todo disparo. Nenhum job é atômico hoje, então a trava real não tem o que
 // reprovar: quem prova que ela funciona são os casos sintéticos abaixo.
 describe("job atômico não referencia a porta fora-de-tx", () => {
-  const bodyFiles = indexJobBodyFiles()
+  const sources = readSourceMap()
+  const { index: bodyFiles, unresolved } = indexJobBodyFiles(sources)
+
+  it("todo @MaintenanceJob tem o nome resolvido (literal ou constante)", () => {
+    expect(unresolved).toEqual([])
+  })
 
   it("varredura resolve exatamente um arquivo de corpo por job do kernel", () => {
-    expect(sourceFiles().length).toBeGreaterThan(0)
+    expect(sources.size).toBeGreaterThan(0)
 
     const unresolved = KERNEL_JOB_NAMES.filter(
       (name) => (bodyFiles.get(name) ?? []).length !== 1
@@ -265,9 +414,86 @@ describe("job atômico não referencia a porta fora-de-tx", () => {
     const offenders = atomicJobsUsingOutsideTransaction(
       KERNEL_MAINTENANCE_JOBS,
       bodyFiles,
-      (file) => readFileSync(join(SRC_DIR, file), "utf8")
+      (file) => sources.get(file) ?? ""
     )
     expect(offenders).toEqual([])
+  })
+
+  describe("prova sintética do índice de jobs", () => {
+    const scan = (files: Record<string, string>): JobScan =>
+      indexJobBodyFiles(new Map(Object.entries(files)))
+
+    it("indexa nome literal na mesma linha de outro decorator", () => {
+      const { index } = scan({
+        "a.job.ts": `class A { @Other() @MaintenanceJob("a.purge") async run() {} }`,
+      })
+      expect(index.get("a.purge")).toEqual(["a.job.ts"])
+    })
+
+    it("indexa nome dado por constante local, `as const` e objeto", () => {
+      const { index, unresolved } = scan({
+        "a.job.ts": [
+          `const PURGE = "a.purge" as const`,
+          `const JOBS = { sweep: "a.sweep" } as const`,
+          `class A {`,
+          `  @MaintenanceJob(PURGE) async run() {}`,
+          `  @MaintenanceJob(JOBS.sweep) async sweep() {}`,
+          `}`,
+        ].join("\n"),
+      })
+      expect(unresolved).toEqual([])
+      expect([...index.keys()].sort()).toEqual(["a.purge", "a.sweep"])
+    })
+
+    it("segue constante importada, com alias e `.js` no specifier", () => {
+      const { index, unresolved } = scan({
+        "jobs/names.ts": `export const PURGE_JOB = "b.purge"`,
+        "jobs/b.job.ts": [
+          `import { PURGE_JOB as NAME } from "./names.js"`,
+          `class B { @MaintenanceJob(NAME) async run() {} }`,
+        ].join("\n"),
+      })
+      expect(unresolved).toEqual([])
+      expect(index.get("b.purge")).toEqual(["jobs/b.job.ts"])
+    })
+
+    it("nome que não resolve (variável dinâmica, função) vai para unresolved", () => {
+      const { index, unresolved } = scan({
+        "c.job.ts": [
+          `const name = compute()`,
+          `class C {`,
+          `  @MaintenanceJob(name) async run() {}`,
+          `  @MaintenanceJob(build("x")) async other() {}`,
+          `}`,
+        ].join("\n"),
+      })
+      expect(index.size).toBe(0)
+      expect(unresolved).toEqual(["c.job.ts:3", "c.job.ts:4"])
+    })
+
+    it("o job com nome em constante entra na checagem de atomic + outsideTransaction", () => {
+      const files = {
+        "d.job.ts": [
+          `const NAME = "d.purge"`,
+          `class D { @MaintenanceJob(NAME) async run() { this.tx.outsideTransaction() } }`,
+        ].join("\n"),
+      }
+      const { index } = scan(files)
+      expect(
+        atomicJobsUsingOutsideTransaction(
+          [{ name: "d.purge", cron: "0 3 * * *", lockId: 99, atomic: true }],
+          index,
+          (file) => files[file as keyof typeof files]
+        )
+      ).toEqual(["d.purge → d.job.ts"])
+    })
+
+    it("comentário que cita o decorator não indexa nada", () => {
+      const { index } = scan({
+        "e.ts": `// @MaintenanceJob("e.purge")\nexport {}`,
+      })
+      expect(index.size).toBe(0)
+    })
   })
 
   describe("prova sintética da trava", () => {

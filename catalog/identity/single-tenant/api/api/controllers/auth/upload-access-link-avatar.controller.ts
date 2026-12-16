@@ -23,7 +23,10 @@ import {
   AvatarFileRequiredError,
   InvalidAccessLinkError,
 } from "../../../domain/errors"
-import { AccessLinkAvatarUploadResponseDto } from "../../contracts/identity.contract"
+import {
+  AccessLinkAvatarUploadBodyDto,
+  AccessLinkAvatarUploadResponseDto,
+} from "../../contracts/identity.contract"
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
@@ -54,7 +57,7 @@ export class UploadAccessLinkAvatarController {
   // memória). Espelha o default de ATTACHMENT_MAX_UPLOAD_BYTES; o use case
   // revalida contra o config e segue como gate autoritativo.
   // SPEC_DEVIATION: REM-39 previa `fields: 0` nos dois controllers de avatar;
-  // esta rota consome o campo multipart "token" (ver @Body("token") abaixo),
+  // esta rota consome o campo multipart "token" (ver `AccessLinkAvatarUploadBodyDto` abaixo),
   // então o teto precisa ser 1 — 0 rejeitaria toda chamada legítima com 400.
   // Reason: GHSA-72gw-mp4g-v24j pede limitar os campos extras ao mínimo que a
   // rota realmente aceita, não zerá-los onde ela já declara um campo obrigatório.
@@ -67,8 +70,9 @@ export class UploadAccessLinkAvatarController {
   )
   async handle(
     @UploadedFile() file: Express.Multer.File | undefined,
-    @Body("token") token: string | undefined
+    @Body() body: AccessLinkAvatarUploadBodyDto
   ): Promise<{ attachmentId: string }> {
+    const { token } = body
     if (file === undefined) {
       throw new AvatarFileRequiredError()
     }

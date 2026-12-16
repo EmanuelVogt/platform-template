@@ -4,6 +4,12 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [4.1.1]
+
+### Fixed
+
+- `POST /v1/auth/access-link/avatar` answered 500: its `@Body("token")` was typed `string`, which the kernel's strict Zod pipe rejects. The form field is now declared as a Zod DTO (`AccessLinkAvatarUploadBodyDto`); the route contract is unchanged.
+
 ## [4.1.0]
 
 ### Added

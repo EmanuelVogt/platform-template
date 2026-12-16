@@ -199,6 +199,14 @@ export class AvatarUploadResponseDto extends createZodDto(
   avatarUploadResponseSchema
 ) {}
 
+// Só o campo de texto do multipart; o arquivo chega por `@UploadedFile()`.
+export const accessLinkAvatarUploadBodySchema = z.object({
+  token: z.string().optional(),
+})
+export class AccessLinkAvatarUploadBodyDto extends createZodDto(
+  accessLinkAvatarUploadBodySchema
+) {}
+
 export const accessLinkAvatarUploadResponseSchema = z.object({
   attachmentId: z.string(),
 })

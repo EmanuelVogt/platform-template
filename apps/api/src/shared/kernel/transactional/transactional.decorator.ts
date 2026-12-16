@@ -1,3 +1,5 @@
+import { copyMethodMetadata } from "../decorators/copy-method-metadata"
+
 import {
   getActiveTransactionManager,
   type TxOptions,
@@ -28,6 +30,7 @@ export function Transactional(opts: TxOptions = {}): MethodDecorator {
       }
       return manager.run(invoke, opts)
     }
+    copyMethodMetadata(original, descriptor.value as object)
   }
 }
 

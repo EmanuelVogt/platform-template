@@ -1,5 +1,7 @@
 import { Cron } from "@nestjs/schedule"
 
+import { copyMethodMetadata } from "../decorators/copy-method-metadata"
+
 import {
   maintenanceRegistry,
   type MaintenanceJobName,
@@ -29,6 +31,7 @@ export function MaintenanceJob(name: MaintenanceJobName): MethodDecorator {
       const body = (): Promise<void> => original.apply(this, args)
       return getActiveMaintenanceRuntime()?.run(name, body) ?? body()
     }
+    copyMethodMetadata(original, descriptor.value as object)
     Cron(spec.cron, cronOptions)(target, propertyKey, descriptor)
   }
 }

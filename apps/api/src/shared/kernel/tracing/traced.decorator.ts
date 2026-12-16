@@ -1,5 +1,7 @@
 import { SpanStatusCode, trace } from "@opentelemetry/api"
 
+import { copyMethodMetadata } from "../decorators/copy-method-metadata"
+
 export type TracedOptions = {
   name?: string
 }
@@ -29,5 +31,6 @@ export function Traced(opts: TracedOptions = {}): MethodDecorator {
         }
       })
     }
+    copyMethodMetadata(original, descriptor.value as object)
   }
 }

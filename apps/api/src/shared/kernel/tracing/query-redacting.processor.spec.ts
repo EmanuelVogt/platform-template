@@ -35,4 +35,11 @@ describe("QueryRedactingSpanProcessor", () => {
     const span = startSpan({ "http.target": "/x" })
     expect(span.attributes).toEqual({ "http.target": "/x" })
   })
+
+  it("onEnd, forceFlush e shutdown são no-ops que resolvem", async () => {
+    const processor = new QueryRedactingSpanProcessor()
+    expect(processor.onEnd()).toBeUndefined()
+    await expect(processor.forceFlush()).resolves.toBeUndefined()
+    await expect(processor.shutdown()).resolves.toBeUndefined()
+  })
 })

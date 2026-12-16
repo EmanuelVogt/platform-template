@@ -233,4 +233,19 @@ describe("ResilientRateLimiter", () => {
     expect(warns).toHaveLength(1)
     expect(emitted.map((e) => e.name)).toEqual(["rate-limiter.degraded"])
   })
+
+  it("peek e reset vão ao primário saudável e caem no fallback degradado", async () => {
+    const { limiter, primary } = makeHarness()
+    await limiter.peek("k", 5, 60)
+    await limiter.reset("k")
+    expect(primary.peek).toHaveBeenCalledWith("k", 5, 60)
+    expect(primary.reset).toHaveBeenCalledWith("k")
+
+    primary.peek.mockRejectedValue(REDIS_DOWN)
+    await expect(limiter.peek("k", 5, 60)).resolves.toMatchObject({
+      allowed: true,
+    })
+    await expect(limiter.reset("k")).resolves.toBeUndefined()
+    expect(primary.reset).toHaveBeenCalledTimes(1)
+  })
 })

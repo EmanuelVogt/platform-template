@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   SCALAR_CDN_INTEGRITY,
+  mountDocs,
   SCALAR_CDN_URL,
   shouldMountDocs,
   withScriptIntegrity,
 } from "./docs"
+
+vi.mock("@scalar/nestjs-api-reference", () => ({
+  apiReference: () => () => undefined,
+}))
 
 describe("shouldMountDocs", () => {
   it("DOCS_ENABLED=false → não monta", () => {
@@ -27,5 +32,41 @@ describe("bundle do Scalar fixado", () => {
     const out = withScriptIntegrity(html)
     expect(out).toContain(`integrity="${SCALAR_CDN_INTEGRITY}"`)
     expect(out).toContain('crossorigin="anonymous"')
+  })
+})
+
+describe("mountDocs", () => {
+  it("põe a CSP e reescreve o script do Scalar só em respostas string", async () => {
+    const handlers: ((req: unknown, res: unknown, next: () => void) => void)[] =
+      []
+    const server = {
+      use: (_path: string, handler: (typeof handlers)[number]) => {
+        handlers.push(handler)
+      },
+    }
+    const app = { getHttpAdapter: () => ({ getInstance: () => server }) }
+    await mountDocs(app as never, {} as never)
+
+    const sent: unknown[] = []
+    const headers: Record<string, string> = {}
+    const res = {
+      setHeader: (name: string, value: string) => {
+        headers[name] = value
+      },
+      send: (body: unknown) => {
+        sent.push(body)
+        return res
+      },
+    }
+    const next = vi.fn()
+    handlers[0]?.({}, res, next)
+    expect(next).toHaveBeenCalledOnce()
+    expect(headers["Content-Security-Policy"]).toContain("cdn.jsdelivr.net")
+
+    res.send(`<script src="${SCALAR_CDN_URL}"></script>`)
+    const buffer = Buffer.from("x")
+    res.send(buffer)
+    expect(sent[0]).toContain(`integrity="${SCALAR_CDN_INTEGRITY}"`)
+    expect(sent[1]).toBe(buffer)
   })
 })

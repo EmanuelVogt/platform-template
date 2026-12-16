@@ -43,11 +43,6 @@ export const ALLOWLIST = [
     floor: { statements: 0, branches: 100, functions: 100, lines: 0 },
   },
   {
-    file: "apps/api/src/docs/docs.ts",
-    reason: "monta o Scalar/Swagger no boot; só o e2e de docs o toca",
-    floor: { statements: 33, branches: 100, functions: 33, lines: 33 },
-  },
-  {
     file: "apps/api/src/shared/kernel/idempotency/idempotency.cleanup.ts",
     reason: "job de limpeza agendado; falta teste do próprio job",
     floor: { statements: 50, branches: 100, functions: 50, lines: 50 },
@@ -75,6 +70,18 @@ export const ALLOWLIST = [
   {
     file: "apps/api/src/shared/kernel/scheduling/advisory-lock.ts",
     reason: "ramo de lock já ocupado só se prova com dois clientes",
+    floor: { statements: 100, branches: 50, functions: 100, lines: 100 },
+  },
+  {
+    file: "apps/web-vite/src/app/router/product-routes.tsx",
+    reason:
+      "seam de produto que nasce como lista vazia; nada no template o exercita",
+    floor: { statements: 0, branches: 100, functions: 100, lines: 0 },
+  },
+  {
+    file: "apps/web-vite/src/shared/config/env.ts",
+    reason:
+      "lê import.meta.env no import; o ramo sem window (SSR) não existe no jsdom",
     floor: { statements: 100, branches: 50, functions: 100, lines: 100 },
   },
   {

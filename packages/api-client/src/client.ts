@@ -77,13 +77,23 @@ function readCsrfToken(): string | null {
 
 // Double-submit do CsrfGuard: reflete o cookie de CSRF em X-CSRF-Token em toda
 // mutação. Sob SameSite=Lax (dev) o cookie não existe → header omitido →
-// guard ignora. O transporte cuida do header — não é parâmetro por operação.
+// guard ignora. O transporte cuida dos headers (X-CSRF-Token, Idempotency-Key) —
+// não são parâmetro por operação.
 instance.interceptors.request.use((config) => {
   const method = config.method?.toLowerCase()
   if (method !== undefined && MUTATING_METHODS.has(method)) {
     const token = readCsrfToken()
     if (token !== null) {
       config.headers.set("X-CSRF-Token", token)
+    }
+    // Uma chave por tentativa de mutação: a API só deduplica as rotas
+    // `@Idempotent` e ignora a chave nas demais. Quem já passou a sua (retry
+    // do próprio chamador reusando a chave) não é sobrescrito.
+    if (
+      !config.headers.has("Idempotency-Key") &&
+      typeof globalThis.crypto?.randomUUID === "function"
+    ) {
+      config.headers.set("Idempotency-Key", globalThis.crypto.randomUUID())
     }
   }
   return config

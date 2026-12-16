@@ -195,4 +195,4 @@ Each rule names its gate; the sections above carry the rest.
 6. `@Transactional` on multi-repository writes; external IO and a second pool connection never inside the transaction; a repository takes no `tx` parameter. Gate: `transactional-coverage` spec, hook.
 7. Logger via `LoggerFactory.forModule`; no `console.*`. Gate: lint, hook.
 8. `throw` is the only error path; no `Result<T>`/`Either`. Gate: hook.
-9. A mutating route with an external effect or aggregate creation is `@Idempotent`. Gate: review.
+9. A mutating route with an external effect or aggregate creation is `@Idempotent`, and never on a read. Gate: review; `idempotency-coverage` spec for the read half.

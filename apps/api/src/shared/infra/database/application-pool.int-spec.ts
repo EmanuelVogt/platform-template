@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks"
 import { performance } from "node:perf_hooks"
 
 import { sql } from "drizzle-orm"
@@ -59,6 +60,34 @@ describe("ApplicationPool (integração)", () => {
 
   beforeEach(async () => {
     await truncateKernel(pool)
+  })
+
+  it("o callback de connect() mantém o AsyncLocalStorage de quem pediu, mesmo quando a fila o entrega no release de outro", async () => {
+    const small = new ApplicationPool(
+      {
+        connectionString: testDatabaseUrl(),
+        max: 1,
+        connectionTimeoutMillis: 5000,
+      },
+      { maxWaiting: 5, acquireWarnMs: 500 }
+    )
+    const als = new AsyncLocalStorage<string>()
+    try {
+      const holder = await small.connect()
+      const seen = new Promise<string | undefined>((resolve) => {
+        als.run("quem-pediu", () => {
+          small.connect((_err, _client, done) => {
+            resolve(als.getStore())
+            done()
+          })
+        })
+      })
+      // O release roda fora do contexto de quem está na fila.
+      holder.release()
+      expect(await seen).toBe("quem-pediu")
+    } finally {
+      await small.end()
+    }
   })
 
   function insert(eventId: string): Promise<unknown> {

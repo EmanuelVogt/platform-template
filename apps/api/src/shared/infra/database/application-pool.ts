@@ -1,3 +1,4 @@
+import { AsyncResource } from "node:async_hooks"
 import { performance } from "node:perf_hooks"
 
 import { Pool } from "pg"
@@ -111,17 +112,21 @@ export class ApplicationPool extends Pool implements MeteredPool {
 
   private acquire(callback: PoolConnectCallback): void {
     const startedAt = performance.now()
+    // O pg-pool entrega o callback de uma fila interna, fora do async context de
+    // quem pediu a conexão: sem bind, o AsyncLocalStorage (RequestContext,
+    // transação) se perde ali e o chamador segue sem correlationId/ator.
+    const bound = AsyncResource.bind(callback)
     super.connect((err, client, done) => {
       this.reportAcquisition(startedAt)
       if (err) {
-        callback(this.translateAcquireError(err), undefined, noopRelease)
+        bound(this.translateAcquireError(err), undefined, noopRelease)
         return
       }
       if (!client) {
-        callback(err, client, done)
+        bound(err, client, done)
         return
       }
-      callback(undefined, client, this.guardCheckout(client, done))
+      bound(undefined, client, this.guardCheckout(client, done))
     })
   }
 

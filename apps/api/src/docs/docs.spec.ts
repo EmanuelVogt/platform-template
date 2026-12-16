@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { mockOf } from "../shared/test/unit"
+
 import {
   SCALAR_CDN_INTEGRITY,
   mountDocs,
@@ -7,6 +9,8 @@ import {
   shouldMountDocs,
   withScriptIntegrity,
 } from "./docs"
+
+import type { HttpServer, INestApplication } from "@nestjs/common"
 
 vi.mock("@scalar/nestjs-api-reference", () => ({
   apiReference: () => () => undefined,
@@ -44,8 +48,16 @@ describe("mountDocs", () => {
         handlers.push(handler)
       },
     }
-    const app = { getHttpAdapter: () => ({ getInstance: () => server }) }
-    await mountDocs(app as never, {} as never)
+    const app = mockOf<INestApplication>({
+      getHttpAdapter: vi.fn(() =>
+        mockOf<HttpServer>({ getInstance: () => server })
+      ),
+    })
+    await mountDocs(app, {
+      openapi: "3.0.0",
+      info: { title: "t", version: "1" },
+      paths: {},
+    })
 
     const sent: unknown[] = []
     const headers: Record<string, string> = {}

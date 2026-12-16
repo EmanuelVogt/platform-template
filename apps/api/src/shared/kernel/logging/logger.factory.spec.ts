@@ -77,6 +77,14 @@ describe("createRootLogger", () => {
     expect(options).not.toHaveProperty("transport")
   })
 
+  it("em staging não injeta pretty (pino-pretty é devDependency)", () => {
+    withEnv({ NODE_ENV: "staging" })
+    createRootLogger()
+    const options = (pinoMock as Mock).mock.calls[0]?.[0]
+    expect(options).toMatchObject({ level: "debug" })
+    expect(options).not.toHaveProperty("transport")
+  })
+
   it("LOG_LEVEL explícito sobrepõe o default por ambiente", () => {
     withEnv({ NODE_ENV: "development", LOG_LEVEL: "warn" })
     createRootLogger()

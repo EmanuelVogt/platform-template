@@ -23,8 +23,8 @@ code review.
 | The HTTP contract has one truth | Zod → DTOs → `openapi.json` → generated client (`@platform/api-client`); CI fails on an uncommitted contract; a change breaks on the front, never silently in the API    |
 | Errors are a contract           | every error is RFC 7807 `application/problem+json` with `correlationId`, never a stack, SQL or path                                                                     |
 
-Quality gates: TypeScript `strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`,
-`any` and `eslint-disable` are errors; Vitest 4 as the single runner over four projects
+Quality gates: TypeScript `strict` + `noUncheckedIndexedAccess`,
+`any` is an error and inline `eslint-disable` is ignored (`noInlineConfig`); Vitest 4 as the single runner over four projects
 (`api`, `api-int`, `api-e2e`, `web`) against real Postgres and Redis (testcontainers);
 coverage floor of 90 % on every metric, never lowered; pre-push runs
 `db:check:journal → typecheck → lint → harness`.

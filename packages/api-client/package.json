@@ -28,8 +28,10 @@
   "scripts": {
     "clean": "rm -rf dist generated/.kubb",
     "generate": "kubb generate",
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "lint:fix": "eslint --fix src"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.100.14",
@@ -42,8 +44,11 @@
     "@kubb/plugin-react-query": "^3.0.0",
     "@kubb/plugin-ts": "^3.0.0",
     "@kubb/plugin-zod": "^3.0.0",
+    "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
+    "eslint": "^10",
     "typescript": "~6",
+    "vitest": "^4.1.10",
     "zod": "^4.4.3"
   },
   "peerDependencies": {

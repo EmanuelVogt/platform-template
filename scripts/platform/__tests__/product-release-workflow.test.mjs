@@ -4,6 +4,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { parse as parseYaml } from "yaml"
+import { assertEveryWebhookMustAnswer2xx } from "./lib/webhook-step.mjs"
 
 const WORKFLOW_PATH = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -119,6 +120,7 @@ test("webhook and health check are skipped with a notice when absent, secrets on
   )
   assert.match(deploy.run, /-z "\$DEPLOY_WEBHOOK"/)
   assert.match(deploy.run, /::notice::/)
+  assertEveryWebhookMustAnswer2xx(deploy.run)
   const health = stepNamed(
     publish,
     "Wait for production to report the release commit"

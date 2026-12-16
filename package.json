@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --config vitest.coverage.mts --coverage",
+    "coverage:floor": "node scripts/coverage-per-file.mjs",
     "test:int": "vitest run --config vitest.integration.mts --project api-int",
     "test:e2e": "vitest run --config vitest.integration.mts --project api-e2e",
     "test:db": "vitest run --config vitest.integration.mts",

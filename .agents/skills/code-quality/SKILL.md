@@ -75,8 +75,8 @@ Casing table by kind and file naming: back in `../backend-architecture/SKILL.md`
 
 ## TS typing
 
-- Strict `tsconfig`: `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `exactOptionalPropertyTypes`. Applies to both apps, no exception — index access always yields `| undefined` and the missing case has to be handled.
-- **`any` is forbidden** (ESLint error). `unknown` + narrowing.
+- Strict `tsconfig`: `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`. `exactOptionalPropertyTypes` is not enabled — flipping it is a product-wide type change the platform does not force. Applies to both apps, no exception — index access always yields `| undefined` and the missing case has to be handled.
+- **`any` is forbidden** (ESLint error in production code; test files relax `no-explicit-any` and the `no-unsafe-*` rules). `unknown` + narrowing.
 - `unknown` at external boundaries (parse, IO); `never` in exhaustive checks.
 - `type` by default; `interface` only for declaration merging.
 - `as` only at a boundary or after narrowing. Never `as any` / `as unknown as X`.
@@ -116,8 +116,8 @@ Casing table by kind and file naming: back in `../backend-architecture/SKILL.md`
 
 - Prettier = the single formatter, no style debate.
 - ESLint: `typescript-eslint` strictTypeChecked + stylisticTypeChecked, `import-x` (order, no-cycle), `unused-imports`; front adds react/react-hooks/jsx-a11y.
-- **Suppressing lint is forbidden** — no `eslint-disable` in any form, no turning a rule off in the file. Conflict with a mandatory framework pattern → escalate to the user, never suppress inline.
-- CI blocks merge on lint/format/typecheck error.
+- **Suppressing lint is forbidden** — no `eslint-disable` in any form, no turning a rule off in the file. The shared config sets `noInlineConfig`, so an inline directive is ignored and reported rather than honoured. Conflict with a mandatory framework pattern → escalate to the user, never suppress inline.
+- CI blocks merge on lint/typecheck error (`full-suite.yml`: `quality`) and on a red harness or eslint-config test (`tooling`). Format is enforced by the pre-commit hook; the template's own `format.yml` is not shipped to products.
 
 ## PR / scope
 

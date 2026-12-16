@@ -15,7 +15,8 @@ function fromType(type) {
 // Mesma base de fsd.js, com a rota `app/` do Next App Router entrando como
 // element próprio: `app` (raiz do repo, roteamento de arquivos) só pode
 // importar `_app` (bootstrap/providers) e `_pages` (composição de página) —
-// nunca camadas internas direto, mesmo papel de `pages` em fsd.js. `_app` e
+// nunca camadas internas direto, mesmo papel de `pages` em fsd.js. O `app` é ancorado
+// (`partialMatch: false`): sem isso um `src/shared/app/` qualquer virava `app`. `_app` e
 // `_pages` levam `_` porque `app`/`pages` já são reservados pelo Next.
 export const fsdNextConfig = tseslint.config(
   {
@@ -32,7 +33,7 @@ export const fsdNextConfig = tseslint.config(
         "src/**/*.d.ts",
       ],
       "boundaries/elements": [
-        { type: "app", pattern: "app" },
+        { type: "app", pattern: "app", partialMatch: false },
         { type: "_app", pattern: "src/_app" },
         { type: "_pages", pattern: "src/_pages/*" },
         { type: "widgets", pattern: "src/widgets/*" },
@@ -45,6 +46,9 @@ export const fsdNextConfig = tseslint.config(
       ],
     },
     rules: {
+      // Arquivo sob o include que não casa com elemento nenhum fica fora de toda
+      // checagem de camada em silêncio; aqui ele vira erro.
+      "boundaries/no-unknown-files": "error",
       "boundaries/dependencies": [
         "error",
         {

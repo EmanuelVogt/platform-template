@@ -146,7 +146,7 @@ Repository variables (all optional) and secrets (repo-level):
 | `IMAGE_PLATFORMS` | var | buildx platforms, default `linux/amd64` |
 | `APP_NAME`, `APP_LOCALE` | var | web build args; unset keeps the Dockerfile defaults |
 | `STAGING_HEALTH_URL`, `PRODUCTION_HEALTH_URL` | var | `/health` URL polled after the redeploy; unset skips the poll |
-| `STAGING_DEPLOY_WEBHOOK`, `PRODUCTION_DEPLOY_WEBHOOK` | secret | redeploy hook called after the images exist; unset skips the redeploy with a notice |
+| `STAGING_DEPLOY_WEBHOOK`, `PRODUCTION_DEPLOY_WEBHOOK` | secret | redeploy hook(s) called after the images exist — one URL, or several separated by newlines; each must answer HTTP 2xx (a redirect fails the step); unset skips the redeploy with a notice |
 
 The workflows need the repository's package write permission on GHCR. Which provider the
 webhook reaches, and how it pulls `:staging` / `:production`, is whatever your environment

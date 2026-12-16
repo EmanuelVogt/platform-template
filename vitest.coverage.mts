@@ -18,6 +18,7 @@ export default defineConfig({
   test: {
     projects: [
       `${WEB_DIR}/vitest.config.ts`,
+      "packages/api-client/vitest.config.mts",
       "apps/api/vitest.config.mts",
       "apps/api/vitest.int.config.mts",
       "apps/api/vitest.e2e.config.mts",
@@ -30,9 +31,15 @@ export default defineConfig({
       // Sem isto o Vitest engole o relatório quando um teste falha, e o run que
       // mais precisa dos números — o vermelho — é o único que não os emite.
       reportOnFailure: true,
+      // O piso por arquivo roda depois, em `scripts/coverage-per-file.mjs` (o
+      // `perFile` do Vitest valeria para os thresholds agregados abaixo também).
       // `include` explícito é o que faz arquivo sem teste entrar na conta: o
       // `coverage.all` do Vitest 3 não existe mais.
-      include: ["apps/api/src/**/*.ts", `${WEB_DIR}/src/**/*.{ts,tsx}`],
+      include: [
+        "apps/api/src/**/*.ts",
+        `${WEB_DIR}/src/**/*.{ts,tsx}`,
+        "packages/api-client/src/**/*.ts",
+      ],
       exclude: [
         "**/*.spec.ts",
         "**/*.int-spec.ts",
@@ -41,6 +48,8 @@ export default defineConfig({
         "**/*.stories.tsx",
         "**/*.d.ts",
         "**/*.fixture.ts",
+        // Exclusões amplas, dívida conhecida: o que for lógica testável mora fora
+        // de `main.ts` e `db/**` (ex.: `check-journal.ts`, com spec próprio).
         "apps/api/src/main.ts",
         "apps/api/src/db/**",
         // Entry-point de CLI que escreve openapi.json em disco — mesma
@@ -77,6 +86,12 @@ export default defineConfig({
           lines: 90,
         },
         [`${WEB_DIR}/src/**`]: {
+          statements: 90,
+          branches: 90,
+          functions: 90,
+          lines: 90,
+        },
+        "packages/api-client/src/**": {
           statements: 90,
           branches: 90,
           functions: 90,

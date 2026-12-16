@@ -5,7 +5,7 @@
 # NEXT_PUBLIC_API_URL NÃO entra no build: o entrypoint a exige no start e escreve public/env.js.
 # NEXT_PUBLIC_APP_NAME/LOCALE são cozidos no build -> build-arg.
 
-FROM node:22-slim AS base
+FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     CI=true
@@ -38,7 +38,7 @@ COPY openapi.json ./openapi.json
 RUN NEXT_PUBLIC_API_URL=http://localhost:3000 pnpm turbo build --filter=web
 
 # 3. Servidor Next.js standalone non-root (porta 3000)
-FROM node:22-alpine AS runner
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runner
 ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0

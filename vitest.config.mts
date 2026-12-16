@@ -19,6 +19,7 @@ export default defineConfig({
   test: {
     projects: [
       "apps/api/vitest.config.mts",
+      "packages/api-client/vitest.config.mts",
       ...(WEB_PROJECT ? [WEB_PROJECT] : []),
     ],
   },

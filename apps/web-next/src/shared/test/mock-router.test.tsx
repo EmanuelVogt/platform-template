@@ -1,4 +1,3 @@
-// eslint-disable-next-line import-x/order -- deve vir antes de next/navigation: o vi.mock hoisted de mock-router.tsx só intercepta imports resolvidos depois dele (ver o JSDoc lá)
 import { mockRouter } from "./mock-router"
 
 import { render, screen } from "@testing-library/react"

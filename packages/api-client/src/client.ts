@@ -34,6 +34,19 @@ export type ResponseConfig<TData = unknown> = {
 
 export type ResponseErrorConfig<TError = unknown> = AxiosError<TError>
 
+function toQueryValue(value: unknown): string {
+  if (typeof value === "string") return value
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    typeof value === "bigint"
+  ) {
+    return String(value)
+  }
+  if (value instanceof Date) return value.toISOString()
+  return JSON.stringify(value)
+}
+
 // Array em query = chave repetida (`ids=a&ids=b`), NUNCA o default do axios
 // (`ids[]=a`): o query parser "simple" do Express não junta colchetes e o DTO
 // recebe undefined — filtro vira no-op silencioso.
@@ -42,9 +55,9 @@ function serializeParams(params: Record<string, unknown>): string {
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null) continue
     if (Array.isArray(value)) {
-      for (const item of value) search.append(key, String(item))
+      for (const item of value) search.append(key, toQueryValue(item))
     } else {
-      search.append(key, String(value))
+      search.append(key, toQueryValue(value))
     }
   }
   return search.toString()
@@ -116,13 +129,12 @@ instance.interceptors.response.use(
         typeof data === "object" &&
         data !== null &&
         "correlationId" in data &&
-        typeof (data as { correlationId: unknown }).correlationId === "string"
+        typeof data.correlationId === "string"
       ) {
-        lastErrorCorrelationId = (data as { correlationId: string })
-          .correlationId
+        lastErrorCorrelationId = data.correlationId
       }
     }
-    return Promise.reject(error)
+    throw error
   }
 )
 
@@ -134,7 +146,7 @@ instance.interceptors.response.use(
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       onUnauthorizedHandler?.({ url: error.config?.url })
     }
-    return Promise.reject(error)
+    throw error
   }
 )
 

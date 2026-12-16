@@ -72,6 +72,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
+  tooling:
+    name: Harness + eslint-config
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Os testes dos hooks rodavam só no pre-push (lefthook) e os do eslint-config em
+      # lugar nenhum. O `format:check` fica de fora de propósito: o gate de formato é
+      # template-only (format.yml), ver format-gate.test.mjs.
+      - run: pnpm harness:test
+      - run: pnpm --filter @workspace/eslint-config test
+
   test-coverage:
     name: Coverage gate (api int + e2e, testcontainers)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
@@ -88,7 +105,9 @@ jobs:
       # test:coverage roda unit+int+e2e num processo Vitest só, funde a cobertura
       # e aplica os thresholds por glob — falha o build se erodir.
       - run: pnpm test:coverage
+      # Piso por arquivo sobre o relatório que o passo acima acabou de escrever.
+      - run: pnpm coverage:floor
       # CI-01/AC1: prova de independência de ordem do projeto api-e2e. Corre de novo,
       # sozinho e embaralhado — test:coverage acima já provou cobertura e correção,
       # este step só prova que a suíte não depende da ordem dos testes.
-      - run: pnpm test:e2e -- --sequence.shuffle
+      - run: pnpm test:e2e --sequence.shuffle

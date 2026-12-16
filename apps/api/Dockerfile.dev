@@ -2,16 +2,12 @@
 # Imagem de DEV do api: deps completas (inclui ts-node), source presente, migrate
 # + demo seed no entrypoint. NÃO é build de prod. Hot-reload via bind-mount +
 # volume anônimo de node_modules no compose (evita ABI de módulo nativo do host).
-FROM node:22-slim AS dev
+FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS dev
 ENV PNPM_HOME=/pnpm \
-    PATH=/pnpm:$PATH \
-    PUPPETEER_SKIP_DOWNLOAD=true \
-    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
-# chromium + fonts-liberation: PDF dos relatórios no container de dev (mesmo
-# trade-off do Dockerfile de prod — sem Liberation a acentuação some).
+    PATH=/pnpm:$PATH
 RUN corepack enable \
     && apt-get update \
-    && apt-get install -y --no-install-recommends tini chromium fonts-liberation \
+    && apt-get install -y --no-install-recommends tini \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Instala o workspace inteiro (não há prune aqui), então as deps do web entram

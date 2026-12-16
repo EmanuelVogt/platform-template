@@ -6,7 +6,7 @@
 # passar como build-arg; sem valor usam os defaults do app. A URL da API NÃO entra no
 # build: o container exige VITE_API_URL no start e escreve /env.js (docker/40-runtime-env.sh).
 
-FROM node:22-slim AS base
+FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     CI=true
@@ -37,7 +37,7 @@ COPY openapi.json ./openapi.json
 RUN pnpm turbo build --filter=web
 
 # 3. Servidor estático non-root (porta 8080)
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
+FROM nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0 AS runner
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
 # env.js é reescrito no start pelo usuário do nginx (uid 101).

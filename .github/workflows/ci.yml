@@ -110,7 +110,21 @@ jobs:
             echo "::notice::STAGING_DEPLOY_WEBHOOK is not set; skipping the deploy"
             exit 0
           fi
-          curl -fsS -X POST "$DEPLOY_WEBHOOK"
+          # One URL, or several separated by whitespace (one per line in the secret).
+          # Every call must answer 2xx: curl does not follow redirects, so a 3xx fails.
+          set -f
+          failed=0
+          for hook in $DEPLOY_WEBHOOK; do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$hook")" || code=000
+            case "$code" in
+              2??) echo "deploy webhook answered HTTP $code" ;;
+              *)
+                echo "::error::deploy webhook answered HTTP $code"
+                failed=1
+                ;;
+            esac
+          done
+          exit "$failed"
       - name: Wait for staging to report this commit
         env:
           HEALTH_URL: ${{ vars.STAGING_HEALTH_URL }}

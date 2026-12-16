@@ -25,6 +25,8 @@ const MAX_URL = 7500
 const PLATFORM_PREFIXES = [
   "apps/api/src/shared/",
   "apps/api/test/",
+  "apps/api/src/openapi/",
+  "apps/api/vitest.",
   "apps/web/src/app/",
   "apps/web/src/shared/",
   "packages/",
@@ -40,6 +42,8 @@ const PLATFORM_FILES = new Set([
   // Arquivos do kernel em apps/api/src/db: a pasta inteira não entra, porque o
   // `schema.ts` dela é do produto.
   "apps/api/drizzle.config.ts",
+  "apps/api/src/main.ts",
+  "apps/api/src/modules/module-boundaries.spec.ts",
   "apps/api/src/db/check-journal.ts",
   "apps/api/src/db/check-journal.spec.ts",
   "apps/api/src/db/generate-product.ts",

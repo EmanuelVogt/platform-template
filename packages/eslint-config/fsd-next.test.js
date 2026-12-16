@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
 import { fsdNextConfig } from "./fsd-next.js"
+import { lintFixture } from "./fsd-canary-fixture.js"
 
 const [boundariesConfig] = fsdNextConfig
 const elements = boundariesConfig.settings["boundaries/elements"]
@@ -22,6 +23,10 @@ function allowedTypesFrom(type) {
 describe("fsd-next element patterns", () => {
   it("roots `app` at the Next App Router directory", () => {
     assert.equal(elementPattern("app"), "app")
+    assert.equal(
+      elements.find((element) => element.type === "app")?.partialMatch,
+      false
+    )
   })
 
   it("defines _app and _pages under src/", () => {
@@ -72,5 +77,33 @@ describe("fsd-next files scope", () => {
       "app/**/*.{ts,tsx}",
       "src/**/*.{ts,tsx}",
     ])
+  })
+})
+
+describe("fsd-next lint canary", () => {
+  it("classifies only the root app/ as `app`, flags the rest", async () => {
+    const result = await lintFixture(
+      fsdNextConfig,
+      {
+        "src/_app/b.ts": "export const b = 1\n",
+        "src/shared/lib/d.ts":
+          "import { b } from '@/_app/b'\nexport const d = b\n",
+        // A nested `app` folder is shared code, not the router root.
+        "src/shared/app/c.ts":
+          "import { b } from '@/_app/b'\nexport const c = b\n",
+        "app/page.tsx": "import { b } from '@/_app/b'\nexport const p = b\n",
+        "src/stray.ts": "export const s = 1\n",
+      },
+      [
+        "src/shared/lib/d.ts",
+        "src/shared/app/c.ts",
+        "app/page.tsx",
+        "src/stray.ts",
+      ]
+    )
+    assert.deepEqual(result["src/shared/lib/d.ts"], ["boundaries/dependencies"])
+    assert.deepEqual(result["src/shared/app/c.ts"], ["boundaries/dependencies"])
+    assert.deepEqual(result["app/page.tsx"], [])
+    assert.deepEqual(result["src/stray.ts"], ["boundaries/no-unknown-files"])
   })
 })

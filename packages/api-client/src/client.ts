@@ -104,7 +104,7 @@ instance.interceptors.request.use((config) => {
     // do próprio chamador reusando a chave) não é sobrescrito.
     if (
       !config.headers.has("Idempotency-Key") &&
-      typeof globalThis.crypto?.randomUUID === "function"
+      typeof globalThis.crypto.randomUUID === "function"
     ) {
       config.headers.set("Idempotency-Key", globalThis.crypto.randomUUID())
     }

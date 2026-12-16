@@ -31,7 +31,7 @@ modules/<entry>/   <entry>.module.ts (exports facades only) · <entry>.config.ts
   files of `application/` are orchestration guards (ask a neighbour's facade, throw a domain error) and `require-*`
   helpers. Pure rule without IO → `domain/`; reusable `@Injectable` → `services/`; a helper private to one use case
   stays in its folder. A cycle between Nest modules → a leaf module both import (open-host service), never `forwardRef`.
-- `shared/kernel/` (one folder per concern: context, access, transactional, outbox, idempotency, scheduling, errors,
+- `shared/kernel/` (one folder per concern: context, access, decorators, transactional, outbox, idempotency, scheduling, errors,
   events, logging, tracing, listing, clock…) is aggregated by `shared-kernel.module.ts`: `@Global`, imported **only**
   by `AppModule`; a module never imports a kernel module, providers arrive through the container. Health and
   Database mount directly in `AppModule` (Database takes the aggregated schema the kernel must not import).
@@ -144,10 +144,21 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
 - **Outbox.** All state is kernel-owned in `_kernel` (`outbox`, `outbox_dead`, `processed_events`). Publishing without
   an open transaction throws; correlation, causation, tenant and `traceparent` enter the envelope from the context,
   never the caller. Each handler runs in an event context and a linked span and receives the raw `EventEnvelope` under
-  a **stable** consumer id (renaming re-runs history). Guarantees: **at-least-once** with backoff and a dead-letter
-  table after the retry budget; a missing listener is not success; no global ordering (best-effort FIFO per aggregate);
-  the lease is set and renewed per row on the Postgres clock; published rows and `processed_events` are purged by kernel jobs; `outbox:replay` refuses events whose payload was redacted (the owning flow re-emits); shutdown
-  drains in-flight work (bounded, before the pool closes). An IO handler accepts a duplicate in the crash window; stateful per-delivery IO uses its own queue.
+  a **stable** consumer id (renaming re-runs history). A handler is registered with the kernel `@OnOutboxEvent(name)`,
+  never a bare `@OnEvent`: the bare one swallows the handler's error, the event is marked published and is lost
+  (`event-handler-conformance` spec). Guarantees: **at-least-once** with backoff (`min(2^n s, 1h)` + jitter) and a
+  dead-letter table after `OUTBOX_MAX_ATTEMPTS` (default 14, past the 1h cap; the `outbox.dead_letters` gauge counts
+  the table); a handler gets `OUTBOX_HANDLER_TIMEOUT_MS` (default 30s) and a timeout is an ordinary failure; a missing
+  listener is not success; no global ordering and only **best-effort FIFO per aggregate** (rows are claimed oldest-due
+  first and sorted per aggregate inside a batch; a retry backoff on one event does not hold back later events of the
+  same aggregate, so a consumer needing strict order carries its own sequence); a wake-up drains batches until one comes
+  back short; dispatch starts at `onApplicationBootstrap`, after the listeners are registered; the lease is set and
+  renewed per row on the Postgres clock and every publish/retry/dead-letter write is conditional on the lease token
+  (a late worker cannot clobber a re-claimed row); dispatcher logs carry the event's `correlationId`; published rows and
+  `processed_events` are purged by kernel jobs; `outbox:replay` (compiled: `node dist/db/outbox-replay`) refuses events
+  whose payload was redacted (the owning flow re-emits) and bulk-replays dead letters with `--dead-since=<ISO>`;
+  shutdown drains in-flight work (bounded, before the pool closes). An IO handler accepts a duplicate in the crash
+  window; stateful per-delivery IO uses its own queue.
 - **Maintenance jobs.** `@MaintenanceJob("<scope>.<action>")`, registered via `registerMaintenanceJob` **at the top of
   the job's own file** with cron and a unique `lockId`; a duplicate name or `lockId` throws at boot — a collision
   silences a job forever. The runtime opens a job context, takes a **session** advisory lock on a dedicated client off
@@ -191,7 +202,7 @@ Each rule names its gate; the sections above carry the rest.
 2. Modules talk only through a facade or event, never a foreign repository, use case, port or table; a facade re-exports every type it returns. Gate: `module-boundaries` spec, hook.
 3. One Postgres schema per module; a new table enters `src/db/schema.ts` in the same commit. Gate: `schema-completeness` spec.
 4. `domain/` imports no NestJS, Drizzle, Zod, `RequestContext` or logger. Gate: hook, lint.
-5. An event leaves only via `OutboxPublisher.publish` inside `@Transactional`; never `EventEmitter.emit`. Gate: hook.
+5. An event leaves only via `OutboxPublisher.publish` inside `@Transactional`; never `EventEmitter.emit`; its handler uses `@OnOutboxEvent`. Only the kernel's in-process signals (`rate-limiter.degraded`/`.recovered`, not outbox events) are exempt, by allowlist. Gate: hook, `event-handler-conformance` spec.
 6. `@Transactional` on multi-repository writes; external IO and a second pool connection never inside the transaction; a repository takes no `tx` parameter. Gate: `transactional-coverage` spec, hook.
 7. Logger via `LoggerFactory.forModule`; no `console.*`. Gate: lint, hook.
 8. `throw` is the only error path; no `Result<T>`/`Either`. Gate: hook.

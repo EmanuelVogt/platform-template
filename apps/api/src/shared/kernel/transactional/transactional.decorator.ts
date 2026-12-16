@@ -1,3 +1,4 @@
+import { copyMethodMetadata } from "../decorators/copy-method-metadata"
 import { NonTransactionalInTransactionError } from "../errors/transaction-scope.errors"
 
 import { hasActiveTransaction } from "./transaction-context"
@@ -31,6 +32,7 @@ export function Transactional(opts: TxOptions = {}): MethodDecorator {
       }
       return manager.run(invoke, opts)
     }
+    copyMethodMetadata(original, descriptor.value as object)
   }
 }
 
@@ -68,5 +70,6 @@ export function NonTransactional(reason: string): MethodDecorator {
       }
       return original.apply(this, args)
     }
+    copyMethodMetadata(original, descriptor.value as object)
   }
 }

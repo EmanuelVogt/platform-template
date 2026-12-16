@@ -11,6 +11,7 @@ import {
 import {
   RedactedReplayError,
   replayByEventId,
+  replayDeadSince,
   replaySince,
 } from "./outbox-replay"
 
@@ -153,5 +154,41 @@ describe("outbox-replay (integração)", () => {
       .from(outbox)
       .where(eq(outbox.eventId, "s-old"))
     expect(sOld[0]?.publishedAt).not.toBeNull()
+  })
+  it("replayDeadSince reenfileira em bloco os dead letters desde a data e pula os redigidos", async () => {
+    const base = {
+      eventName: "x.event",
+      eventVersion: 1,
+      aggregateId: "a",
+      aggregateType: "t",
+      correlationId: "c",
+      occurredAt: new Date(),
+      attempts: 14,
+      lastError: "explodiu",
+    }
+    await db.insert(outboxDead).values([
+      {
+        ...base,
+        eventId: "dd-old",
+        payload: envelope("dd-old"),
+        deadLetteredAt: new Date("2025-01-01T00:00:00.000Z"),
+      },
+      { ...base, eventId: "dd-1", payload: envelope("dd-1") },
+      { ...base, eventId: "dd-2", payload: envelope("dd-2") },
+      {
+        ...base,
+        eventId: "dd-red",
+        payload: { ...envelope("dd-red"), payload: { token: "[REDACTED]" } },
+      },
+    ])
+
+    expect(await replayDeadSince(db, new Date("2026-01-01"))).toBe(2)
+
+    const live = (await db.select().from(outbox)).map((r) => r.eventId).sort()
+    expect(live).toEqual(["dd-1", "dd-2"])
+    const dead = (await db.select().from(outboxDead))
+      .map((r) => r.eventId)
+      .sort()
+    expect(dead).toEqual(["dd-old", "dd-red"])
   })
 })

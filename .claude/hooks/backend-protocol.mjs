@@ -308,7 +308,7 @@ const RULES = {
   emit: {
     id: "direct-emit",
     ref: "Golden Rule 5",
-    fix: "publish through OutboxPublisher.publish inside @Transactional; listen with OnEvent",
+    fix: "publish through OutboxPublisher.publish inside @Transactional; listen with OnOutboxEvent",
   },
   result: {
     id: "result-either",

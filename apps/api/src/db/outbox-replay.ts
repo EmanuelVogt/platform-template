@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, sql } from "drizzle-orm"
+import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm"
 
 import { loadDotenvForDev } from "../shared/config/load-dotenv"
 import {
@@ -116,6 +116,55 @@ export async function replaySince(db: DrizzleDb, since: Date): Promise<number> {
   return reset.length
 }
 
+const NOT_REDACTED_DEAD = sql`${outboxDead.payload}::text not like '%"[REDACTED]"%'`
+
+/**
+ * Reenfileira em bloco os dead letters com dead_lettered_at >= `since`
+ * (reinsere no outbox com attempts=0 e remove do outbox_dead, na mesma tx),
+ * pulando os de payload redigido. Retorna quantos voltaram à fila.
+ */
+export async function replayDeadSince(
+  db: DrizzleDb,
+  since: Date
+): Promise<number> {
+  return db.transaction(async (tx) => {
+    const dead = await tx
+      .select()
+      .from(outboxDead)
+      .where(and(gte(outboxDead.deadLetteredAt, since), NOT_REDACTED_DEAD))
+      .for("update")
+    if (dead.length === 0) {
+      return 0
+    }
+    await tx
+      .insert(outbox)
+      .values(
+        dead.map((row) => ({
+          eventId: row.eventId,
+          eventName: row.eventName,
+          eventVersion: row.eventVersion,
+          aggregateId: row.aggregateId,
+          aggregateType: row.aggregateType,
+          payload: row.payload,
+          correlationId: row.correlationId,
+          causationId: row.causationId,
+          tenantId: row.tenantId,
+          traceparent: row.traceparent,
+          occurredAt: row.occurredAt,
+          attempts: 0,
+        }))
+      )
+      .onConflictDoNothing()
+    await tx.delete(outboxDead).where(
+      inArray(
+        outboxDead.eventId,
+        dead.map((row) => row.eventId)
+      )
+    )
+    return dead.length
+  })
+}
+
 function parseArg(name: string): string | null {
   const prefix = `--${name}=`
   const arg = process.argv.find((a) => a.startsWith(prefix))
@@ -129,6 +178,7 @@ async function main(): Promise<void> {
     const db = createDrizzle(pool, schema)
     const eventId = parseArg("event-id")
     const since = parseArg("since")
+    const deadSince = parseArg("dead-since")
 
     if (eventId) {
       const n = await replayByEventId(db, eventId)
@@ -136,8 +186,15 @@ async function main(): Promise<void> {
     } else if (since) {
       const n = await replaySince(db, new Date(since))
       console.info(`[outbox:replay] since=${since}: ${n} reenfileirado(s)`)
+    } else if (deadSince) {
+      const n = await replayDeadSince(db, new Date(deadSince))
+      console.info(
+        `[outbox:replay] dead-since=${deadSince}: ${n} reenfileirado(s)`
+      )
     } else {
-      console.error("uso: outbox:replay --event-id=<id> | --since=<ISO>")
+      console.error(
+        "uso: outbox:replay --event-id=<id> | --since=<ISO> | --dead-since=<ISO>"
+      )
       process.exitCode = 1
     }
   } finally {
@@ -145,7 +202,7 @@ async function main(): Promise<void> {
   }
 }
 
-// Só executa quando rodado direto (ts-node), não quando importado por teste.
+// Só executa quando rodado direto (node dist/db/outbox-replay ou ts-node), não quando importado por teste.
 if (require.main === module) {
   void main().catch((err: unknown) => {
     console.error(

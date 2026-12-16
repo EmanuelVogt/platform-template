@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common"
-import { OnEvent } from "@nestjs/event-emitter"
 import { ulid } from "ulid"
 
+import { OnOutboxEvent } from "../../../../../shared/kernel/events/on-outbox-event.decorator"
 import {
   type AppLogger,
   LoggerFactory,
@@ -59,7 +59,7 @@ export class NotificationRequestedHandler {
     this.log = loggerFactory.forModule("NotificationRequested")
   }
 
-  @OnEvent(NotificationRequested.EVENT_NAME)
+  @OnOutboxEvent(NotificationRequested.EVENT_NAME)
   @Transactional()
   @Traced({ name: "notification.requested" })
   async handle(

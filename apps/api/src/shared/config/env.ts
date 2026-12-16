@@ -1,5 +1,10 @@
 import { z } from "zod"
 
+import {
+  DEFAULT_HANDLER_TIMEOUT_MS,
+  DEFAULT_MAX_ATTEMPTS,
+} from "../kernel/outbox/outbox.config"
+
 /** Compartilhado com as entradas que declaram a mesma variável no config delas. */
 export const webOriginSchema = z
   .url({ protocol: /^https?$/ })
@@ -85,6 +90,17 @@ const envSchema = z
     OTEL_EXPORTER_OTLP_ENDPOINT: z.union([z.url(), z.literal("")]).optional(),
     DOCS_ENABLED: z.stringbool().default(false),
     OUTBOX_DEAD_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+    OUTBOX_MAX_ATTEMPTS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(DEFAULT_MAX_ATTEMPTS),
+    OUTBOX_HANDLER_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .max(55_000)
+      .default(DEFAULT_HANDLER_TIMEOUT_MS),
     // Seleciona o pacote de mensagens do kernel (shared/kernel/i18n). O
     // default reproduz as strings de hoje sem nenhuma mudança.
     DEFAULT_LOCALE: z.string().min(1).default("pt-BR"),

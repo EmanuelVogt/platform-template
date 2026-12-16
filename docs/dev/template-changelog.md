@@ -4,6 +4,18 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v7.2.1
+
+`pnpm test` is green again in any product whose default branch is not `main`.
+
+### Changes
+
+1. **`check-journal.spec` no longer depends on the checkout's remotes (#127).** `checkAgainstBase` takes an optional `baseRef` (default: the resolved base, so the CLI behaves exactly as before) and the spec pins it to `origin/main`. Three tests that asserted the literal `origin/main` failed on every product whose origin default branch is `develop` or `master` (`apps/api/src/db/check-journal.ts`, `apps/api/src/db/check-journal.spec.ts`).
+
+### Child migration steps (copier update from v7.2.0)
+
+None — copier update is enough.
+
 ## v7.2.0
 
 The generated client stops lying about nullable array items, design proposals can import any web dependency and retire themselves when a run closes, ADRs can record their rationale, and the harness gates trust exit codes. `identity` 4.0.2 keeps accents in avatar file names.

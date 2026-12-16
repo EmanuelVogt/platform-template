@@ -1,5 +1,5 @@
 import { EventEmitter2 } from "@nestjs/event-emitter"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import {
   afterAll,
   afterEach,
@@ -19,6 +19,7 @@ import {
   truncateKernel,
 } from "../../test/int/db"
 import { makeTestLogger } from "../../test/int/logger"
+import { fakeLogger } from "../../test/unit/logger"
 import { DomainEvent } from "../events/domain-event.base"
 import { TransactionManager } from "../transactional/transaction-manager"
 
@@ -158,6 +159,8 @@ describe("Outbox (integração)", () => {
     // no process.env — o setup de integração só resolve a conexão por helper.
     process.env.DATABASE_URL ??= testDatabaseUrl()
     process.env.WEB_ORIGIN ??= "http://localhost:5173"
+    // Prazo curto para o teste do handler pendurado (env() é memoizado).
+    process.env.OUTBOX_HANDLER_TIMEOUT_MS = "1000"
     pool = createTestPool()
     db = createTestDb(pool)
     const testLogger = makeTestLogger()
@@ -191,7 +194,7 @@ describe("Outbox (integração)", () => {
 
   afterEach(async () => {
     // Rede de segurança: fecha o client dedicado de LISTEN se o teste chamou
-    // onModuleInit e não deu shutdown explícito (idempotente se já encerrado).
+    // onApplicationBootstrap e não deu shutdown explícito (idempotente se já encerrado).
     await dedicatedClients.onApplicationShutdown()
   })
 
@@ -598,7 +601,7 @@ describe("Outbox (integração)", () => {
       // Usa o pool antes do boot pra a comparação não ser vazia (totalCount>0).
       await pool.query("SELECT 1")
 
-      await dispatcher.onModuleInit()
+      await dispatcher.onApplicationBootstrap()
 
       // O LISTEN de fato conectou fora do pool — senão a comparação abaixo
       // passaria mesmo sem o dispatcher ter feito nada.
@@ -608,7 +611,7 @@ describe("Outbox (integração)", () => {
     })
 
     it("NOTIFY acorda o dispatch mesmo com o LISTEN fora do pool", async () => {
-      await dispatcher.onModuleInit()
+      await dispatcher.onApplicationBootstrap()
 
       // O trigger outbox_notify_trigger dispara pg_notify no INSERT — nenhum
       // poll() é chamado aqui: só o LISTEN pode publicar esta linha.
@@ -623,7 +626,7 @@ describe("Outbox (integração)", () => {
     })
 
     it("após pg_terminate_backend no client do LISTEN, ele se recria e volta a acordar", async () => {
-      await dispatcher.onModuleInit()
+      await dispatcher.onApplicationBootstrap()
       const managed = dedicatedListenClient(dispatcher)
       const first = await managed.ensure()
       const pid = await backendPid(first)
@@ -649,7 +652,7 @@ describe("Outbox (integração)", () => {
     })
 
     it("shutdown encerra o client dedicado sem handle vazado", async () => {
-      await dispatcher.onModuleInit()
+      await dispatcher.onApplicationBootstrap()
       expect(dedicatedClients.liveCount()).toBe(1)
 
       await dispatcher.beforeApplicationShutdown()
@@ -980,5 +983,164 @@ describe("Outbox (integração)", () => {
 
     const remaining = (await db.select().from(outboxDead)).map((r) => r.eventId)
     expect(remaining).toEqual(["dead-new"])
+  })
+  describe("robustez do dispatch", () => {
+    function pending(eventId: string, extra: Partial<NewOutboxRow> = {}) {
+      return {
+        eventId,
+        eventName: "rb.event",
+        eventVersion: 1,
+        aggregateId: "a",
+        aggregateType: "t",
+        payload: {
+          eventName: "rb.event",
+          eventId,
+          correlationId: `corr-${eventId}`,
+          causationId: null,
+          tenantId: null,
+          traceparent: null,
+          payload: {},
+        },
+        correlationId: `corr-${eventId}`,
+        occurredAt: new Date(),
+        ...extra,
+      } satisfies NewOutboxRow
+    }
+
+    it("handler que nunca resolve vira falha por timeout e libera o dispatcher", async () => {
+      const never = (): Promise<void> => new Promise(() => undefined)
+      emitter.on("rb.event", never as () => void)
+      await db.insert(outbox).values(pending("hung-1"))
+
+      const started = Date.now()
+      await dispatcher.poll()
+
+      expect(Date.now() - started).toBeLessThan(5000)
+      const [row] = await db
+        .select()
+        .from(outbox)
+        .where(eq(outbox.eventId, "hung-1"))
+      expect(row?.publishedAt).toBeNull()
+      expect(row?.attempts).toBe(1)
+      expect(row?.lastError).toContain("excedeu")
+    })
+
+    it("worker atrasado com lease perdida não sobrescreve a linha re-claimada", async () => {
+      let release!: () => void
+      let entered!: () => void
+      const blocked = new Promise<void>((r) => {
+        release = r
+      })
+      const started = new Promise<void>((r) => {
+        entered = r
+      })
+      emitter.on("rb.event", (() => {
+        entered()
+        return blocked
+      }) as () => void)
+      await db.insert(outbox).values(pending("lease-1"))
+
+      const polling = dispatcher.poll()
+      await started
+      // Outro worker re-claimou: o token da lease muda sob o handler em voo.
+      await db
+        .update(outbox)
+        .set({ nextAttemptAt: sql`now() + interval '5 minutes'` })
+        .where(eq(outbox.eventId, "lease-1"))
+      release()
+      await polling
+
+      const [row] = await db
+        .select()
+        .from(outbox)
+        .where(eq(outbox.eventId, "lease-1"))
+      expect(row?.publishedAt).toBeNull()
+      expect(row?.attempts).toBe(0)
+    })
+
+    it("um wake-up drena mais que um batch", async () => {
+      const received: string[] = []
+      emitter.on("rb.event", (env: EventEnvelope) => {
+        received.push(env.eventId)
+      })
+      const ids = Array.from({ length: 45 }, (_, i) => `many-${i}`)
+      await db.insert(outbox).values(ids.map((id) => pending(id)))
+
+      await dispatcher.poll()
+
+      expect(received).toHaveLength(45)
+      const rows = await db.select().from(outbox)
+      expect(rows.every((r) => r.publishedAt !== null)).toBe(true)
+    })
+
+    it("aggregate de id alto não espera os de id baixo esvaziarem", async () => {
+      const received: string[] = []
+      emitter.on("rb.event", (env: EventEnvelope) => {
+        received.push(env.eventId)
+      })
+      // 20 linhas de "a" já devidas há mais tempo + 1 de "z": o batch de 20
+      // ordenado por aggregate nunca incluiria "z" enquanto "a" tivesse linhas.
+      await db.insert(outbox).values([
+        ...Array.from({ length: 20 }, (_, i) =>
+          pending(`low-${i}`, {
+            aggregateId: "a",
+            nextAttemptAt: new Date(Date.now() - 60_000 + i),
+          })
+        ),
+        pending("high-1", {
+          aggregateId: "z",
+          nextAttemptAt: new Date(Date.now() - 120_000),
+        }),
+      ])
+      const rows = await db.select().from(outbox)
+      expect(rows).toHaveLength(21)
+
+      // Um único batch (limite 20): o mais antigo-devido ("z") entra.
+      await dispatcher.runBatch()
+
+      expect(received).toContain("high-1")
+    })
+
+    it("o orçamento padrão de retry alcança o teto de 1h do backoff", () => {
+      // 2^12 s = 4096 s > 1h: a linha só dead-letteriza depois de esperar o teto.
+      expect(MAX_ATTEMPTS).toBeGreaterThan(12)
+    })
+
+    it("logs do dispatcher carregam o correlationId do evento", async () => {
+      const { ctx: logCtx, loggerFactory: lf, lines } = fakeLogger()
+      const logged = new OutboxDispatcher(
+        db,
+        dedicatedClients,
+        emitter,
+        logCtx,
+        txm,
+        lf
+      )
+      emitter.on("rb.event", () => {
+        throw new Error("explodiu")
+      })
+      await db.insert(outbox).values(pending("log-1"))
+
+      await logged.poll()
+
+      const failed = lines.find((l) => l.msg === "outbox.dispatch_failed")
+      expect(failed?.correlationId).toBe("corr-log-1")
+    })
+
+    it("poll do timer antes do bootstrap não despacha; depois do bootstrap sim", async () => {
+      const received: string[] = []
+      emitter.on("rb.event", (env: EventEnvelope) => {
+        received.push(env.eventId)
+      })
+      await db.insert(outbox).values(pending("boot-1"))
+
+      await dispatcher.tick()
+      expect(received).toEqual([])
+
+      await dispatcher.onApplicationBootstrap()
+      await dispatcher.tick()
+      await waitUntil(() => received.length > 0, "dispatch após o bootstrap")
+      expect(received).toEqual(["boot-1"])
+    })
   })
 })

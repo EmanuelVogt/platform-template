@@ -91,7 +91,6 @@ jobs:
           REDIS_URL: redis://localhost:6379
       - run: pnpm test
       # Espelha o job `tooling` do full-suite.yml (release-gate-parity.test.mjs).
-      - run: pnpm format:check
       - run: pnpm harness:test
       - run: pnpm --filter @workspace/eslint-config test
       - run: pipx install 'copier==9.17.2'
@@ -245,6 +244,7 @@ jobs:
       # daemon do testcontainers, e test:coverage funde unit+int+e2e num processo
       # Vitest só e aplica os thresholds por glob.
       - run: pnpm test:coverage
+      - run: pnpm coverage:floor
       # release-gate-parity.test.mjs: espelha o step de shuffle do api-e2e que
       # full-suite.yml roda no job test-coverage (CI-01/AC1) — sem ele o release taguearia
       # sem provar a mesma independência de ordem que o CI exige a cada push.

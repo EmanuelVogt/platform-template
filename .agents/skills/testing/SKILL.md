@@ -63,7 +63,10 @@ apps/api/
 apps/web/
   vitest.config.ts         project "web" — src/**/<name>.test.ts(x)
 
-vitest.config.mts          root: api + web projects, no container, no floor — pnpm test
+packages/api-client/
+  vitest.config.mts        project "api-client" — src/**/<name>.test.ts (CSRF, array serializer, 401, correlationId)
+
+vitest.config.mts          root: api + web + api-client projects, no container, no floor — pnpm test
 vitest.coverage.mts        root: the four projects + container + coverage + floors — pnpm test:coverage
 vitest.integration.mts     root: api-int + api-e2e, for an isolated database run
 ```
@@ -181,8 +184,13 @@ measures the four projects in one pass; `pnpm test` is the two unit projects, no
 
 One bar, 90 on every metric: a global threshold plus a 90 per glob (`apps/api/src/**`,
 `apps/web/src/**`) — statements, branches, functions and lines alike (AD-027). A floor is never
-lowered to make a gate pass; the way past a red gate is covering the code. `pnpm test` stays the
-Docker-free inner loop.
+lowered to make a gate pass; the way past a red gate is covering the code. `packages/api-client/src/**`
+(the HTTP transport) carries the same 90 glob. `pnpm test` stays the Docker-free inner loop.
+
+The globs are aggregates, so `pnpm coverage:floor` (the CI step right after `pnpm test:coverage`) runs `scripts/coverage-per-file.mjs` over the
+`json-summary` report: every file needs 80 statements/functions/lines and 70 branches. Files under
+that floor sit in its commented `ALLOWLIST` with their current numbers as a ratchet — raise the
+entry when you cover more, delete it once the file clears the default floor, never add one to pass.
 
 ## Where to create the test
 

@@ -87,4 +87,4 @@ jobs:
       # CI-01/AC1: prova de independência de ordem do projeto api-e2e. Corre de novo,
       # sozinho e embaralhado — test:coverage acima já provou cobertura e correção,
       # este step só prova que a suíte não depende da ordem dos testes.
-      - run: pnpm test:e2e -- --sequence.shuffle
+      - run: pnpm test:e2e --sequence.shuffle

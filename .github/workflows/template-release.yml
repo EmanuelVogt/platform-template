@@ -244,7 +244,7 @@ jobs:
       # release-gate-parity.test.mjs: espelha o step de shuffle do api-e2e que
       # full-suite.yml roda no job test-coverage (CI-01/AC1) — sem ele o release taguearia
       # sem provar a mesma independência de ordem que o CI exige a cada push.
-      - run: pnpm test:e2e -- --sequence.shuffle
+      - run: pnpm test:e2e --sequence.shuffle
 
   tag:
     name: Tag and push

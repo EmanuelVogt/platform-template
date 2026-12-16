@@ -154,6 +154,7 @@ test("a lista de caminhos criados pelo filho é asseverada, entrada por entrada"
     ".worktrees/",
     ".design-system/",
     "apps/api/.env",
+    "apps/web/.env",
   ])
   for (const prefix of CHILD_CREATED_PREFIXES) {
     const token = prefix.endsWith("/") ? `${prefix}exemplo.md` : prefix

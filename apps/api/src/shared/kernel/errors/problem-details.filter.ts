@@ -1,3 +1,5 @@
+import { performance } from "node:perf_hooks"
+
 import {
   type ArgumentsHost,
   Catch,
@@ -48,6 +50,27 @@ function extractIssues(zodError: unknown): unknown {
   return undefined
 }
 
+// Erro de parser do Express (body-parser: 413, 415, charset inválido) não é uma
+// HttpException do Nest: é um http-errors com `statusCode` numérico e `expose`.
+// `expose` só é true para 4xx, e a mensagem pode ecoar a entrada — por isso o
+// título é fixo e o status é o único dado que vem do erro.
+function clientErrorStatus(exception: unknown): number | null {
+  if (typeof exception !== "object" || exception === null) {
+    return null
+  }
+  const { statusCode, expose } = exception as {
+    statusCode?: unknown
+    expose?: unknown
+  }
+  return expose === true &&
+    typeof statusCode === "number" &&
+    Number.isInteger(statusCode) &&
+    statusCode >= 400 &&
+    statusCode < 500
+    ? statusCode
+    : null
+}
+
 function toProblem(
   exception: unknown,
   instance: string,
@@ -79,17 +102,37 @@ function toProblem(
   if (exception instanceof HttpException) {
     const status = exception.getStatus()
     const response = exception.getResponse()
-    const title =
-      typeof response === "string"
-        ? response
-        : asTitle(
-            (response as { message?: unknown }).message,
-            exception.message
-          )
+    // 404 e 5xx têm título fixo: a mensagem padrão do Nest para rota inexistente
+    // ecoa o caminho e a query ("Cannot GET /x?token=..."), e a de um 5xx é
+    // texto interno que não deve sair.
+    let title: string
+    if (status === 404) {
+      title = messages.notFoundTitle
+    } else if (status >= 500) {
+      title = messages.internalTitle
+    } else {
+      title =
+        typeof response === "string"
+          ? response
+          : asTitle(
+              (response as { message?: unknown }).message,
+              exception.message
+            )
+    }
     return {
       type: problemType(`http/${status}`),
       title,
       status,
+      instance,
+      correlationId,
+    }
+  }
+  const rejectedStatus = clientErrorStatus(exception)
+  if (rejectedStatus !== null) {
+    return {
+      type: problemType(`http/${rejectedStatus}`),
+      title: messages.requestRejectedTitle,
+      status: rejectedStatus,
       instance,
       correlationId,
     }
@@ -128,6 +171,14 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     if (problem.status >= 500) {
       this.log.error("unhandled_exception", { err: exception })
     }
+    this.logAccess(req, instance, problem.status)
+
+    // Resposta já em curso (stream parcial, erro depois do primeiro byte): não há
+    // como reescrever status/corpo, e tentar derrubaria o processo com
+    // ERR_HTTP_HEADERS_SENT.
+    if (res.headersSent) {
+      return
+    }
 
     if (problem.status === 429 || problem.status === 503) {
       // Retry-After de qualquer 429 ou 503: DomainError que preenche o campo
@@ -152,5 +203,27 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
 
     res.status(problem.status).type("application/problem+json").json(problem)
+  }
+
+  /**
+   * Linha de acesso das respostas que não passam pelo LogInterceptor (guard,
+   * 404, erro de parse) e dono do log de toda resposta de erro. 4xx é erro do
+   * cliente: `warn`, sem stack. 5xx já tem o stack em `unhandled_exception`.
+   */
+  private logAccess(req: Request, url: string, status: number): void {
+    const startedAt = this.ctx.tryGet()?.startedAt
+    const fields = {
+      method: req.method,
+      url,
+      status,
+      ...(startedAt === undefined
+        ? {}
+        : { durationMs: Math.round(performance.now() - startedAt) }),
+    }
+    if (status >= 500) {
+      this.log.error("http", fields)
+    } else {
+      this.log.warn("http", fields)
+    }
   }
 }

@@ -4,6 +4,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { parse as parseYaml } from "yaml"
+import { assertEveryWebhookMustAnswer2xx } from "./lib/webhook-step.mjs"
 
 const ROOT_DIR = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -103,7 +104,7 @@ test("images: platforms default to linux/amd64 and layers are cached in gha", ()
 test("deploy-staging: after images, webhook via env and skipped when absent", () => {
   assert.equal(deployStaging.needs, "images")
   const deploy = deployStaging.steps.find((step) =>
-    step.run?.includes("curl -fsS -X POST")
+    step.run?.includes("-X POST")
   )
   assert.equal(
     deploy.env.DEPLOY_WEBHOOK,
@@ -111,6 +112,7 @@ test("deploy-staging: after images, webhook via env and skipped when absent", ()
   )
   assert.match(deploy.run, /-z "\$DEPLOY_WEBHOOK"/)
   assert.match(deploy.run, /::notice::/)
+  assertEveryWebhookMustAnswer2xx(deploy.run)
   for (const job of Object.values(workflow.jobs)) {
     for (const step of job.steps ?? []) {
       assert.ok(!/secrets\./.test(step.if ?? ""), "secrets never reach `if:`")

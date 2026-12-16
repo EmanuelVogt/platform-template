@@ -32,6 +32,10 @@ const BASE: JournalEntry[] = [
 
 const BASE_MAX_WHEN = 1797072480194
 
+// Ref fixo: a mensagem não pode depender dos remotes do clone nem de
+// PLATFORM_MAIN_BRANCH (a resolução dinâmica é coberta em `resolveBaseRef`).
+const BASE_REF = "origin/main"
+
 // A cadeia que o template distribui. Instalar entrada do catálogo acrescenta
 // migrations depois destas — nunca antes, nunca no meio.
 const KERNEL_TAGS = [
@@ -49,7 +53,7 @@ function run(entries: JournalEntry[]): {
 } {
   const problems: string[] = []
   const warnings: string[] = []
-  checkAgainstBase(entries, BASE, problems, warnings)
+  checkAgainstBase(entries, BASE, problems, warnings, BASE_REF)
   return { problems, warnings }
 }
 
@@ -89,7 +93,7 @@ describe("check-journal — ordem contra a base", () => {
     ])
 
     expect(problems).toEqual([
-      `0006_nova: when ${BASE_MAX_WHEN - 1} não passa do último de origin/main (${BASE_MAX_WHEN}). ` +
+      `0006_nova: when ${BASE_MAX_WHEN - 1} não passa do último de ${BASE_REF} (${BASE_MAX_WHEN}). ` +
         "A migration nasceria no passado e seria ignorada para sempre nos ambientes já migrados. " +
         "Use when 1797082480194.",
     ])
@@ -146,10 +150,10 @@ describe("check-journal — isenção de reset de baseline", () => {
 
     expect(problems).toEqual([])
     expect(warnings).toEqual([
-      "reset de baseline detectado: 0000_kernel_baseline substitui a baseline de origin/main e " +
+      `reset de baseline detectado: 0000_kernel_baseline substitui a baseline de ${BASE_REF} e ` +
         "5 entrada(s) publicada(s) sumiram (0000_platform_baseline, 0002_auth_events_append_only, " +
         "0003_audit_trail, 0004_identity_serves_clients, 0005_attachment_generic_upload_profiles). " +
-        "A cadeia publicada recomeça em vez de continuar, então a regra de ordem contra origin/main " +
+        `A cadeia publicada recomeça em vez de continuar, então a regra de ordem contra ${BASE_REF} ` +
         "não se aplica e foi pulada.",
     ])
   })
@@ -162,7 +166,7 @@ describe("check-journal — isenção de reset de baseline", () => {
 
     expect(warnings).toEqual([])
     expect(problems).toEqual([
-      `0000_kernel_baseline: when 1787062300000 não passa do último de origin/main (${BASE_MAX_WHEN}). ` +
+      `0000_kernel_baseline: when 1787062300000 não passa do último de ${BASE_REF} (${BASE_MAX_WHEN}). ` +
         "A migration nasceria no passado e seria ignorada para sempre nos ambientes já migrados. " +
         "Use when 1797082480194.",
     ])

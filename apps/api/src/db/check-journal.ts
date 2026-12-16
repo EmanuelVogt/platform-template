@@ -264,7 +264,8 @@ export function checkAgainstBase(
   entries: JournalEntry[],
   base: JournalEntry[],
   problems: string[],
-  warnings: string[]
+  warnings: string[],
+  baseRef: string = BASE_REF
 ): void {
   const baseTags = new Set(base.map((entry) => entry.tag))
   const baseMaxWhen = Math.max(...base.map((entry) => entry.when))
@@ -277,16 +278,16 @@ export function checkAgainstBase(
       if (entry.when <= baseMaxWhen) {
         suggestion += WHEN_STEP
         problems.push(
-          `${entry.tag}: when ${entry.when} não passa do último de ${BASE_REF} (${baseMaxWhen}). ` +
+          `${entry.tag}: when ${entry.when} não passa do último de ${baseRef} (${baseMaxWhen}). ` +
             `A migration nasceria no passado e seria ignorada para sempre nos ambientes já migrados. Use when ${suggestion}.`
         )
       }
     }
   } else {
     warnings.push(
-      `reset de baseline detectado: ${reset.newBaseline} substitui a baseline de ${BASE_REF} e ` +
+      `reset de baseline detectado: ${reset.newBaseline} substitui a baseline de ${baseRef} e ` +
         `${reset.droppedTags.length} entrada(s) publicada(s) sumiram (${reset.droppedTags.join(", ")}). ` +
-        `A cadeia publicada recomeça em vez de continuar, então a regra de ordem contra ${BASE_REF} não se aplica e foi pulada.`
+        `A cadeia publicada recomeça em vez de continuar, então a regra de ordem contra ${baseRef} não se aplica e foi pulada.`
     )
   }
 

@@ -111,6 +111,14 @@ leaks stack, SQL or paths; the `correlationId` is shown in support and toast sur
   `registerAppGuard` (session guard), `registerAppLayout(component)` (shell around every
   authenticated screen, home and `productRoutes` included; renders `<Outlet />`) and
   `registerHomePage(component)` (replaces the `/inicio` stub, path unchanged).
+- Internal navigation goes through the router — `Link`/`navigate` (Vite) or `next/link` /
+  `useRouter` (Next). A raw `<a href>` is only for external URLs (`target="_blank"`),
+  `mailto:` and `tel:`: on an internal path it reloads the document, drops the Query cache,
+  re-runs the session probe and bypasses intent preload. A presentational component that takes
+  `href: string` renders a router-aware anchor (the router's `Link`, or a `shared/ui` wrapper
+  around it), never a bare `<a>`. In a component test, render a router-aware anchor with the
+  shell's `mockRouter()` (`shared/test/mock-router`), or mount the component under a
+  memory-history router — not by swapping the anchor for a raw `<a>` to make the test easy.
 - Paths come from `shared/config/routes.ts` (`ROUTES`), never raw strings; keys are English,
   URLs in the product locale. Protected paths form an allowlist; every untrusted destination (stored intent,
   last location) is validated against it — anti open-redirect.
@@ -190,3 +198,4 @@ Each rule names its gate; the sections above carry the rest.
 6. Every route declares `staticData.access`. Gate: typecheck.
 7. A select shows a label, never an id; form fields come from `shared/ui/form/`. Gate: review.
 8. Every `shared/ui` component, every `widgets/<slice>/ui` component and every page has a sibling `*.stories.tsx`; each `shared/ui` and widget component also has a sibling `.md`; raw UI elements stay in `shared/ui`. Gate: `stories-coverage` in `pnpm test`, lint rule `platform/no-raw-ui`; `design-loop` skill.
+9. Internal navigation goes through the router (`Link`/`navigate`/`next/link`), never a raw `<a href>` on an internal path. Gate: review.

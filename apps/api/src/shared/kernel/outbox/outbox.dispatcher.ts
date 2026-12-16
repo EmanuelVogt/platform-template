@@ -26,6 +26,7 @@ import { DRIZZLE, type DrizzleDb } from "../../infra/database/drizzle.provider"
 import { ManagedDedicatedClient } from "../../infra/database/managed-dedicated-client"
 import { buildEventContextStore } from "../context/event-context"
 import { RequestContext } from "../context/request-context"
+import { safeErrorMessage, safeException } from "../errors/sanitize-error"
 import { drainWithin, SHUTDOWN_DRAIN_MS } from "../lifecycle/bounded-drain"
 import { type AppLogger, LoggerFactory } from "../logging/logger.factory"
 import { redactSensitive } from "../redaction/sensitive-keys"
@@ -304,7 +305,7 @@ export class OutboxDispatcher
             this.emitter.emitAsync(envelope.eventName, envelope)
           )
         } catch (err) {
-          span.recordException(err as Error)
+          span.recordException(safeException(err))
           span.setStatus({ code: SpanStatusCode.ERROR })
           throw err
         } finally {
@@ -316,7 +317,7 @@ export class OutboxDispatcher
 
   private async handleFailure(row: OutboxRow, err: unknown): Promise<void> {
     const attempts = row.attempts + 1
-    const lastError = err instanceof Error ? err.message : String(err)
+    const lastError = safeErrorMessage(err)
 
     if (attempts >= MAX_ATTEMPTS) {
       // onConflictDoNothing: replay/corrida não viola a PK; o dead row original

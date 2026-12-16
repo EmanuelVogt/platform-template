@@ -4,7 +4,7 @@ import pino, { type Logger } from "pino"
 import { env } from "../../config/env"
 import { RequestContext } from "../context/request-context"
 
-import { redactConfig } from "./log.redact"
+import { logFormatters, redactConfig } from "./log.redact"
 import { logSerializers } from "./log.serializers"
 
 export const PINO = Symbol("PINO")
@@ -18,6 +18,7 @@ export function createRootLogger(): Logger {
   return pino({
     level: config.LOG_LEVEL ?? (isProd ? "info" : "debug"),
     redact: redactConfig,
+    formatters: logFormatters,
     serializers: logSerializers,
     base: { service: config.OTEL_SERVICE_NAME },
     ...(usePretty

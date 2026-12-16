@@ -11,6 +11,7 @@ import { SpanStatusCode, trace } from "@opentelemetry/api"
 import { DedicatedClientFactory } from "../../infra/database/dedicated-client.factory"
 import { buildJobContextStore } from "../context/job-context"
 import { RequestContext } from "../context/request-context"
+import { safeErrorMessage, safeException } from "../errors/sanitize-error"
 import { drainWithin, SHUTDOWN_DRAIN_MS } from "../lifecycle/bounded-drain"
 import { type AppLogger, LoggerFactory } from "../logging/logger.factory"
 import { TransactionManager } from "../transactional/transaction-manager"
@@ -228,14 +229,14 @@ export class MaintenanceRuntime
         span.setStatus({ code: SpanStatusCode.OK })
       } catch (err) {
         // Isolamento: um job falhar não derruba o processo nem os outros jobs.
-        const message = err instanceof Error ? err.message : String(err)
+        const message = safeErrorMessage(err)
         this.log.error("job.failed", {
           job: name,
           durationMs: elapsed(startedAt),
           err,
         })
         this.record(name, "failed", startedAt, message)
-        span.recordException(err instanceof Error ? err : new Error(message))
+        span.recordException(safeException(err))
         span.setStatus({ code: SpanStatusCode.ERROR })
       } finally {
         span.end()

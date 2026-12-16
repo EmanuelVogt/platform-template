@@ -1,5 +1,7 @@
 import { SpanStatusCode, trace } from "@opentelemetry/api"
 
+import { safeException } from "../errors/sanitize-error"
+
 export type TracedOptions = {
   name?: string
 }
@@ -21,7 +23,7 @@ export function Traced(opts: TracedOptions = {}): MethodDecorator {
         try {
           return await original.apply(this, args)
         } catch (err) {
-          span.recordException(err as Error)
+          span.recordException(safeException(err))
           span.setStatus({ code: SpanStatusCode.ERROR })
           throw err
         } finally {

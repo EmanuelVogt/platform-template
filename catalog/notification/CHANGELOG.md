@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [3.2.1]
+
+### Fixed
+
+- `NotificationRequestedHandler` listens with the kernel `@OnOutboxEvent` instead of a bare `@OnEvent`: a bare `@OnEvent` swallows the handler's error, so a failed notification was marked published and never retried or dead-lettered. Errors now reach the outbox dispatcher (backoff, then `outbox_dead`).
+
 ## [3.2.0]
 
 ### Changed

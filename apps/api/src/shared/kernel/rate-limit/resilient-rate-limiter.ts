@@ -7,6 +7,9 @@ import { InMemoryRateLimiter } from "./in-memory-rate-limiter"
 
 import type { RateLimiter, RateLimitResult } from "./rate-limiter.port"
 
+/** Intervalo entre sondas ao primário enquanto o limiter está degradado. */
+export const PROBE_INTERVAL_MS = 5000
+
 /** Payload de `rate-limiter.degraded` — quem escuta registra o início da queda. */
 export interface RateLimiterDegradedEvent {
   since: Date
@@ -28,6 +31,7 @@ export interface RateLimiterDegradedEvent {
 export class ResilientRateLimiter implements RateLimiter {
   private readonly log: AppLogger
   private degradedSince: Date | null = null
+  private nextProbeAt = 0
 
   constructor(
     private readonly primary: RateLimiter,
@@ -38,47 +42,63 @@ export class ResilientRateLimiter implements RateLimiter {
     this.log = loggerFactory.forModule("ResilientRateLimiter")
   }
 
-  async consume(
+  consume(
     key: string,
     limit: number,
     windowSeconds: number
   ): Promise<RateLimitResult> {
-    try {
-      const result = await this.primary.consume(key, limit, windowSeconds)
-      this.markHealthy()
-      return result
-    } catch (error) {
-      this.markDegraded(error)
-      return this.fallback.consume(key, limit, windowSeconds)
-    }
+    return this.run(
+      () => this.primary.consume(key, limit, windowSeconds),
+      () => this.fallback.consume(key, limit, windowSeconds)
+    )
   }
 
-  async peek(
+  peek(
     key: string,
     limit: number,
     windowSeconds: number
   ): Promise<RateLimitResult> {
-    try {
-      const result = await this.primary.peek(key, limit, windowSeconds)
-      this.markHealthy()
-      return result
-    } catch (error) {
-      this.markDegraded(error)
-      return this.fallback.peek(key, limit, windowSeconds)
-    }
+    return this.run(
+      () => this.primary.peek(key, limit, windowSeconds),
+      () => this.fallback.peek(key, limit, windowSeconds)
+    )
   }
 
   async reset(key: string): Promise<void> {
+    await this.run(
+      () => this.primary.reset(key),
+      () => this.fallback.reset(key)
+    )
+  }
+
+  /**
+   * Disjuntor: enquanto degradado, o primário só é tentado de novo a cada
+   * `PROBE_INTERVAL_MS` (uma sonda por janela, as demais chamadas vão direto ao
+   * fallback). Sem isso, um Redis black-holed custava o `commandTimeout` inteiro
+   * em toda requisição.
+   */
+  private async run<T>(
+    viaPrimary: () => Promise<T>,
+    viaFallback: () => Promise<T> | T
+  ): Promise<T> {
+    if (this.degradedSince !== null) {
+      if (Date.now() < this.nextProbeAt) {
+        return viaFallback()
+      }
+      this.nextProbeAt = Date.now() + PROBE_INTERVAL_MS
+    }
     try {
-      await this.primary.reset(key)
+      const result = await viaPrimary()
       this.markHealthy()
+      return result
     } catch (error) {
       this.markDegraded(error)
-      await this.fallback.reset(key)
+      return viaFallback()
     }
   }
 
   private markDegraded(error: unknown): void {
+    this.nextProbeAt = Date.now() + PROBE_INTERVAL_MS
     if (this.degradedSince !== null) {
       return
     }

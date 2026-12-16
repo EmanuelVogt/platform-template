@@ -22,12 +22,15 @@ function makeLoggerFactory(warn: Mock = vi.fn()): LoggerFactory {
   } as unknown as LoggerFactory
 }
 
-function makeConnection(quit: Mock): {
+function makeConnection(
+  quit: Mock,
+  connect: Mock = vi.fn().mockResolvedValue(undefined)
+): {
   conn: RedisConnection
   disconnect: Mock
 } {
   const disconnect = vi.fn()
-  const redis = { quit, disconnect, on: vi.fn() } as unknown as Redis
+  const redis = { quit, disconnect, on: vi.fn(), connect } as unknown as Redis
   return { conn: new RedisConnection(redis, makeLoggerFactory()), disconnect }
 }
 
@@ -49,6 +52,16 @@ describe("RedisConnection sem REDIS_URL (client null)", () => {
     conn.onModuleInit()
     await conn.onApplicationShutdown()
     expect(warn).not.toHaveBeenCalled()
+  })
+})
+
+describe("RedisConnection.onModuleInit com client", () => {
+  it("conecta no boot e engole a rejeição (o handler 'error' já loga)", async () => {
+    const connect = vi.fn().mockRejectedValue(new Error("ECONNREFUSED"))
+    const { conn } = makeConnection(vi.fn(), connect)
+    conn.onModuleInit()
+    expect(connect).toHaveBeenCalledTimes(1)
+    await Promise.resolve()
   })
 })
 

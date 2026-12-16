@@ -12,7 +12,7 @@ import type { CanActivate, ExecutionContext } from "@nestjs/common"
 import type { Request } from "express"
 
 /**
- * Guard de rate-limit por IP+rota. Roda antes do argon2 — bloqueio responde 429
+ * Guard de rate-limit por IP+método+rota. Roda antes do argon2 — bloqueio responde 429
  * sem custo de hash. O kernel não registra este guard como APP_GUARD: a ordem
  * relativa ao CSRF importa (origem inválida não pode consumir bucket), e quem
  * conhece essa ordem é o módulo que expõe as rotas.
@@ -35,7 +35,8 @@ export class RateLimitGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request>()
     const routeKey =
       (req.route?.path as string | undefined) ?? req.originalUrl.split("?")[0]
-    const key = `ip:${ipBucketOf(req.ip)}:${routeKey}`
+    // Método na chave: GET e DELETE da mesma rota não dividem o contador.
+    const key = `ip:${ipBucketOf(req.ip)}:${req.method}:${routeKey}`
 
     const { allowed, retryAfterSeconds } = await this.limiter.consume(
       key,

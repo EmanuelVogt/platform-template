@@ -9,6 +9,7 @@ import { LoggerFactory } from "../logging/logger.factory"
 import { InMemoryRateLimiter } from "./in-memory-rate-limiter"
 import { RATE_LIMITER } from "./rate-limiter.port"
 import { ResilientRateLimiter } from "./resilient-rate-limiter"
+import { TrustProxyCheck } from "./trust-proxy.check"
 
 import type { RateLimiter } from "./rate-limiter.port"
 import type Redis from "ioredis"
@@ -24,6 +25,7 @@ import type Redis from "ioredis"
 @Module({
   imports: [RedisModule],
   providers: [
+    TrustProxyCheck,
     {
       provide: RATE_LIMITER,
       useFactory: (

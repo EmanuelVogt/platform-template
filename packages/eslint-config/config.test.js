@@ -3,6 +3,7 @@ import { describe, it } from "node:test"
 
 import { ESLint } from "eslint"
 
+import { baseConfig } from "./base.js"
 import { fsdConfig } from "./fsd.js"
 import { nestConfig } from "./nest.js"
 import { reactConfig } from "./react.js"
@@ -157,5 +158,26 @@ describe("platform/no-raw-ui — alcance por caminho", () => {
   it("não alcança a api", async () => {
     const rules = await severities(API_CONFIG, "src/modules/example/example.ts")
     assert.equal(severityOf(rules, RULE), undefined)
+  })
+})
+
+describe("inline lint suppression is forbidden", () => {
+  it("keeps reporting a rule an inline directive tries to switch off", async () => {
+    const eslint = new ESLint({
+      cwd: import.meta.dirname,
+      overrideConfigFile: true,
+      // Só o bloco global de `linterOptions` do base + uma regra de js: o resto
+      // do base exige type info, que um texto avulso não tem.
+      overrideConfig: [
+        baseConfig.find((entry) => entry.linterOptions),
+        { rules: { "no-debugger": "error" } },
+      ],
+    })
+    const [result] = await eslint.lintText(
+      "// eslint-disable-next-line no-debugger\ndebugger\n",
+      { filePath: "example.js" }
+    )
+    const ruleIds = result?.messages.map((message) => message.ruleId)
+    assert.ok(ruleIds?.includes("no-debugger"))
   })
 })

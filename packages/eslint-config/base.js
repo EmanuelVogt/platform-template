@@ -38,6 +38,9 @@ export const baseConfig = tseslint.config(
       "**/vitest.*.mts",
     ],
   },
+  // "Suppressing lint is forbidden" (code-quality): inline `eslint-disable` comments
+  // are ignored and reported, so the rule is enforced rather than promised.
+  { linterOptions: { noInlineConfig: true } },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,

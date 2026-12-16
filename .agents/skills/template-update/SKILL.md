@@ -84,6 +84,10 @@ follows the steps below itself.
       updated; run the `### Child migration steps` of that version verbatim (codemods,
       dependency removals, `pnpm install`, journal re-stamp). A version without that
       section has no manual step.
+      A platform file the product deleted on purpose and that came back is not a conflict:
+      list it in `.platform-deleted` (`docs/dev/template.md` § Dropping a platform file on
+      purpose); the post-render task removes it on the next update, `node
+scripts/platform/apply-deleted.mjs` does it now.
    5. `pnpm install`, then `pnpm skills:sync` (the skills are symlinks relinked by copier's
       post-task; re-run it if `.claude/skills` shows broken links).
    6. **Gate** — `pnpm check`, `pnpm test`, `pnpm --filter api db:check:journal`. A red

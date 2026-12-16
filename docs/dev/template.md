@@ -62,6 +62,16 @@ The `template-update` skill owns it (one tag per cycle; `pnpm platform status` f
 The conflict rule is the ownership table above: platform path → template side; generated
 files and lockfiles → regenerate. Push, tag and deploy stay the user's acts.
 
+### Dropping a platform file on purpose
+
+A platform-owned file the product deleted comes back with the next `copier update` that adds
+or touches it (`_skip_if_exists` only protects files that still exist). To keep it gone, list
+its path — one per line, `#` comments allowed, a directory removes the whole tree — in
+`.platform-deleted` at the product root. `scripts/platform/apply-deleted.mjs`, run by
+copier's `_tasks` after every render, removes the listed paths again; the file itself is
+yours and the template never ships or overwrites it. Paths outside the root, `.git` and the
+list file are ignored. The `template-update` routine re-checks the list after each tag.
+
 ### Your own Claude Code hooks
 
 `.claude/settings.json` and `.claude/hooks/` are platform-owned: a hook of yours added there

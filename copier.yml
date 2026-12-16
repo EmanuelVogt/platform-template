@@ -90,6 +90,11 @@ _tasks:
   - command: >-
       node -e "const fs=require('fs'),f='package.json',p=JSON.parse(fs.readFileSync(f,'utf8'));p.name='{{ project_slug }}';for(const k of ['catalog:check','catalog:lint','catalog:test','catalog:typecheck','catalog:eslint','template:smoke','test:scripts'])delete p.scripts[k];fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
     when: "{{ not _copier_conf.pretend }}"
+  # opt-out de quem apagou um arquivo da plataforma de propósito: o update o recria, então o
+  # produto o lista em `.platform-deleted` e esta task o remove de novo a cada render
+  # (docs/dev/template.md § Dropping a platform file on purpose)
+  - command: node scripts/platform/apply-deleted.mjs
+    when: "{{ not _copier_conf.pretend }}"
   - command: git init -q
     when: "{{ _copier_operation == 'copy' and not _copier_conf.pretend }}"
   - command: 'node -e "const f=''apps/web/package.json'';const fs=require(''fs'');fs.writeFileSync(f,fs.readFileSync(f,''utf8'').replace(''\"name\": \"web-next\"'',''\"name\": \"web\"''))"'

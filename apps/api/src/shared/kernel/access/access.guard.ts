@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   Optional,
+  UnauthorizedException,
 } from "@nestjs/common"
 import { Reflector } from "@nestjs/core"
 
@@ -44,7 +45,14 @@ export class AccessGuard implements CanActivate {
       throw new AccessPolicyMissingError()
     }
 
-    if (!(await this.policy.can(getActor(), requirement))) {
+    // Sem ator numa rota que não é pública a resposta é 401 (não autenticado),
+    // não 403, qualquer que seja a política do produto.
+    const actor = getActor()
+    if (actor === null) {
+      throw new UnauthorizedException()
+    }
+
+    if (!(await this.policy.can(actor, requirement))) {
       throw new ForbiddenError()
     }
 

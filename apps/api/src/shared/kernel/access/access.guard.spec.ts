@@ -1,5 +1,6 @@
 import "reflect-metadata"
 
+import { UnauthorizedException } from "@nestjs/common"
 import { Reflector } from "@nestjs/core"
 import { type Mock, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -107,6 +108,25 @@ describe("AccessGuard", () => {
   })
 
   describe("com provider de ACCESS_POLICY", () => {
+    const actor = { id: "user-1", kind: "user" }
+
+    beforeEach(() => {
+      getActor.mockReturnValue(actor)
+    })
+
+    it("responde 401 sem ator numa rota não pública, sem consultar a política", async () => {
+      getActor.mockReturnValue(null)
+      const policy = policyReturning(true)
+
+      await expect(
+        guardWith(policy).canActivate(contextFor("permissionRoute"))
+      ).rejects.toBeInstanceOf(UnauthorizedException)
+      await expect(
+        guardWith(policy).canActivate(contextFor("undecoratedRoute"))
+      ).rejects.toMatchObject({ status: 401 })
+      expect(policy.can).not.toHaveBeenCalled()
+    })
+
     it("libera a rota pública sem consultar a política", async () => {
       const policy = policyReturning(false)
 
@@ -142,8 +162,6 @@ describe("AccessGuard", () => {
     })
 
     it("passa o ator do contexto e o requisito da rota para a política", async () => {
-      const actor = { id: "user-1", kind: "user" }
-      getActor.mockReturnValue(actor)
       const policy = policyReturning(true)
 
       await guardWith(policy).canActivate(contextFor("permissionRoute"))
@@ -168,7 +186,7 @@ describe("AccessGuard", () => {
 
       await guardWith(policy).canActivate(contextFor("anyPermissionRoute"))
 
-      expect(policy.can).toHaveBeenCalledWith(null, {
+      expect(policy.can).toHaveBeenCalledWith(actor, {
         kind: "anyPermission",
         keys: ["admin.users.audit.read", "admin.tags.audit.read"],
       } satisfies AccessRequirement)
@@ -187,7 +205,7 @@ describe("AccessGuard", () => {
 
       await guardWith(policy).canActivate(contextFor("undecoratedRoute"))
 
-      expect(policy.can).toHaveBeenCalledWith(null, {
+      expect(policy.can).toHaveBeenCalledWith(actor, {
         kind: "authenticated",
       } satisfies AccessRequirement)
     })

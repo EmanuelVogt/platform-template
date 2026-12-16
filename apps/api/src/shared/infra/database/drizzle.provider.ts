@@ -28,15 +28,23 @@ export type DrizzleDb = NodePgDatabase<DrizzleSchema>
 export type DrizzleTx = Parameters<Parameters<DrizzleDb["transaction"]>[0]>[0]
 
 /**
- * Raiz ou transação — o que o repositório recebe do TransactionManager. Tipado
- * como a base `PgDatabase` que a conexão raiz e a tx satisfazem; evita o erro
- * de "assinaturas incompatíveis em union" ao chamar `.insert`/`.select`.
+ * Raiz ou transação com `.transaction()` — só o kernel (TransactionManager) a
+ * usa, para abrir a tx e o SAVEPOINT. Tipado como a base `PgDatabase` que a
+ * conexão raiz e a tx satisfazem; evita o erro de "assinaturas incompatíveis em
+ * union" ao chamar `.insert`/`.select`.
  */
-export type DrizzleExecutor = PgDatabase<
+export type DrizzleRootExecutor = PgDatabase<
   NodePgQueryResultHKT,
   DrizzleSchema,
   ExtractTablesWithRelations<DrizzleSchema>
 >
+
+/**
+ * O que o repositório recebe do TransactionManager: o executor sem
+ * `.transaction()`, que abriria uma tx fora do escopo (outra conexão, em
+ * autocommit, sobrevivendo ao rollback). Savepoint é `requires_new`.
+ */
+export type DrizzleExecutor = Omit<DrizzleRootExecutor, "transaction">
 
 export function createPool(logger?: AppLogger): ApplicationPool {
   const config = env()

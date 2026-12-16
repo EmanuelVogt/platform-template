@@ -21,7 +21,7 @@ Three regimes share `src/`: the **Nest runtime** (`modules/`, `shared/`, `docs/`
 modules/<entry>/   <entry>.module.ts (exports facades only) · <entry>.config.ts (Zod env schema)
   api/             controllers/<action>.controller.ts · contracts/<resource>.contract.ts · guards/ · decorators/
                    facades/<operation>.facade.ts · events/<event-name>.event.ts                ← public surface
-  application/     use-cases/<action>/{use-case,types}.ts · views.ts · services/ · require-*.ts · jobs/<name>.job.ts
+  application/     use-cases/<action>/{<action>.use-case,types}.ts · views.ts · services/ · require-*.ts · jobs/<name>.job.ts
                    event-handlers/{external,internal}/<event-name>.handler.ts
   domain/          entities/<resource>.entity.ts · ports/<resource>.repository.ts (+ token) · value-objects/ · engine/ · errors.ts
   infrastructure/  repositories/drizzle-<resource>.repository.ts (+ mapper) · tables/<module>.schema.ts · <resource>.table.ts · events/ · <adapter>/
@@ -57,7 +57,10 @@ modules/<entry>/   <entry>.module.ts (exports facades only) · <entry>.config.ts
 | `domain/`         | its own `domain/` + `shared/kernel`                                   | everything else                                      |
 | `infrastructure/` | domain, ports (implements them)                                       | own application and api                              |
 
-`shared/*` is reachable from any layer; `domain/` reaches only `shared/kernel`. Across modules the only legal targets
+`shared/*` is reachable from any layer and is the only thing outside `modules/` a module reaches (never `db/schema`,
+`app.module`, a kernel `*.module.ts` other than the opt-in `RateLimitModule`); `domain/` reaches only `shared/kernel` (no
+`*.module.ts`) plus `node:*` and `ulid`. `api/` never reaches `domain/entities`. A production file lives in one of the four layers, in a
+`seeds/` script folder, or is `<module>.module.ts` / `<module>.config.ts` (which re-exports nothing). Across modules the only legal targets
 are the other module's `api/facades/`, `api/events/` and `*.module.ts`. **The table is executable**:
 `module-boundaries.spec.ts` resolves every production import and fails any other crossing. It also keeps the
 kernel/product split — **RULE A**: `shared/**` never imports `modules/**`, type imports included; **RULE C**: no
@@ -165,14 +168,14 @@ shape snapshot. In Claude Code the harness enforces this earlier: `backend-proto
 agent has loaded this handbook and blocks the write-time subset of the rules below on production `.ts` (not specs or tests); `backend-conformance` runs the
 specs of this table when an agent that edited `apps/api/src` stops, and keeps it working while they fail.
 
-| Spec                                                       | Lives in                    | Enforces                                                                                                                 |
-| ---------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `authz-coverage`, `operation-id`, `transactional-coverage` | `src/openapi/`              | one access mode per route; explicit, unique, camelCase `operationId`; declared tx participation (`.run(` does not count) |
-| `module-boundaries`                                        | `src/modules/`              | layer table, cross-module surface, no root-connection import, RULE A and C                                               |
-| `template-kernel-only`                                     | `src/modules/`              | the template boots with no entry; deleted by the first `module add`                                                      |
-| `schema-completeness`, `check-journal`                     | `src/db/`                   | every `*.table.ts` reachable from the aggregator; journal ↔ SQL pairing, monotonic `when`, nothing born in the past      |
-| `error-namespace`                                          | `shared/kernel/errors/`     | `TYPE_BASE` = module folder; 403 only in the kernel                                                                      |
-| `maintenance-registry`                                     | `shared/kernel/scheduling/` | unique job name and `lockId`; an atomic job never calls `outsideTransaction()`                                           |
+| Spec                                                       | Lives in                    | Enforces                                                                                                                                                             |
+| ---------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `authz-coverage`, `operation-id`, `transactional-coverage` | `src/openapi/`              | one access mode per route; explicit, unique, camelCase `operationId`; declared tx participation (`.run(` does not count)                                             |
+| `module-boundaries`                                        | `src/modules/`              | layer table, cross-module surface, no database-folder import, no `pg`/`.transaction(` in a module, production never imports build-ignored test support, RULE A and C |
+| `template-kernel-only`                                     | `src/modules/`              | the template boots with no entry; deleted by the first `module add`                                                                                                  |
+| `schema-completeness`, `check-journal`                     | `src/db/`                   | every `*.table.ts` reachable from the aggregator; journal ↔ SQL pairing, monotonic `when`, nothing born in the past                                                  |
+| `error-namespace`                                          | `shared/kernel/errors/`     | `TYPE_BASE` = module folder; a module 403/503 error carries a module-namespaced `type`, the transversal ones stay in the kernel                                      |
+| `maintenance-registry`                                     | `shared/kernel/scheduling/` | unique job name and `lockId`; an atomic job never calls `outsideTransaction()`                                                                                       |
 
 ## Golden Rules
 

@@ -5,6 +5,7 @@ import {
   DRIZZLE,
   type DrizzleDb,
   type DrizzleExecutor,
+  type DrizzleRootExecutor,
 } from "../../infra/database/drizzle.provider"
 import { RequestContext } from "../context/request-context"
 import {
@@ -113,7 +114,7 @@ export class TransactionManager implements OnModuleInit {
       executor: existing?.executor ?? this.db,
       onCommit: [],
     }
-    const runInScope = (tx: DrizzleExecutor): Promise<T> => {
+    const runInScope = (tx: DrizzleRootExecutor): Promise<T> => {
       scope.executor = tx
       return runInTxScope(scope, fn)
     }

@@ -83,6 +83,15 @@ describe("RootLayout", () => {
       })
     })
 
+    it("a prop lang (locale da rota) vence NEXT_PUBLIC_LOCALE", () => {
+      vi.stubEnv("NEXT_PUBLIC_LOCALE", "en")
+      const html = RootLayout({
+        children: <div>conteúdo</div>,
+        lang: "es",
+      }) as ReactElement<{ lang: string }>
+      expect(html.props.lang).toBe("es")
+    })
+
     it("NEXT_PUBLIC_LOCALE definido sobrescreve resolveLocale e o html[lang]", () => {
       vi.stubEnv("NEXT_PUBLIC_LOCALE", "en")
       expect(resolveLocale()).toBe("en")

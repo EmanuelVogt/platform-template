@@ -26,7 +26,12 @@ export const fsdConfig = tseslint.config(
       // regra silencia. Mudou o resolver? Valide com uma violação-canário.
       "import/resolver": { typescript: { alwaysTryTypes: true } },
       "boundaries/include": ["src/**/*"],
-      "boundaries/ignore": ["src/**/*.{test,spec}.{ts,tsx}", "src/**/*.d.ts"],
+      // `main.tsx` é a raiz de composição do Vite: monta o app e não pertence a camada.
+      "boundaries/ignore": [
+        "src/main.tsx",
+        "src/**/*.{test,spec}.{ts,tsx}",
+        "src/**/*.d.ts",
+      ],
       "boundaries/elements": [
         { type: "app", pattern: "src/app" },
         { type: "pages", pattern: "src/pages/*" },
@@ -40,6 +45,9 @@ export const fsdConfig = tseslint.config(
       ],
     },
     rules: {
+      // Arquivo sob o include que não casa com elemento nenhum fica fora de toda
+      // checagem de camada em silêncio; aqui ele vira erro.
+      "boundaries/no-unknown-files": "error",
       "boundaries/dependencies": [
         "error",
         {

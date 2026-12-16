@@ -117,7 +117,7 @@ Casing table by kind and file naming: back in `../backend-architecture/SKILL.md`
 - Prettier = the single formatter, no style debate.
 - ESLint: `typescript-eslint` strictTypeChecked + stylisticTypeChecked, `import-x` (order, no-cycle), `unused-imports`; front adds react/react-hooks/jsx-a11y.
 - **Suppressing lint is forbidden** — no `eslint-disable` in any form, no turning a rule off in the file. Conflict with a mandatory framework pattern → escalate to the user, never suppress inline.
-- CI blocks merge on lint/format/typecheck error.
+- CI blocks merge on lint/format/typecheck error (`full-suite.yml`: `quality` runs lint+typecheck, `tooling` runs `format:check`, `harness:test` and the eslint-config tests).
 
 ## PR / scope
 

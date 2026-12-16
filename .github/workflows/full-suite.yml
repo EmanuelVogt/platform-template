@@ -68,6 +68,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
+  tooling:
+    name: Format + harness + eslint-config
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # O filho não ganha o format.yml do template; sem este job nada no CI lê o
+      # `format:check`, os testes dos hooks (lefthook-only) nem os do eslint-config.
+      - run: pnpm format:check
+      - run: pnpm harness:test
+      - run: pnpm --filter @workspace/eslint-config test
+
   test-coverage:
     name: Coverage gate (api int + e2e, testcontainers)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}

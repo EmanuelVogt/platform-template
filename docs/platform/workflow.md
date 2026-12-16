@@ -25,5 +25,5 @@ the wrong base is fixed with `git rebase main` inside it.
 versions with `copier update`. In the template an agent may run
 `pnpm platform release --push` on its own: it dispatches `template-release.yml`, which
 gates that exact commit, tags it and publishes the GitHub Release. The tag is never local —
-the `release-guard` hook blocks a hand-made `vX.Y.Z` tag, a tag push and
+the `platform-release-guard` hook blocks a hand-made `vX.Y.Z` tag, a tag push and
 `gh release create`. Routine: the `template-release` skill.

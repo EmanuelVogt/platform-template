@@ -14,7 +14,7 @@ const productDir = () => mkdtempSync(join(tmpdir(), "release-guard-child-"))
 
 const bash = (command, dir, env = {}) =>
   runHook(
-    "release-guard",
+    "platform-release-guard",
     { tool_name: "Bash", tool_input: { command } },
     { env: { CLAUDE_PROJECT_DIR: dir, ...env } }
   )

@@ -30,6 +30,15 @@
             "statusMessage": "Resetting the backend handbook marker"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/product-hooks.mjs\" SessionStart",
+            "statusMessage": "Running the product's own hooks"
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -43,7 +52,7 @@
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/release-guard.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/platform-release-guard.mjs\"",
             "statusMessage": "Checking for a hand-cut release tag"
           },
           {
@@ -102,6 +111,15 @@
             "statusMessage": "Checking the run's proposal is retired"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/product-hooks.mjs\" PreToolUse",
+            "statusMessage": "Running the product's own hooks"
+          }
+        ]
       }
     ],
     "SubagentStart": [
@@ -111,6 +129,15 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/server-sweep.mjs\" arm",
             "statusMessage": "Recording the servers already alive"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/product-hooks.mjs\" SubagentStart",
+            "statusMessage": "Running the product's own hooks"
           }
         ]
       }
@@ -130,6 +157,15 @@
             "statusMessage": "Checking backend conformance"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/product-hooks.mjs\" SubagentStop",
+            "statusMessage": "Running the product's own hooks"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -139,6 +175,15 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/reinject-tripwires.mjs\"",
             "statusMessage": "Reinforcing tripwires in a long session"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/product-hooks.mjs\" UserPromptSubmit",
+            "statusMessage": "Running the product's own hooks"
           }
         ]
       }
@@ -173,6 +218,15 @@
             "statusMessage": "Recording the backend handbook read"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/product-hooks.mjs\" PostToolUse",
+            "statusMessage": "Running the product's own hooks"
+          }
+        ]
       }
     ],
     "SessionEnd": [
@@ -182,6 +236,15 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/server-sweep.mjs\" end",
             "statusMessage": "Terminating orphan dev servers"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/product-hooks.mjs\" SessionEnd",
+            "statusMessage": "Running the product's own hooks"
           }
         ]
       }
@@ -194,6 +257,15 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/backend-conformance.mjs\" verify",
             "timeout": 300,
             "statusMessage": "Checking backend conformance"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/product-hooks.mjs\" Stop",
+            "statusMessage": "Running the product's own hooks"
           }
         ]
       }

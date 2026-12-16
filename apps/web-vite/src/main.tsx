@@ -14,6 +14,7 @@ import { persistLastLocation } from "@/shared/lib/last-location"
 
 setupApiClient({
   baseURL: env.VITE_API_URL,
+  cookiePrefix: import.meta.env.VITE_COOKIE_PREFIX as string | undefined,
   onUnauthorized: (context) => {
     // Sessão morta: zera o cache (o que estava lá pertencia à sessão inválida)
     // para o guard ver anon, e manda pro login. `registerUnauthorizedExemption`

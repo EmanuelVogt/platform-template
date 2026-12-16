@@ -44,6 +44,8 @@ pnpm dev
 
 Front at `http://localhost:{% if web_stack == 'next' %}3001{% else %}5173{% endif %}`, API at `http://localhost:3000` (Scalar at `/docs`).
 
+Session cookies are not isolated per port: to keep two products on `localhost` from sharing `__Host-app_session`, set `COOKIE_PREFIX={{ project_slug }}` in `apps/api/.env` and `{% if web_stack == 'next' %}NEXT_PUBLIC_COOKIE_PREFIX{% else %}VITE_COOKIE_PREFIX{% endif %}={{ project_slug }}` in `apps/web/.env` (opt-in; unset keeps the `app` names).
+
 ```
 apps/api/      NestJS — kernel in src/shared, modules in src/modules
 apps/web/      headless {% if web_stack == 'next' %}React/Next.js — transport, route access, access guard, unstyled layout{% else %}React/Vite — transport, router, access guard, unstyled layout{% endif %}

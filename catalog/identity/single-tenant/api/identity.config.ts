@@ -28,12 +28,19 @@ export const identityConfigSchema = z
     // Origin público da própria API. Só é exigida com COOKIE_SAMESITE=none, onde
     // o SPA precisa ler o cookie de CSRF — ver o refine de host abaixo.
     API_ORIGIN: z.url().optional(),
-    COOKIE_NAME: z.string().min(1).default("__Host-app_session"),
+    // Prefixo dos nomes de cookie padrão. Cookies não isolam por porta: dois
+    // produtos em localhost trocam `__Host-app_session`. Um produto novo
+    // declara o próprio slug; sem a var, os nomes de hoje (`app`) valem.
+    COOKIE_PREFIX: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]*$/, "use kebab-case minúsculo")
+      .default("app"),
+    COOKIE_NAME: z.string().min(1).optional(),
     COOKIE_SECURE: boolFromEnv("true"),
     COOKIE_SAMESITE: z.enum(["lax", "none", "strict"]).default("lax"),
-    DEVICE_COOKIE_NAME: z.string().min(1).default("__Host-app_device"),
+    DEVICE_COOKIE_NAME: z.string().min(1).optional(),
     // Sem prefixo __Host- (esse exige httpOnly e atrapalha a leitura por JS).
-    CSRF_COOKIE_NAME: z.string().min(1).default("app_csrf"),
+    CSRF_COOKIE_NAME: z.string().min(1).optional(),
     // 400d — teto de cookie persistente no Chrome.
     DEVICE_COOKIE_TTL_SECONDS: z.coerce
       .number()
@@ -135,6 +142,14 @@ export const identityConfigSchema = z
       .positive()
       .default(180),
   })
+  // Nome explícito vence; sem ele, deriva do prefixo (default `app`).
+  .transform((c) => ({
+    ...c,
+    COOKIE_NAME: c.COOKIE_NAME ?? `__Host-${c.COOKIE_PREFIX}_session`,
+    DEVICE_COOKIE_NAME:
+      c.DEVICE_COOKIE_NAME ?? `__Host-${c.COOKIE_PREFIX}_device`,
+    CSRF_COOKIE_NAME: c.CSRF_COOKIE_NAME ?? `${c.COOKIE_PREFIX}_csrf`,
+  }))
   .refine(
     (c) => c.SESSION_TOUCH_INTERVAL_SECONDS < c.SESSION_IDLE_TTL_SECONDS,
     {

@@ -4,6 +4,12 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [4.1.0]
+
+### Added
+
+- `COOKIE_PREFIX` (default `app`) derives the default session, device and CSRF cookie names (`__Host-<prefix>_session`, `__Host-<prefix>_device`, `<prefix>_csrf`), so products on the same `localhost` stop sharing cookies. Explicit `COOKIE_NAME` / `DEVICE_COOKIE_NAME` / `CSRF_COOKIE_NAME` still win; unset keeps today's names. The web shells forward the prefix to the CSRF reader through `VITE_COOKIE_PREFIX` / `NEXT_PUBLIC_COOKIE_PREFIX`.
+
 ## [4.0.2]
 
 ### Fixed

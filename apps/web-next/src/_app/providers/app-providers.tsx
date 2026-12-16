@@ -14,7 +14,11 @@ import { CrossTabLogout } from "./cross-tab-logout"
 
 import type { ReactNode } from "react"
 
-setupApiClient({ baseURL: env.apiUrl, onUnauthorized: handleUnauthorized })
+setupApiClient({
+  baseURL: env.apiUrl,
+  onUnauthorized: handleUnauthorized,
+  cookiePrefix: process.env.NEXT_PUBLIC_COOKIE_PREFIX,
+})
 
 export function AppProviders({ children }: { children: ReactNode }) {
   return (

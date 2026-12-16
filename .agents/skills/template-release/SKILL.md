@@ -8,7 +8,7 @@ description: Cut a platform-template version: decide the semver, write the chang
 A version is one changelog section plus one CI run. Nothing is frozen, nothing is
 leased: the run gates the commit it was given and tags **that** commit, so `main` keeps
 moving while it runs. The tag and the GitHub Release are cut only by `template-release.yml` —
-the `release-guard` hook blocks a hand-made `vX.Y.Z` tag, a tag push and
+the `platform-release-guard` hook blocks a hand-made `vX.Y.Z` tag, a tag push and
 `gh release create`.
 
 ## When a release is due

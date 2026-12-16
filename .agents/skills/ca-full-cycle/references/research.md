@@ -130,8 +130,11 @@ flagged.
 **UI brief hook.** A brief that adds or changes a page or a `shared/ui` component is a UI run:
 read the `design-loop` skill, write the proposal (`.ca-plans/<slug>/design/proposal.stories.tsx`, one
 story per AC that shows UI) and the inventory (reused / modified / new), snapshot one PNG per
-story, put a `Design: .ca-plans/<slug>/design/proposal.stories.tsx` line and a `Label: <Run label>` line (human name, product UI language) under Problem and show the PNGs at the gate. Non-UI
-briefs never read the skill and carry no `Design:` line.
+story, put a `Design: .ca-plans/<slug>/design/proposal.stories.tsx` line and a `Label: <Run label>` line (human name, product UI language) under Problem and show the PNGs at the gate. Non-UI briefs never read the skill and carry no `Design:` line.
+
+A UI run that needs no prototype (it only reuses existing stories, or changes copy or a token)
+carries `Design: none — <reason>` instead: no proposal, no snapshot, the gate lists the existing
+stories to open.
 
 ## Template: `.ca-plans/[feature]/research.md`
 

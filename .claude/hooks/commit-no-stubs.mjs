@@ -8,15 +8,17 @@
 // inspected is the one the commit records:
 // staged (`--cached`); the working tree against HEAD with `-a`/`--all`; the working
 // tree of the given paths with `-- <paths>`. `cd`/`-C` before the commit segment are
-// followed. Only added lines in code files count; `.claude/`, `generated/` (the
+// followed, and so is a `git add …` earlier in the same command (`git add x && git commit`):
+// the hook runs before any segment does, so the add is replayed on a throwaway copy of
+// the index and the commit is judged on that. Only added lines in code files count; `.claude/`, `generated/` (the
 // Kubb client) and `.d.ts` are skipped (the hook and its test carry the patterns
 // as literals). Fail-open when git itself cannot answer — a commit is not a
 // release. Escape hatch: PLATFORM_COMMIT_STUBS_OFF=1 in the user's own shell environment;
 // typing it in front of the command does nothing.
 // Harness tooling — not app code.
 import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 
 const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs)$/
@@ -99,8 +101,61 @@ const isGitCommit = (tokens) => {
   return { dirOverride, pathspec, all }
 }
 
+// `git add <args>` segment → its arguments; null for anything else
+const isGitAdd = (tokens) => {
+  const gitIdx = tokens.findIndex((t) => t === "git" || t.endsWith("/git"))
+  if (gitIdx === -1) return null
+  let i = gitIdx + 1
+  let dirOverride = null
+  while (i < tokens.length && tokens[i].startsWith("-")) {
+    if (tokens[i] === "-C") {
+      dirOverride = tokens[i + 1] ?? null
+      i += 2
+    } else if (tokens[i] === "-c") {
+      i += 2
+    } else {
+      i += 1
+    }
+  }
+  if (tokens[i] !== "add") return null
+  return { dirOverride, args: tokens.slice(i + 1).map(expandToken) }
+}
+
+// Index the commit will see once the earlier `git add` segments ran: a copy of the real
+// index with those adds replayed. null when they cannot be replayed (interactive flags,
+// a failing add) — the caller then falls back to the whole working tree against HEAD.
+const INTERACTIVE_ADD = /^(-p|-i|-e|--patch|--interactive|--edit)$/
+const replayAdds = (cwd, adds) => {
+  if (adds.some(({ args }) => args.some((a) => INTERACTIVE_ADD.test(a))))
+    return null
+  const dir = mkdtempSync(path.join(tmpdir(), "commit-no-stubs-index-"))
+  const indexFile = path.join(dir, "index")
+  try {
+    const real = execFileSync("git", ["rev-parse", "--git-path", "index"], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
+    try {
+      copyFileSync(path.resolve(cwd, real), indexFile)
+    } catch {
+      // no index yet: the add starts from an empty one
+    }
+    for (const { tree, args } of adds)
+      execFileSync("git", ["add", ...args], {
+        cwd: tree,
+        stdio: "ignore",
+        env: { ...process.env, GIT_INDEX_FILE: indexFile },
+      })
+    return { dir, indexFile }
+  } catch {
+    rmSync(dir, { recursive: true, force: true })
+    return null
+  }
+}
+
 // The diff the commit records, as `-U0` unified text; null when git cannot answer.
-const recordedDiff = (cwd, { pathspec, all }) => {
+const recordedDiff = (cwd, { pathspec, all }, adds = []) => {
   const base = [
     "diff",
     "-U0",
@@ -117,6 +172,20 @@ const recordedDiff = (cwd, { pathspec, all }) => {
   try {
     if (pathspec.length > 0) return run([...base, "HEAD", "--", ...pathspec])
     if (all) return run([...base, "HEAD"])
+    if (adds.length > 0) {
+      const replay = replayAdds(cwd, adds)
+      if (replay === null) return run([...base, "HEAD"])
+      try {
+        return execFileSync("git", [...base, "--cached"], {
+          cwd,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+          env: { ...process.env, GIT_INDEX_FILE: replay.indexFile },
+        })
+      } finally {
+        rmSync(replay.dir, { recursive: true, force: true })
+      }
+    }
     return run([...base, "--cached"])
   } catch {
     try {
@@ -195,6 +264,7 @@ const main = () => {
 
   let cwd = data.cwd || process.cwd()
   const violations = []
+  const adds = []
   for (const segment of command.split(/&&|\|\||[;\n]/)) {
     const tokens = tokenize(segment)
     if (tokens.length === 0) continue
@@ -202,12 +272,22 @@ const main = () => {
       cwd = path.resolve(cwd, expandToken(tokens[1]))
       continue
     }
+    const add = isGitAdd(tokens)
+    if (add) {
+      adds.push({
+        tree: add.dirOverride
+          ? path.resolve(cwd, expandToken(add.dirOverride))
+          : cwd,
+        args: add.args,
+      })
+      continue
+    }
     const commit = isGitCommit(tokens)
     if (!commit) continue
     const tree = commit.dirOverride
       ? path.resolve(cwd, expandToken(commit.dirOverride))
       : cwd
-    const diff = recordedDiff(tree, commit)
+    const diff = recordedDiff(tree, commit, adds)
     if (diff === null) continue
     violations.push(...findStubs(diff))
   }

@@ -292,3 +292,33 @@ test("passes a commit message that merely mentions the words", () => {
     assert.equal(runHook({ command: cmd, cwd: dir }).status, 0)
   })
 })
+
+test("a `git add … && git commit` is judged on what the add will stage", () => {
+  withRepo((dir) => {
+    put(dir, "src/a.spec.ts", 'it.only("x", () => {});\n', { stage: false })
+    put(dir, "src/b.ts", "export const b = 1;\n", { stage: false })
+    for (const command of [
+      'git add src/a.spec.ts && git commit -m "x"',
+      'git add -A && git commit -m "x"',
+      'git add . && git commit -m "x"',
+      `git -C ${dir} add src && git -C ${dir} commit -m "x"`,
+    ])
+      assert.equal(runHook({ command, cwd: dir }).status, 2, command)
+    assert.equal(
+      runHook({ command: 'git add src/b.ts && git commit -m "x"', cwd: dir })
+        .status,
+      0
+    )
+  })
+})
+
+test("an add with interactive flags falls back to the whole working tree", () => {
+  withRepo((dir) => {
+    put(dir, "src/a.spec.ts", 'it.only("x", () => {});\n', { stage: false })
+    git(dir, "add", "-N", "src/a.spec.ts")
+    assert.equal(
+      runHook({ command: 'git add -p && git commit -m "x"', cwd: dir }).status,
+      2
+    )
+  })
+})

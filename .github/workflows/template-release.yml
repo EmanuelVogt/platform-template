@@ -90,6 +90,10 @@ jobs:
           DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
           REDIS_URL: redis://localhost:6379
       - run: pnpm test
+      # Espelha o job `tooling` do full-suite.yml (release-gate-parity.test.mjs).
+      - run: pnpm format:check
+      - run: pnpm harness:test
+      - run: pnpm --filter @workspace/eslint-config test
       - run: pipx install 'copier==9.17.2'
       # advisory `detect` commands may call `rg`; the runner image does not ship it
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep

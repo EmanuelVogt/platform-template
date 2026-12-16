@@ -5,6 +5,7 @@ import { parseEnv } from "../../config/env"
 import {
   baseConnectionConfig,
   dedicatedConfig,
+  migrationConfig,
   poolConfig,
 } from "./connection-config"
 
@@ -34,6 +35,13 @@ describe("connection-config", () => {
         parseEnv({ ...BASE, DATABASE_IDLE_IN_TX_TIMEOUT_MS: "500" })
       )
       expect(config.idle_in_transaction_session_timeout).toBe(500)
+    })
+
+    it("carrega connect timeout, keepalive e query_timeout (backstop do statement_timeout)", () => {
+      const config = baseConnectionConfig(parseEnv(BASE))
+      expect(config.connectionTimeoutMillis).toBe(10000)
+      expect(config.keepAlive).toBe(true)
+      expect(config.query_timeout).toBe(35000)
     })
 
     it("desliga TLS com DATABASE_SSL=disable", () => {
@@ -117,12 +125,36 @@ describe("connection-config", () => {
       expect(config.ssl).toEqual({ rejectUnauthorized: true })
     })
 
+    it("client dedicado herda connect timeout, keepalive e query_timeout", () => {
+      const config = dedicatedConfig("outbox-listen", parseEnv(BASE))
+      expect(config.connectionTimeoutMillis).toBe(10000)
+      expect(config.keepAlive).toBe(true)
+      expect(config.query_timeout).toBe(35000)
+    })
+
     it("carrega idle_in_transaction_session_timeout do env", () => {
       const config = dedicatedConfig(
         "advisory-lock",
         parseEnv({ ...BASE, DATABASE_IDLE_IN_TX_TIMEOUT_MS: "250" })
       )
       expect(config.idle_in_transaction_session_timeout).toBe(250)
+    })
+  })
+
+  describe("migrationConfig", () => {
+    it("não herda DATABASE_STATEMENT_TIMEOUT_MS: default sem teto", () => {
+      const config = migrationConfig("migrate", parseEnv(BASE))
+      expect(config.statement_timeout).toBe(0)
+      expect(config.query_timeout).toBe(0)
+      expect(config.application_name).toBe("api:migrate")
+    })
+
+    it("respeita DATABASE_MIGRATION_STATEMENT_TIMEOUT_MS", () => {
+      const config = migrationConfig(
+        "migrate",
+        parseEnv({ ...BASE, DATABASE_MIGRATION_STATEMENT_TIMEOUT_MS: "900000" })
+      )
+      expect(config.statement_timeout).toBe(900000)
     })
   })
 

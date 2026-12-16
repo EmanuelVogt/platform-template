@@ -89,6 +89,7 @@ other:
 | `DATABASE_POOL_MAX` | ceiling of the application pool's connections; saturated → `PoolSaturatedError`, **503** with `Retry-After` (ADR 0089) |
 | `DATABASE_POOL_MAX_WAITING` | ceiling of the wait queue for a connection; above it, acquisition is refused immediately (same 503) instead of queueing |
 | `DATABASE_IDLE_IN_TX_TIMEOUT_MS` | ceiling for an open, idle transaction; above it Postgres terminates the session |
+| `DATABASE_MIGRATION_STATEMENT_TIMEOUT_MS` | per-statement ceiling for the migrator only (default `0` = none); the app's `DATABASE_STATEMENT_TIMEOUT_MS` does not apply to migrations |
 
 The full variable list, with defaults, is `apps/api/.env.example` — this table only calls
 out the ones that must differ per environment. The rest (session parameters, Argon2,

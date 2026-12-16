@@ -25,6 +25,10 @@ Non-UI runs never read this skill.
 
 ## The loop
 
+A run that needs no prototype (it only reuses existing stories, or changes copy or a token)
+skips steps 2-4 and states `Design: none — <reason>` in the brief; steps 1, 5 and 6 still hold.
+Storybook links are what the gate and QA show; a PNG is a fallback for a screen with no story.
+
 1. **Inventory.** Read the catalog and the brand book. Classify every component the run needs as
    reused, modified or new.
 2. **Proposal.** Write `.ca-plans/<slug>/design/proposal.stories.tsx`, one story per AC that shows

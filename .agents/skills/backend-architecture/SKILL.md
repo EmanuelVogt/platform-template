@@ -103,11 +103,20 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   and sets causation; job context carries the persisted actor id) — otherwise `ctx.get()` throws and logs and audit
   trail lose correlation and actor; only an integration spec with real use cases catches it.
 - **Transactions.** `TransactionManager` keeps the executor in ALS; `@Transactional` opens or joins, `requires_new`
-  opens a savepoint. `READ COMMITTED` by default; `REPEATABLE READ` for conditional read-then-write without a
+  opens a savepoint (siblings run one at a time per parent scope). A joined call that fails marks the scope
+  rollback-only: the root refuses to commit and skips `onCommit` even if the caller swallowed the error. A join (or
+  savepoint) asking for a stricter `isolation`, or `readOnly` inside a read-write transaction, throws — options only
+  apply when the physical transaction opens. A scope that already finished throws on `getExecutor`/`run`/`onCommit`
+  (a stray promise outliving the transaction). `READ COMMITTED` by default; `REPEATABLE READ` for conditional read-then-write without a
   pessimistic lock; `SERIALIZABLE` rarely. `onCommit` is for cache, metric or webhook — never a domain event.
   `outsideTransaction()` alone reaches the root executor and throws inside a transaction: a record that must survive
   rollback is written outside, a success record inside. The manager stamps actor, correlation and origin on the
   physical transaction for a trigger-based audit trail. `transactional-coverage` fails an undeclared use case.
+  **No IO inside a transaction.** `@NonTransactional("reason")` throws when called with a transaction active. Two
+  patterns: (1) external read, then transactional write — do the IO in a `@NonTransactional` use case, then open a
+  short `@Transactional` write with the result; (2) an IO handler that persists its result — the handler does the IO
+  outside any transaction and records the outcome in its own short transaction (or via the outbox). Never wrap IO in
+  `@ReadOnly` either.
 - **Persistence.** `_kernel` is reserved. Schema = concept, singular `snake_case` (the module name); table =
   collection, plural; columns singular; foreign keys `[<role>_]<entity>_id`; enums `<entity>_<attribute>`; indexes
   `<table>_<columns>_idx`; pattern tables (`outbox`) stay singular, other singular tables are justified in the PR. The

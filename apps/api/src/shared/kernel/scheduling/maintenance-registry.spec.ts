@@ -108,7 +108,7 @@ describe("jobs do próprio kernel", () => {
 })
 
 describe("@MaintenanceJob", () => {
-  it("job sem fuso não declara timeZone nas opções do Cron", () => {
+  it("job sem fuso roda em UTC, não no fuso do host", () => {
     vi.mocked(Cron).mockClear()
 
     class Subject {
@@ -119,10 +119,10 @@ describe("@MaintenanceJob", () => {
     }
 
     void Subject
-    expect(Cron).toHaveBeenCalledWith("0 3 * * *", { name: "outbox.purge" })
-    const options = vi.mocked(Cron).mock.calls[0]?.[1]
-    expect(options).toBeDefined()
-    expect(options).not.toHaveProperty("timeZone")
+    expect(Cron).toHaveBeenCalledWith("0 3 * * *", {
+      name: "outbox.purge",
+      timeZone: "UTC",
+    })
   })
 
   it("job com fuso repassa timeZone nas opções do Cron", () => {
@@ -168,6 +168,7 @@ describe("@MaintenanceJob", () => {
     void Subject
     expect(Cron).toHaveBeenCalledWith("30 2 * * *", {
       name: "entrada-exemplo.purge",
+      timeZone: "UTC",
     })
   })
 

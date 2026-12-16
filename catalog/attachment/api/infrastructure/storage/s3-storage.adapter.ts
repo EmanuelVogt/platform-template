@@ -1,4 +1,5 @@
 import https from "node:https"
+import { Transform, pipeline } from "node:stream"
 
 import {
   DeleteObjectCommand,
@@ -22,6 +23,12 @@ function mapStorageError(error: unknown): never {
     throw new StorageUnavailableError()
   }
   throw error
+}
+
+function httpStatus(error: unknown): number | undefined {
+  const status = (error as { $metadata?: { httpStatusCode?: number } })
+    .$metadata?.httpStatusCode
+  return typeof status === "number" ? status : undefined
 }
 
 /** Adapter S3-compat genérico (AWS S3, R2 e equivalentes). */
@@ -93,11 +100,16 @@ export class S3StorageAdapter implements ObjectStoragePort {
         etag: (out.ETag ?? "").replaceAll('"', ""),
       }
     } catch (error) {
-      const name = error instanceof Error ? error.name : undefined
-      if (name === "TimeoutError" || name === "AbortError") {
+      // Só 404 é "objeto inexistente": 403 (credencial/política) e 5xx
+      // reportados como null virariam "upload não encontrado" para o chamador.
+      if (httpStatus(error) === 404) {
+        return null
+      }
+      const status = httpStatus(error)
+      if (status !== undefined && status >= 500) {
         throw new StorageUnavailableError()
       }
-      return null
+      mapStorageError(error)
     }
   }
 
@@ -117,12 +129,29 @@ export class S3StorageAdapter implements ObjectStoragePort {
     body: Readable,
     contentType: string
   ): Promise<void> {
+    // Prazo de ociosidade, não total: um upload grande e saudável leva mais que
+    // STORAGE_REQUEST_TIMEOUT_MS; só some o prazo quando nenhum byte avança.
+    const controller = new AbortController()
+    let timer: NodeJS.Timeout | undefined
+    const arm = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        controller.abort()
+      }, this.requestTimeoutMs)
+    }
+    const progress = new Transform({
+      transform(chunk, _encoding, callback): void {
+        arm()
+        callback(null, chunk)
+      },
+    })
+    pipeline(body, progress, () => undefined)
     const upload = new Upload({
       client: this.client,
       params: {
         Bucket: this.bucket,
         Key: key,
-        Body: body,
+        Body: progress,
         ContentType: contentType,
       },
       // Parte de 8 MB com 2 em voo: memória do processo fica constante mesmo
@@ -130,20 +159,17 @@ export class S3StorageAdapter implements ObjectStoragePort {
       // quando o stream de origem falha.
       partSize: 8 * 1024 * 1024,
       queueSize: 2,
-      abortController: buildAbortController(this.requestTimeoutMs),
+      abortController: controller,
     })
+    upload.on("httpUploadProgress", arm)
+    arm()
     try {
       await upload.done()
     } catch (error) {
       mapStorageError(error)
+    } finally {
+      clearTimeout(timer)
+      progress.destroy()
     }
   }
-}
-
-function buildAbortController(timeoutMs: number): AbortController {
-  const controller = new AbortController()
-  AbortSignal.timeout(timeoutMs).addEventListener("abort", () => {
-    controller.abort()
-  })
-  return controller
 }

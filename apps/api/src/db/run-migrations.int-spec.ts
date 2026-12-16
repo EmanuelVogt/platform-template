@@ -1,3 +1,5 @@
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Client } from "pg"
@@ -43,5 +45,27 @@ describe("runMigrations (integração)", () => {
     await holder.end()
     await run
     expect(done).toBe(true)
+  })
+
+  it("falha quando o journal tem entrada que o drizzle pulou (when no passado)", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "migrations-"))
+    cpSync(FOLDER, folder, { recursive: true })
+    const journalPath = join(folder, "meta", "_journal.json")
+    const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
+      entries: unknown[]
+    }
+    journal.entries.push({
+      idx: 9999,
+      version: "7",
+      when: 1,
+      tag: "9999_born_in_the_past",
+      breakpoints: true,
+    })
+    writeFileSync(journalPath, JSON.stringify(journal))
+    writeFileSync(join(folder, "9999_born_in_the_past.sql"), "SELECT 1;")
+
+    await expect(runMigrations(pool, folder, LOCK_CONFIG)).rejects.toThrow(
+      /não foram aplicadas/
+    )
   })
 })

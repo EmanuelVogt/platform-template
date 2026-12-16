@@ -310,6 +310,26 @@ export function checkAgainstBase(
   }
 }
 
+/**
+ * Base inalcançável: localmente é aviso (dev sem `git fetch`); na CI é falha —
+ * o passo verde sem ter comparado nada é o pior resultado (shallow clone).
+ */
+export function reportMissingBase(
+  baseRef: string,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+  warnings: string[]
+): void {
+  const message = `${baseRef} não encontrado — a checagem contra a base não rodou`
+  if (env.CI === "true") {
+    problems.push(
+      `${message}. Busque o histórico completo (actions/checkout com fetch-depth: 0).`
+    )
+  } else {
+    warnings.push(`${message} (rode \`git fetch\`)`)
+  }
+}
+
 function main(): void {
   const entries = parseJournal(readFileSync(JOURNAL_PATH, "utf8"))
   const problems: string[] = []
@@ -320,9 +340,7 @@ function main(): void {
 
   const base = readBaseEntries()
   if (base === null) {
-    warnings.push(
-      `${BASE_REF} não encontrado — a checagem contra a base foi pulada (rode \`git fetch\`)`
-    )
+    reportMissingBase(BASE_REF, process.env, problems, warnings)
   } else {
     checkAgainstBase(entries, base, problems, warnings)
     checkTagRanges(

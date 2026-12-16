@@ -1,7 +1,15 @@
 import { Readable } from "node:stream"
 
 import { S3Client } from "@aws-sdk/client-s3"
-import { type Mock, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  type Mock,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
 
 import { StorageUnavailableError } from "../../domain/errors"
 
@@ -143,10 +151,35 @@ describe("S3StorageAdapter", () => {
     })
   })
 
-  it("head retorna null quando o objeto não existe (send rejeita com erro comum)", async () => {
-    sendMock.mockRejectedValue(new Error("NotFound"))
+  it("head retorna null só quando o S3 responde 404", async () => {
+    sendMock.mockRejectedValue(
+      Object.assign(new Error("NotFound"), {
+        name: "NotFound",
+        $metadata: { httpStatusCode: 404 },
+      })
+    )
 
     expect(await adapter.head("inexistente")).toBeNull()
+  })
+
+  it("head propaga 403 em vez de tratar como objeto inexistente", async () => {
+    const forbidden = Object.assign(new Error("Forbidden"), {
+      name: "Forbidden",
+      $metadata: { httpStatusCode: 403 },
+    })
+    sendMock.mockRejectedValue(forbidden)
+
+    await expect(adapter.head("k")).rejects.toBe(forbidden)
+  })
+
+  it("head mapeia 5xx pra StorageUnavailableError em vez de null", async () => {
+    sendMock.mockRejectedValue(
+      Object.assign(new Error("boom"), { $metadata: { httpStatusCode: 503 } })
+    )
+
+    await expect(adapter.head("k")).rejects.toBeInstanceOf(
+      StorageUnavailableError
+    )
   })
 
   it("head mapeia TimeoutError do SDK pra StorageUnavailableError em vez de null", async () => {
@@ -209,5 +242,43 @@ describe("S3StorageAdapter", () => {
     await expect(
       adapter.putStream("attachments/01J", body, "application/pdf")
     ).rejects.toThrow("origem interrompida")
+  })
+
+  describe("putStream com prazo de ociosidade", () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it("não corta upload mais longo que o timeout enquanto os bytes avançam", async () => {
+      vi.useFakeTimers()
+      sendMock.mockResolvedValue({ ETag: '"abc"' })
+      const body = new Readable({ read: () => undefined })
+
+      const done = adapter.putStream("k", body, "application/pdf")
+      for (let i = 0; i < 4; i++) {
+        await vi.advanceTimersByTimeAsync(20_000)
+        body.push(Buffer.from("parte"))
+      }
+      body.push(null)
+
+      await done
+      expect(sendMock).toHaveBeenCalledTimes(1)
+    })
+
+    it("aborta quando nenhum byte chega dentro do timeout", async () => {
+      vi.useFakeTimers()
+      sendMock.mockResolvedValue({ ETag: '"abc"' })
+      const body = new Readable({ read: () => undefined })
+      body.push(Buffer.from("parte"))
+
+      const done = adapter.putStream("k", body, "application/pdf")
+      const settled = done.then(
+        () => null,
+        (error: unknown) => error
+      )
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(await settled).toBeInstanceOf(StorageUnavailableError)
+    })
   })
 })

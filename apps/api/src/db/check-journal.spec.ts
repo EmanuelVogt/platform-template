@@ -10,6 +10,7 @@ import {
   entriesAddedSince,
   parseJournal,
   readLockMigrationTags,
+  reportMissingBase,
   resolveBaseRef,
 } from "./check-journal"
 
@@ -314,5 +315,24 @@ describe("check-journal — faixa das tags", () => {
     checkTagRanges(entriesAddedSince(head, base), new Set(), problems)
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain("0006_accounts")
+  })
+})
+
+describe("reportMissingBase", () => {
+  it("falha na CI: base ausente não pode virar passo verde", () => {
+    const problems: string[] = []
+    const warnings: string[] = []
+    reportMissingBase("origin/main", { CI: "true" }, problems, warnings)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toMatch(/fetch-depth: 0/)
+    expect(warnings).toEqual([])
+  })
+
+  it("só avisa fora da CI", () => {
+    const problems: string[] = []
+    const warnings: string[] = []
+    reportMissingBase("origin/main", {}, problems, warnings)
+    expect(problems).toEqual([])
+    expect(warnings).toHaveLength(1)
   })
 })

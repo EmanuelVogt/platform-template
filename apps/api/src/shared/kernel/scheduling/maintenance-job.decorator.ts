@@ -18,8 +18,9 @@ type AsyncJob = (...args: unknown[]) => Promise<void>
  */
 export function MaintenanceJob(name: MaintenanceJobName): MethodDecorator {
   const spec = maintenanceRegistry.require(name)
-  const cronOptions =
-    spec.timeZone === undefined ? { name } : { name, timeZone: spec.timeZone }
+  // Sem fuso declarado o cron usaria o fuso do host; UTC mantém o horário
+  // igual em qualquer deploy.
+  const cronOptions = { name, timeZone: spec.timeZone ?? "UTC" }
   return (target, propertyKey, descriptor: PropertyDescriptor): void => {
     const original = descriptor.value as AsyncJob
     descriptor.value = function (

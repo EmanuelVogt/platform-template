@@ -1,8 +1,9 @@
 import { join } from "node:path"
 
+import { Pool } from "pg"
+
 import { loadDotenvForDev } from "../shared/config/load-dotenv"
-import { dedicatedConfig } from "../shared/infra/database/connection-config"
-import { createPool } from "../shared/infra/database/drizzle.provider"
+import { migrationConfig } from "../shared/infra/database/connection-config"
 
 import { runMigrations } from "./run-migrations"
 
@@ -14,9 +15,9 @@ const MIGRATIONS_FOLDER = join(process.cwd(), "drizzle", "migrations")
 // devDependency e não existe na imagem de runtime. Roda no deploy antes do app.
 async function main(): Promise<void> {
   loadDotenvForDev()
-  const pool = createPool()
+  const pool = new Pool({ ...migrationConfig("migrate"), max: 1 })
   try {
-    await runMigrations(pool, MIGRATIONS_FOLDER, dedicatedConfig("migrate"))
+    await runMigrations(pool, MIGRATIONS_FOLDER, migrationConfig("migrate"))
     console.info("[migrate] migrations aplicadas")
   } finally {
     await pool.end()

@@ -44,6 +44,13 @@ const envSchema = z
       .int()
       .positive()
       .default(30000),
+    // Teto próprio das migrações (0 = sem teto): DDL em tabela grande passa fácil
+    // do teto de query do app e não pode herdá-lo.
+    DATABASE_MIGRATION_STATEMENT_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .nonnegative()
+      .default(0),
     DATABASE_IDLE_IN_TX_TIMEOUT_MS: z.coerce
       .number()
       .int()

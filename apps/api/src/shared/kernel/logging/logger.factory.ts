@@ -4,7 +4,7 @@ import pino, { type Logger } from "pino"
 import { env } from "../../config/env"
 import { RequestContext } from "../context/request-context"
 
-import { redactConfig } from "./log.redact"
+import { logFormatters, redactConfig } from "./log.redact"
 import { logSerializers } from "./log.serializers"
 
 export const PINO = Symbol("PINO")
@@ -14,10 +14,13 @@ export type LogBindings = Record<string, unknown>
 export function createRootLogger(): Logger {
   const config = env()
   const isProd = config.NODE_ENV === "production"
-  const usePretty = !isProd && config.NODE_ENV !== "test"
+  // pino-pretty é devDependency: só `development` o carrega. staging roda com
+  // a imagem de produção (sem devDeps), então um transport ali derrubaria o boot.
+  const usePretty = config.NODE_ENV === "development"
   return pino({
     level: config.LOG_LEVEL ?? (isProd ? "info" : "debug"),
     redact: redactConfig,
+    formatters: logFormatters,
     serializers: logSerializers,
     base: { service: config.OTEL_SERVICE_NAME },
     ...(usePretty

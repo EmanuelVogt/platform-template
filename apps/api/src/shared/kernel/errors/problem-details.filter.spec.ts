@@ -1,4 +1,9 @@
-import { type ArgumentsHost, HttpException, HttpStatus } from "@nestjs/common"
+import {
+  type ArgumentsHost,
+  HttpException,
+  HttpStatus,
+  NotFoundException,
+} from "@nestjs/common"
 import { ZodValidationException } from "nestjs-zod"
 import pino from "pino"
 import { describe, expect, it } from "vitest"
@@ -20,6 +25,7 @@ function makeHost(
     contentType?: string
     headers: Record<string, string>
     body?: unknown
+    headersSent?: boolean
   },
   url = "/v1/auth/login"
 ): ArgumentsHost {
@@ -40,8 +46,11 @@ function makeHost(
       captured.headers[name] = value
       return res
     },
+    get headersSent() {
+      return captured.headersSent === true
+    },
   }
-  const req = { originalUrl: url }
+  const req = { originalUrl: url, method: "GET" }
   return {
     switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }),
   } as unknown as ArgumentsHost
@@ -100,17 +109,19 @@ class FakeInternalError extends DomainError {
 }
 
 type Captured = {
+  headersSent?: boolean
   status?: number
   contentType?: string
   headers: Record<string, string>
   body?: unknown
 }
 
-type LoggedError = { event: string; fields: unknown }
+type LoggedError = { event: string; fields: unknown; level?: string }
 
 type RunOptions = {
   correlationId?: string
   url?: string
+  headersSent?: boolean
 }
 
 function runWith(
@@ -122,12 +133,15 @@ function runWith(
   const factory = {
     forModule: () => ({
       error: (event: string, fields: unknown) => {
-        logged.push({ event, fields })
+        logged.push({ event, fields, level: "error" })
+      },
+      warn: (event: string, fields: unknown) => {
+        logged.push({ event, fields, level: "warn" })
       },
     }),
   } as unknown as LoggerFactory
   const filter = new ProblemDetailsFilter(factory, ctx)
-  const captured: Captured = { headers: {} }
+  const captured: Captured = { headers: {}, headersSent: options.headersSent }
   const emit = (): void => {
     filter.catch(exception, makeHost(captured, options.url))
   }
@@ -447,20 +461,90 @@ describe("ProblemDetailsFilter — instance sem PII", () => {
   })
 })
 
-describe("ProblemDetailsFilter — log do que é 5xx", () => {
-  it("status 500 ou mais registra unhandled_exception com o erro original", () => {
+describe("ProblemDetailsFilter — log de acesso e de 5xx", () => {
+  it("status 500 ou mais registra unhandled_exception e a linha http em error", () => {
     const exception = new Error("boom")
     const r = runWith(exception)
     expect(r.status).toBe(500)
     expect(r.logged).toEqual([
-      { event: "unhandled_exception", fields: { err: exception } },
+      {
+        event: "unhandled_exception",
+        fields: { err: exception },
+        level: "error",
+      },
+      {
+        event: "http",
+        fields: { method: "GET", url: "/v1/auth/login", status: 500 },
+        level: "error",
+      },
     ])
   })
 
-  it("status 4xx não registra nada", () => {
+  it("4xx registra a linha http em warn, com status e sem err/stack", () => {
     const r = runWith(new ForbiddenError())
     expect(r.status).toBe(403)
-    expect(r.logged).toEqual([])
+    expect(r.logged).toEqual([
+      {
+        event: "http",
+        fields: { method: "GET", url: "/v1/auth/login", status: 403 },
+        level: "warn",
+      },
+    ])
+  })
+
+  it("a url do log não carrega a query", () => {
+    const r = runWith(new NotFoundException(), { url: "/x?token=segredo" })
+    expect(JSON.stringify(r.logged)).not.toContain("segredo")
+  })
+
+  it("resposta com headers já enviados: loga e não escreve", () => {
+    const r = runWith(new ForbiddenError(), { headersSent: true })
+    expect(r.status).toBeUndefined()
+    expect(r.body).toBeUndefined()
+    expect(r.logged).toHaveLength(1)
+  })
+})
+
+describe("ProblemDetailsFilter — títulos fixos e erros de parse", () => {
+  it("404 não ecoa a mensagem do Nest (que traz a query)", () => {
+    const r = runWith(
+      new NotFoundException("Cannot GET /x?token=segredo&email=a@b.com")
+    )
+    expect(r.status).toBe(404)
+    expect(bodyOf(r).title).toBe("Recurso não encontrado")
+    expect(JSON.stringify(r.body)).not.toContain("segredo")
+  })
+
+  it("HttpException 5xx não expõe a mensagem crua", () => {
+    const r = runWith(new HttpException("db password=hunter2", 502))
+    expect(r.status).toBe(502)
+    expect(bodyOf(r).title).toBe("Erro interno")
+    expect(JSON.stringify(r.body)).not.toContain("hunter2")
+  })
+
+  it.each([
+    [413, "request entity too large"],
+    [415, 'unsupported charset "X-EVIL"'],
+    [400, "request aborted"],
+  ])(
+    "erro de parser %i vira o próprio status, com título fixo",
+    (status, message) => {
+      const exception = Object.assign(new Error(message), {
+        statusCode: status,
+        status,
+        expose: true,
+      })
+      const r = runWith(exception)
+      expect(r.status).toBe(status)
+      expect(bodyOf(r).type).toBe(`https://errors.example.com/http/${status}`)
+      expect(bodyOf(r).title).toBe("Requisição inválida")
+      expect(JSON.stringify(r.body)).not.toContain("X-EVIL")
+    }
+  )
+
+  it("statusCode sem expose continua 500", () => {
+    const exception = Object.assign(new Error("x"), { statusCode: 413 })
+    expect(runWith(exception).status).toBe(500)
   })
 })
 

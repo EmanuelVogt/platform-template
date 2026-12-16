@@ -17,6 +17,8 @@ describe("messagePackFor", () => {
       validationTitle: "Erro de validação",
       validationDetail: "Payload inválido",
       internalTitle: "Erro interno",
+      notFoundTitle: "Recurso não encontrado",
+      requestRejectedTitle: "Requisição inválida",
     })
   })
 

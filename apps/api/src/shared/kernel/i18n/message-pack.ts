@@ -8,12 +8,16 @@ export type MessagePack = {
   readonly validationTitle: string
   readonly validationDetail: string
   readonly internalTitle: string
+  readonly notFoundTitle: string
+  readonly requestRejectedTitle: string
 }
 
 const ptBR: MessagePack = {
   validationTitle: "Erro de validação",
   validationDetail: "Payload inválido",
   internalTitle: "Erro interno",
+  notFoundTitle: "Recurso não encontrado",
+  requestRejectedTitle: "Requisição inválida",
 }
 
 const packs: Record<string, MessagePack> = {

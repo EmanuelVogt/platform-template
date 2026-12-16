@@ -3,13 +3,15 @@ import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http"
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http"
 import { resourceFromAttributes } from "@opentelemetry/resources"
 import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics"
-import { NodeSDK } from "@opentelemetry/sdk-node"
+import { NodeSDK, tracing as sdkTracing } from "@opentelemetry/sdk-node"
 import {
   ATTR_SERVICE_NAME,
   ATTR_SERVICE_VERSION,
 } from "@opentelemetry/semantic-conventions"
 
 import { env } from "../../config/env"
+
+import { QueryRedactingSpanProcessor } from "./query-redacting.processor"
 
 import type {
   logs,
@@ -37,8 +39,15 @@ export function signalPipelines(): SignalPipelines {
   if (!env().OTEL_EXPORTER_OTLP_ENDPOINT) {
     return { spanProcessors: [], logRecordProcessors: [], metricReaders: [] }
   }
+  // Logs seguem o stdout (pino): sem logRecordProcessors explícito o NodeSDK
+  // liga o exporter OTLP de logs por conta própria, um terceiro sinal não
+  // declarado (e que levaria o texto dos logs ao collector).
   return {
-    traceExporter: new OTLPTraceExporter(),
+    spanProcessors: [
+      new QueryRedactingSpanProcessor(),
+      new sdkTracing.BatchSpanProcessor(new OTLPTraceExporter()),
+    ],
+    logRecordProcessors: [],
     metricReaders: [
       new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() }),
     ],
@@ -59,6 +68,10 @@ export function startTracing(): void {
     instrumentations: [
       getNodeAutoInstrumentations({
         "@opentelemetry/instrumentation-fs": { enabled: false },
+        // Só o texto do SQL; os valores ligados ($1…) nunca vão no span.
+        "@opentelemetry/instrumentation-pg": {
+          enhancedDatabaseReporting: false,
+        },
       }),
     ],
   })

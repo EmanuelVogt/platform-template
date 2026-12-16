@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { QueryRedactingSpanProcessor } from "./query-redacting.processor"
 import { signalPipelines } from "./tracing.setup"
 
 // SPEC_DEVIATION: `vi.hoisted` instead of the `await vi.importMock` the task
@@ -31,8 +32,13 @@ describe("signalPipelines", () => {
     withEndpoint("http://collector:4318")
     const pipelines = signalPipelines()
 
-    expect(pipelines.traceExporter).toBeDefined()
+    // O exporter de trace vai atrás do redator de query; logs ficam de fora.
+    expect(pipelines.spanProcessors).toHaveLength(2)
+    expect(pipelines.spanProcessors?.[0]).toBeInstanceOf(
+      QueryRedactingSpanProcessor
+    )
+    expect(pipelines.logRecordProcessors).toEqual([])
     expect(pipelines.metricReaders).toHaveLength(1)
-    expect(pipelines.spanProcessors).toBeUndefined()
+    expect(pipelines.traceExporter).toBeUndefined()
   })
 })

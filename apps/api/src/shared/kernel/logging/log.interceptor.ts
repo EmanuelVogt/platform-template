@@ -57,6 +57,9 @@ export class LogInterceptor implements NestInterceptor {
         ? { reqBody: redactValue(req.body) }
         : {}
 
+    // Só o sucesso é logado aqui. Toda resposta de erro (do handler, de guard, 404
+    // ou parse) passa pelo ProblemDetailsFilter, que escreve a linha de acesso
+    // com status e o nível certo (4xx warn, 5xx error).
     return next.handle().pipe(
       tap({
         next: (payload: unknown) => {
@@ -67,15 +70,6 @@ export class LogInterceptor implements NestInterceptor {
             durationMs: Math.round(performance.now() - start),
             ...reqBody,
             ...(this.verbose ? { resBody: redactValue(payload) } : {}),
-          })
-        },
-        error: (err: unknown) => {
-          this.log.error("http", {
-            method: req.method,
-            url: stripQuery(req.originalUrl),
-            durationMs: Math.round(performance.now() - start),
-            ...reqBody,
-            err,
           })
         },
       })

@@ -113,7 +113,7 @@ describe("LogInterceptor", () => {
     })
   })
 
-  it("no erro loga log.error com err e sem status", async () => {
+  it("no erro não loga: o ProblemDetailsFilter é o dono da linha de acesso", async () => {
     const { interceptor, log } = makeInterceptor("production")
     const boom = new Error("boom")
     const next: CallHandler = { handle: () => throwError(() => boom) }
@@ -121,12 +121,7 @@ describe("LogInterceptor", () => {
     await expect(firstValueFrom(interceptor.intercept(ctx, next))).rejects.toBe(
       boom
     )
-    expect(log.error).toHaveBeenCalledWith("http", {
-      method: "POST",
-      url: "/v1/things",
-      durationMs: expect.any(Number),
-      err: boom,
-    })
+    expect(log.error).not.toHaveBeenCalled()
     expect(log.info).not.toHaveBeenCalled()
   })
 

@@ -6,6 +6,15 @@ interface JsonSchemaObject {
   required?: string[]
   properties?: Record<string, JsonSchemaObject>
   items?: JsonSchemaObject
+  enum?: unknown[]
+}
+
+interface ParameterObject {
+  $ref?: string
+  name?: string
+  in?: string
+  required?: boolean
+  schema?: JsonSchemaObject
 }
 
 interface MediaTypeObject {
@@ -14,13 +23,17 @@ interface MediaTypeObject {
 
 interface OpenApiOperation {
   operationId?: string
+  parameters?: ParameterObject[]
   requestBody?: { content?: Record<string, MediaTypeObject> }
   responses?: Record<string, { content?: Record<string, MediaTypeObject> }>
 }
 
 interface OpenApiDocument {
   paths?: Record<string, Record<string, OpenApiOperation>>
-  components?: { schemas?: Record<string, JsonSchemaObject> }
+  components?: {
+    schemas?: Record<string, JsonSchemaObject>
+    parameters?: Record<string, ParameterObject>
+  }
 }
 
 interface OperationEntry {
@@ -52,6 +65,7 @@ const HTTP_METHODS = new Set([
   "trace",
 ])
 const SCHEMA_POINTER_PREFIX = "#/components/schemas/"
+const PARAMETER_POINTER_PREFIX = "#/components/parameters/"
 
 function routeKey(method: string, path: string): string {
   return `${method.toUpperCase()} ${path}`
@@ -140,16 +154,94 @@ function compareSchema(
     }
   }
 
+  const actualEnum = actual.enum
+  if (pinned.enum !== undefined && actualEnum !== undefined) {
+    for (const value of pinned.enum) {
+      if (!actualEnum.includes(value)) {
+        throw new Error(
+          `contract-snapshot: operação "${scope.operationId}" perdeu o valor ` +
+            `${JSON.stringify(value)} do enum do campo "${field}"`
+        )
+      }
+    }
+  }
+
   for (const [name, pinnedProperty] of Object.entries(
     pinned.properties ?? {}
   )) {
     const actualProperty = actual.properties?.[name]
-    if (actualProperty) {
-      compareSchema(scope, `${field}.${name}`, pinnedProperty, actualProperty)
+    if (!actualProperty) {
+      throw new Error(
+        `contract-snapshot: operação "${scope.operationId}" perdeu o campo ` +
+          `"${field}.${name}"`
+      )
     }
+    compareSchema(scope, `${field}.${name}`, pinnedProperty, actualProperty)
   }
-  if (pinned.items && actual.items) {
+  if (pinned.items) {
+    if (!actual.items) {
+      throw new Error(
+        `contract-snapshot: operação "${scope.operationId}" perdeu o item do array "${field}"`
+      )
+    }
     compareSchema(scope, `${field}[]`, pinned.items, actual.items)
+  }
+}
+
+function resolveParameter(
+  parameter: ParameterObject,
+  doc: OpenApiDocument
+): ParameterObject {
+  if (parameter.$ref?.startsWith(PARAMETER_POINTER_PREFIX)) {
+    return (
+      doc.components?.parameters?.[
+        parameter.$ref.slice(PARAMETER_POINTER_PREFIX.length)
+      ] ?? parameter
+    )
+  }
+  return parameter
+}
+
+function parameterKey(parameter: ParameterObject): string {
+  return `${parameter.in ?? "?"}.${parameter.name ?? parameter.$ref ?? "?"}`
+}
+
+// Parâmetros de path/query/header são parte do contrato como o corpo: sumir,
+// mudar de tipo, de obrigatoriedade ou de enum quebra o cliente gerado.
+function compareParameters(
+  scope: ComparisonScope,
+  pinned: OpenApiOperation,
+  actual: OpenApiOperation
+): void {
+  const actualByKey = new Map(
+    (actual.parameters ?? [])
+      .map((parameter) => resolveParameter(parameter, scope.child))
+      .map((parameter) => [parameterKey(parameter), parameter] as const)
+  )
+  const pinnedKeys = new Set<string>()
+  for (const raw of pinned.parameters ?? []) {
+    const parameter = resolveParameter(raw, scope.snapshot)
+    const key = parameterKey(parameter)
+    pinnedKeys.add(key)
+    const found = actualByKey.get(key)
+    if (!found) {
+      throw new Error(
+        `contract-snapshot: operação "${scope.operationId}" perdeu o parâmetro "${key}"`
+      )
+    }
+    if ((parameter.required ?? false) !== (found.required ?? false)) {
+      throw new Error(
+        `contract-snapshot: operação "${scope.operationId}" mudou a obrigatoriedade do parâmetro "${key}"`
+      )
+    }
+    compareSchema(scope, `parameters.${key}`, parameter.schema, found.schema)
+  }
+  for (const [key, parameter] of actualByKey) {
+    if (parameter.required && !pinnedKeys.has(key)) {
+      throw new Error(
+        `contract-snapshot: operação "${scope.operationId}" ganhou o parâmetro obrigatório "${key}"`
+      )
+    }
   }
 }
 
@@ -158,6 +250,7 @@ function compareOperation(
   pinned: OpenApiOperation,
   actual: OpenApiOperation
 ): void {
+  compareParameters(scope, pinned, actual)
   for (const [mediaType, media] of Object.entries(
     pinned.requestBody?.content ?? {}
   )) {
@@ -183,10 +276,11 @@ function compareOperation(
 /**
  * Confere que o `openapi.json` do child ainda honra tudo que o `snapshot` da entry
  * fixa: cada rota (método + caminho) continua existindo com o mesmo `operationId`,
- * com os mesmos campos obrigatórios e com os mesmos tipos. Os `$ref` são resolvidos
+ * com os mesmos campos obrigatórios, tipos, parâmetros (path/query/header), valores
+ * de enum e campos opcionais; o snapshot tem de fixar ao menos uma operação. Os `$ref` são resolvidos
  * nos dois lados contra o `components.schemas` do próprio documento, de forma
  * simétrica; um `$ref` que não resolve no snapshot não fixa nada. A asserção é de
- * subconjunto: o child pode acrescentar rotas e campos opcionais.
+ * subconjunto: o child pode acrescentar rotas, campos opcionais e valores de enum.
  */
 export function expectContractSubset(
   openapiPath: string,
@@ -196,8 +290,17 @@ export function expectContractSubset(
     readFileSync(openapiPath, "utf-8")
   ) as OpenApiDocument
   const childOperations = collectOperations(child)
+  const pinnedOperations = collectOperations(snapshot)
 
-  for (const [route, pinned] of collectOperations(snapshot)) {
+  // Snapshot sem operação nenhuma prova nada: a asserção de subconjunto passaria
+  // por vácuo (arquivo vazio, caminho errado, `paths` renomeado).
+  if (pinnedOperations.size === 0) {
+    throw new Error(
+      "contract-snapshot: o snapshot não fixa nenhuma operação (paths vazio ou sem operationId)"
+    )
+  }
+
+  for (const [route, pinned] of pinnedOperations) {
     const operationId = pinned.operation.operationId ?? ""
     const actual = childOperations.get(route)
     if (!actual) {

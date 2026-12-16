@@ -65,11 +65,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/platform/release-preflight.mjs "${{ needs.resolve.outputs.version }}"
-      # Os quatro steps abaixo são os do job `quality` do full-suite.yml, literalmente —
+      # Os cinco steps abaixo são os do job `quality` do full-suite.yml, literalmente —
       # release-gate-parity.test.mjs compara o texto do comando, então `pnpm check`
       # (o alias de `turbo lint typecheck`) não serviria: o gate do release tem de
       # rodar o mesmo comando, não um equivalente.
       - run: pnpm turbo lint typecheck
+      - run: pnpm --filter api db:check:journal
       - run: pnpm --filter api build:emit
       - run: pnpm turbo build --filter=web
       - run: pnpm turbo storybook:build --filter=web

@@ -1,3 +1,4 @@
+import { readMigrationFiles } from "drizzle-orm/migrator"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import { Client } from "pg"
 
@@ -21,10 +22,34 @@ export async function runMigrations(
   try {
     await lockClient.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK_ID])
     await migrate(createDrizzle(pool, schema), { migrationsFolder })
+    await assertJournalApplied(pool, migrationsFolder)
   } finally {
     await lockClient
       .query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID])
       .catch(() => undefined)
     await lockClient.end().catch(() => undefined)
+  }
+}
+
+// O drizzle só aplica entrada com `when` acima do último aplicado: uma entrada
+// nascida no passado é pulada em silêncio. Comparar o journal com a tabela de
+// controle (uma leitura) transforma esse pulo em falha do deploy.
+async function assertJournalApplied(
+  pool: Pool,
+  migrationsFolder: string
+): Promise<void> {
+  const { rows } = await pool.query<{ hash: string }>(
+    "SELECT hash FROM drizzle.__drizzle_migrations"
+  )
+  const applied = new Set(rows.map((row) => row.hash))
+  const skipped = readMigrationFiles({ migrationsFolder }).filter(
+    (migration) => !applied.has(migration.hash)
+  )
+  if (skipped.length > 0) {
+    throw new Error(
+      `${String(skipped.length)} migration(s) do journal não foram aplicadas ` +
+        `(when ${skipped.map((m) => String(m.folderMillis)).join(", ")} abaixo da última aplicada?). ` +
+        "Rode `pnpm --filter api db:check:journal`."
+    )
   }
 }

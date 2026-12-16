@@ -23,6 +23,7 @@ export function copyFiles(files) {
 export const TEMPLATE_ONLY_FILES = [
   "apps/api/src/modules/template-kernel-only.spec.ts",
   "apps/api/test/openapi-contract.e2e-spec.ts",
+  "apps/api/test/access-guard.e2e-spec.ts", // 403 access-policy-missing só vale sem provedor de política
   "apps/api/test/__snapshots__/openapi-contract.e2e-spec.ts.snap",
 ]
 

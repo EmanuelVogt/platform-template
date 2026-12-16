@@ -133,7 +133,8 @@ day to day.
 
 `module add` also deletes the template-only files (`TEMPLATE_ONLY_FILES` in `apply.mjs`) — guards
 that only hold while no entry is installed, such as `template-kernel-only.spec.ts` (KRN-01) and the
-OpenAPI contract (`apps/api/test/openapi-contract.e2e-spec.ts` + snapshot).
+OpenAPI contract (`apps/api/test/openapi-contract.e2e-spec.ts` + snapshot) and the
+undeclared-route 403 e2e (`apps/api/test/access-guard.e2e-spec.ts`).
 
 ### `.platform-modules.lock`
 

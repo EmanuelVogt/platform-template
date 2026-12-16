@@ -6,7 +6,7 @@ import { NonTransactionalInTransactionError } from "../errors/transaction-scope.
 import { newTxScope, runInTxScope } from "./transaction-context"
 import { NonTransactional } from "./transactional.decorator"
 
-import type { DrizzleExecutor } from "../../infra/database/drizzle.provider"
+import type { DrizzleRootExecutor } from "../../infra/database/drizzle.provider"
 
 describe("@NonTransactional — declara ausência de transação, com motivo", () => {
   it("não embrulha o método: o corpo original roda intacto", async () => {
@@ -28,7 +28,7 @@ describe("@NonTransactional — declara ausência de transação, com motivo", (
       }
     }
 
-    runInTxScope(newTxScope(mockOf<DrizzleExecutor>()), () => {
+    runInTxScope(newTxScope(mockOf<DrizzleRootExecutor>()), () => {
       expect(() => new Subject().execute()).toThrow(
         NonTransactionalInTransactionError
       )

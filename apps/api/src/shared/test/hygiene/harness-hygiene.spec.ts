@@ -1,14 +1,16 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 
 import { beforeAll, describe, expect, it } from "vitest"
 
 import {
+  baselineOverlay,
   canonicalKey,
   collectScanFiles,
   compareToBaseline,
   entriesOf,
   HYGIENE_RULES,
+  mergeBaselines,
   scanFiles,
   type Baseline,
   type Violation,
@@ -16,7 +18,14 @@ import {
 
 const REPO_ROOT = resolve(__dirname, "..", "..", "..", "..", "..", "..")
 const SCAN_ROOTS = ["apps/api/src", "apps/api/test", "catalog"]
+// Dois arquivos: o baseline do template (plataforma — o `copier update` o
+// reescreve) e o overlay do produto (do produto — `_skip_if_exists`, um update
+// nunca o toca). O que a regra enxerga é a soma dos dois.
 const BASELINE_PATH = resolve(__dirname, "harness-hygiene-baseline.json")
+const PRODUCT_BASELINE_PATH = resolve(
+  __dirname,
+  "harness-hygiene-baseline.product.json"
+)
 
 const files = collectScanFiles(REPO_ROOT, SCAN_ROOTS)
 const violations: Violation[] = scanFiles(REPO_ROOT, files)
@@ -34,16 +43,36 @@ function currentBaseline(): Baseline {
   )
 }
 
+function readBaselineFile(path: string): Baseline {
+  return existsSync(path)
+    ? (JSON.parse(readFileSync(path, "utf8")) as Baseline)
+    : {}
+}
+
 function loadBaseline(): Baseline {
-  return JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as Baseline
+  return mergeBaselines(
+    readBaselineFile(BASELINE_PATH),
+    readBaselineFile(PRODUCT_BASELINE_PATH)
+  )
+}
+
+function writeBaseline(path: string, baseline: Baseline): void {
+  writeFileSync(path, `${JSON.stringify(baseline, null, 2)}\n`)
 }
 
 describe("harness-hygiene — os bans de duplicação sobre a árvore", () => {
+  // `HYGIENE_BASELINE=write` regrava só o overlay do produto: o que a árvore
+  // tem além do baseline do template. `write-template` regrava o baseline do
+  // template inteiro — é para quem mantém o template, nunca para um produto.
   beforeAll(() => {
-    if (process.env.HYGIENE_BASELINE === "write") {
-      writeFileSync(
-        BASELINE_PATH,
-        `${JSON.stringify(currentBaseline(), null, 2)}\n`
+    const mode = process.env.HYGIENE_BASELINE
+    if (mode === "write-template") {
+      writeBaseline(BASELINE_PATH, currentBaseline())
+      writeBaseline(PRODUCT_BASELINE_PATH, {})
+    } else if (mode === "write") {
+      writeBaseline(
+        PRODUCT_BASELINE_PATH,
+        baselineOverlay(currentBaseline(), readBaselineFile(BASELINE_PATH))
       )
     }
   })

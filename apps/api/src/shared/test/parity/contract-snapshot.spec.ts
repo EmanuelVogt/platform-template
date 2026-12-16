@@ -36,10 +36,19 @@ interface SchemaFixture {
   required?: string[]
   properties?: Record<string, SchemaFixture>
   items?: SchemaFixture
+  enum?: unknown[]
+}
+
+interface ParameterFixture {
+  name: string
+  in: string
+  required?: boolean
+  schema?: SchemaFixture
 }
 
 interface OperationFixture {
   operationId: string
+  parameters?: ParameterFixture[]
   requestBody?: { content: Record<string, { schema: SchemaFixture }> }
   responses?: Record<
     string,
@@ -222,5 +231,168 @@ describe("expectContractSubset", () => {
     expect(() => {
       expectContractSubset(childPath, refSnapshot)
     }).not.toThrow()
+  })
+
+  describe("campos opcionais, parâmetros, enums e snapshot vazio (#75)", () => {
+    interface Variant {
+      parameters?: ParameterFixture[]
+      properties?: Record<string, SchemaFixture>
+    }
+
+    const idParameter: ParameterFixture = {
+      name: "id",
+      in: "path",
+      required: true,
+      schema: { type: "string" },
+    }
+    const statusParameter: ParameterFixture = {
+      name: "status",
+      in: "query",
+      required: false,
+      schema: { type: "string", enum: ["active", "blocked"] },
+    }
+    const baseProperties: Record<string, SchemaFixture> = {
+      id: { type: "string" },
+      nickname: { type: "string" },
+      tags: { type: "array", items: { type: "string" } },
+    }
+
+    function getUserDoc({
+      parameters = [idParameter, statusParameter],
+      properties = baseProperties,
+    }: Variant = {}): DocumentFixture {
+      return {
+        paths: {
+          "/users/{id}": {
+            get: {
+              operationId: "getUser",
+              parameters,
+              responses: {
+                "200": {
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "object",
+                        properties,
+                        required: ["id"],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        components: { schemas: {} },
+      }
+    }
+
+    const getUser = getUserDoc()
+
+    function breakageOf(child: DocumentFixture): string | null {
+      try {
+        expectContractSubset(writeOpenApi(child), getUser)
+        return null
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
+    }
+
+    function expectBreak(variant: Variant, message: string): void {
+      expect(breakageOf(getUserDoc(variant))).toContain(message)
+    }
+
+    it("passa quando o child reproduz parâmetros, enum e campos", () => {
+      expect(breakageOf(getUser)).toBeNull()
+    })
+
+    it("falha quando um campo opcional some da resposta", () => {
+      const { nickname: _dropped, ...rest } = baseProperties
+      void _dropped
+      expectBreak(
+        { properties: rest },
+        'perdeu o campo "responses.200.nickname"'
+      )
+    })
+
+    it("falha quando o item do array some", () => {
+      expectBreak(
+        { properties: { ...baseProperties, tags: { type: "array" } } },
+        'perdeu o item do array "responses.200.tags"'
+      )
+    })
+
+    it("falha quando um parâmetro some", () => {
+      expectBreak(
+        { parameters: [idParameter] },
+        'perdeu o parâmetro "query.status"'
+      )
+    })
+
+    it("falha quando o tipo ou a obrigatoriedade de um parâmetro muda", () => {
+      expectBreak(
+        {
+          parameters: [
+            { ...idParameter, schema: { type: "integer" } },
+            statusParameter,
+          ],
+        },
+        'mudou o tipo do campo "parameters.path.id"'
+      )
+      expectBreak(
+        {
+          parameters: [idParameter, { ...statusParameter, required: true }],
+        },
+        'mudou a obrigatoriedade do parâmetro "query.status"'
+      )
+    })
+
+    it("falha quando o child exige um parâmetro novo", () => {
+      expectBreak(
+        {
+          parameters: [
+            idParameter,
+            statusParameter,
+            {
+              name: "tenant",
+              in: "header",
+              required: true,
+              schema: { type: "string" },
+            },
+          ],
+        },
+        'ganhou o parâmetro obrigatório "header.tenant"'
+      )
+    })
+
+    it("falha quando um valor do enum some, e passa quando o child acrescenta valor", () => {
+      const withEnum = (values: string[]): ParameterFixture => ({
+        ...statusParameter,
+        schema: { type: "string", enum: values },
+      })
+      expectBreak(
+        { parameters: [idParameter, withEnum(["active"])] },
+        'perdeu o valor "blocked" do enum do campo "parameters.query.status"'
+      )
+      expect(
+        breakageOf(
+          getUserDoc({
+            parameters: [
+              idParameter,
+              withEnum(["active", "blocked", "archived"]),
+            ],
+          })
+        )
+      ).toBeNull()
+    })
+
+    it("falha quando o snapshot não fixa operação nenhuma", () => {
+      expect(() => {
+        expectContractSubset(writeOpenApi(getUser), { paths: {} })
+      }).toThrow(/não fixa nenhuma operação/)
+      expect(() => {
+        expectContractSubset(writeOpenApi(getUser), {})
+      }).toThrow(/não fixa nenhuma operação/)
+    })
   })
 })

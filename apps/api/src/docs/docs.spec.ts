@@ -50,7 +50,7 @@ describe("mountDocs", () => {
     }
     const app = mockOf<INestApplication>({
       getHttpAdapter: vi.fn(() =>
-        mockOf<HttpServer>({ getInstance: () => server })
+        mockOf<HttpServer>({ getInstance: vi.fn(() => server) })
       ),
     })
     await mountDocs(app, {

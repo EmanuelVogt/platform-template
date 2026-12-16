@@ -9,27 +9,41 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve, sep } from "node:path"
+import { dirname, join, relative, resolve, sep } from "node:path"
 
 import { describe, expect, it } from "vitest"
+
+import {
+  methodCallLines,
+  parseImports,
+} from "../shared/test/unit/source-survey"
+
+import type { ImportStatement } from "../shared/test/unit/source-survey"
 
 const MODULES_DIR = __dirname
 const SRC_DIR = resolve(MODULES_DIR, "..")
 const SHARED_DIR = resolve(SRC_DIR, "shared")
 const KERNEL_PREFIX = resolve(SRC_DIR, "shared", "kernel") + sep
+const DATABASE_DIR = resolve(SRC_DIR, "shared", "infra", "database")
 
-const ROOT_CONNECTION = resolve(
-  SRC_DIR,
-  "shared",
-  "infra",
-  "database",
-  "drizzle.provider.ts"
-)
-const ROOT_CONNECTION_TEXT =
-  /(?:^|\/)shared\/infra\/database\/drizzle\.provider(?:\.[jt]s)?$/
+const ROOT_CONNECTION = resolve(DATABASE_DIR, "drizzle.provider.ts")
+// Toda a pasta `shared/infra/database/` é privada do kernel: o pool, a config
+// de conexão e os clients dedicados abrem conexão fora do escopo transacional.
+// Só o TIPO `DrizzleExecutor` sai dela.
+const DATABASE_TEXT = /(?:^|\/)shared\/infra\/database\//
 const EXECUTOR_TYPE = "DrizzleExecutor"
+// Pacotes que abrem conexão por conta própria: nenhum arquivo de módulo os
+// importa como valor (o `import type { Pool }` não cria aresta em runtime).
+const CONNECTION_PACKAGES = new Set(["pg", "drizzle-orm/node-postgres"])
 
 const LAYERS = new Set(["api", "application", "domain", "infrastructure"])
+// Pastas de script (CLI fora do grafo do Nest): rodam com conexão própria e
+// leem `db/schema`; só a regra cross-module vale para elas.
+const SCRIPT_DIRS = new Set(["seeds"])
+
+// O domínio é puro: só `node:*` e pacotes desta lista, nada de Nest, Zod nem
+// driver de banco.
+const DOMAIN_PACKAGE_ALLOWLIST = new Set<string>(["ulid"])
 
 // Travessias cross-module autorizadas, par a par, com o motivo. Entrar nesta
 // lista é decisão de design, nunca conserto de teste vermelho.
@@ -52,7 +66,25 @@ const CROSS_MODULE_ALLOWLIST = new Set<string>([
 ])
 
 // Exceções same-module, com o motivo.
-const SAME_MODULE_ALLOWLIST = new Set<string>([])
+//
+// `identity/api/middleware/auth.middleware.ts -> identity/domain/entities/session.entity.ts`:
+// o middleware tipa o retorno de `findSession` com a entidade `Session` (só como
+// tipo, para ler `expiresAt`/`lastSeenAt`). O handbook veda api → entities; a
+// saída é a porta devolver uma view e o middleware ler a view — mudança dentro
+// da entrada `identity`, fora do escopo desta guarda. Até lá o par é nomeado.
+const SAME_MODULE_ALLOWLIST = new Set<string>([
+  "identity/api/middleware/auth.middleware.ts -> identity/domain/entities/session.entity.ts",
+])
+
+// Módulo do kernel que uma entrada pode importar, por ser opt-in: o
+// `RateLimitModule` (@Global) NÃO é registrado pelo SharedKernelModule porque a
+// ordem do guard de rate-limit em relação ao CSRF é decisão de quem expõe as
+// rotas (docblock do próprio módulo). Só o `<módulo>.module.ts` da raiz o
+// importa. Qualquer outro módulo do kernel continua proibido: providers do
+// kernel chegam pelo container.
+const KERNEL_MODULE_ALLOWLIST = new Set<string>([
+  "shared/kernel/rate-limit/rate-limit.module.ts",
+])
 
 type Edge = {
   importer: string
@@ -67,44 +99,35 @@ function toPosix(path: string): string {
 
 // Pastas testing/ na árvore de produção guardam dublê/harness consumido só
 // por spec (fakes, fixtures) — regra de camada governa código de runtime, não
-// suporte de teste.
+// suporte de teste. Que produção não as importe é a regra do build (abaixo).
 function isProductionFile(entry: string): boolean {
   return (
     entry.endsWith(".ts") &&
     !entry.endsWith(".spec.ts") &&
     !entry.endsWith(".int-spec.ts") &&
     !entry.endsWith(".e2e-spec.ts") &&
-    !entry.includes("/testing/")
+    !entry.includes("/testing/") &&
+    !entry.includes("/__e2e__/") &&
+    !entry.includes("/__parity__/")
   )
 }
 
+// `./a.js` no fonte é `./a.ts` no disco (NodeNext) — o `.js` não pode fazer a
+// aresta sumir.
 function resolveTarget(importerAbs: string, specifier: string): string | null {
   if (!specifier.startsWith(".")) return null
   const base = resolve(dirname(importerAbs), specifier)
-  if (existsSync(`${base}.ts`)) return `${base}.ts`
-  if (existsSync(resolve(base, "index.ts"))) return resolve(base, "index.ts")
-  return null
-}
-
-type ImportStatement = {
-  line: number
-  clause: string
-  specifier: string
-}
-
-const IMPORT_STATEMENT =
-  /\b(?:import|export)\s+([^"';]*?)\s*from\s*["']([^"']+)["']/g
-
-function importStatementsIn(source: string): ImportStatement[] {
-  const statements: ImportStatement[] = []
-  for (const match of source.matchAll(IMPORT_STATEMENT)) {
-    statements.push({
-      line: source.slice(0, match.index).split("\n").length,
-      clause: match[1] ?? "",
-      specifier: match[2] ?? "",
-    })
-  }
-  return statements
+  const stripped = base.replace(/\.[cm]?jsx?$/, "")
+  const candidates = [
+    `${stripped}.ts`,
+    `${stripped}.tsx`,
+    resolve(base, "index.ts"),
+    resolve(base, "index.tsx"),
+  ]
+  const found = candidates.find((candidate) => existsSync(candidate))
+  if (found) return found
+  // Ativo que não é TypeScript (json, hbs): existe, não é aresta de camada.
+  return existsSync(base) && statSync(base).isFile() ? base : null
 }
 
 type Binding = {
@@ -131,19 +154,30 @@ function bindingsIn(clause: string): Binding[] {
     }))
 }
 
+function pointsToDatabase(importerAbs: string, specifier: string): boolean {
+  const target = resolveTarget(importerAbs, specifier)
+  return (
+    (target !== null && toPosix(target).startsWith(toPosix(DATABASE_DIR))) ||
+    DATABASE_TEXT.test(specifier)
+  )
+}
+
 function pointsToRootConnection(
   importerAbs: string,
   specifier: string
 ): boolean {
   return (
     resolveTarget(importerAbs, specifier) === ROOT_CONNECTION ||
-    ROOT_CONNECTION_TEXT.test(specifier)
+    /(?:^|\/)shared\/infra\/database\/drizzle\.provider(?:\.[jt]s)?$/.test(
+      specifier
+    )
   )
 }
 
 // Só `DrizzleExecutor` type-only escapa: é o tipo que `getExecutor()` devolve e
-// o `import type` some na compilação. Qualquer binding de valor (DRIZZLE,
-// PG_POOL) cria aresta de runtime para o módulo que abre o pool — a causa do
+// o `import type` some na compilação. Qualquer outro binding de
+// `shared/infra/database/**` (DRIZZLE, PG_POOL, ApplicationPool, a config de
+// conexão…) cria aresta de runtime para quem abre o pool — a causa do
 // deadlock. Sem allowlist: nenhum módulo tem motivo para a conexão raiz.
 function rootConnectionOffenses(
   rel: string,
@@ -151,24 +185,117 @@ function rootConnectionOffenses(
   source: string
 ): string[] {
   const offenses: string[] = []
-  for (const statement of importStatementsIn(source)) {
-    if (!pointsToRootConnection(importerAbs, statement.specifier)) continue
+  for (const statement of parseImports(source)) {
+    if (!pointsToDatabase(importerAbs, statement.specifier)) continue
     const refused = bindingsIn(statement.clause).filter(
-      (binding) => !(binding.typeOnly && binding.name === EXECUTOR_TYPE)
+      (binding) =>
+        !(
+          binding.typeOnly &&
+          binding.name === EXECUTOR_TYPE &&
+          pointsToRootConnection(importerAbs, statement.specifier)
+        )
     )
-    if (refused.length === 0) continue
+    const bare = statement.clause.trim() === ""
+    if (refused.length === 0 && !bare) continue
     offenses.push(
-      `módulo importa a conexão raiz: ${rel}:${statement.line} — ${refused
-        .map((binding) => binding.name)
-        .join(", ")}`
+      `módulo importa a conexão raiz: ${rel}:${statement.line} — ${
+        bare
+          ? "(sem binding)"
+          : refused.map((binding) => binding.name).join(", ")
+      }`
     )
   }
   return offenses
 }
 
+// `pg` e `drizzle-orm/node-postgres` como valor abrem uma conexão fora do
+// `TransactionManager`; `import type` não.
+function connectionPackageOffenses(rel: string, source: string): string[] {
+  return parseImports(source)
+    .filter((statement) => CONNECTION_PACKAGES.has(statement.specifier))
+    .filter(
+      (statement) =>
+        statement.clause.trim() === "" ||
+        bindingsIn(statement.clause).some((binding) => !binding.typeOnly)
+    )
+    .map(
+      (statement) =>
+        `módulo importa driver de conexão como valor: ${rel}:${statement.line} — ${statement.specifier}`
+    )
+}
+
+// `db.transaction(` num módulo abre a transação fora do escopo do
+// `TransactionManager`: a escrita vai por outra conexão em autocommit e
+// sobrevive ao rollback. O tipo `DrizzleExecutor` já não o expõe; esta varredura
+// pega o `as`/`any` que o devolveria.
+function transactionCallOffenses(rel: string, source: string): string[] {
+  return methodCallLines(source, "transaction").map(
+    (line) =>
+      `módulo chama .transaction( fora do TransactionManager: ${rel}:${line}`
+  )
+}
+
 function layerOf(relPath: string): string {
-  const segment = relPath.split("/")[1] ?? ""
-  return LAYERS.has(segment) ? segment : "root"
+  const parts = relPath.split("/")
+  const segment = parts[1] ?? ""
+  if (LAYERS.has(segment)) return segment
+  if (parts.length > 2 && SCRIPT_DIRS.has(segment)) return "script"
+  return "root"
+}
+
+// Arquivo de produção só mora numa das quatro camadas, numa pasta de script ou
+// é o par `<módulo>.module.ts` / `<módulo>.config.ts` na raiz do módulo — fora
+// disso a camada vira "root" e a tabela do handbook deixa de valer para ele.
+function layoutOffense(rel: string): string | null {
+  const parts = rel.split("/")
+  const module = parts[0] ?? ""
+  if (parts.length === 2) {
+    const name = parts[1]
+    return name === `${module}.module.ts` || name === `${module}.config.ts`
+      ? null
+      : `arquivo de produção fora das camadas: ${rel}`
+  }
+  return layerOf(rel) === "root"
+    ? `arquivo de produção fora das camadas: ${rel}`
+    : null
+}
+
+// `<módulo>.module.ts` compõe o módulo, não reexporta internos: um `export …
+// from` ali abriria uma porta pública que a tabela não conhece.
+function moduleReexportOffenses(rel: string, source: string): string[] {
+  if (!rel.endsWith(".module.ts")) return []
+  return parseImports(source)
+    .filter((statement) => statement.reexport)
+    .map(
+      (statement) =>
+        `module reexporta interno: ${rel}:${statement.line} — ${statement.specifier}`
+    )
+}
+
+// `src/…` como specifier é um atalho de path que escapa da resolução relativa
+// que a guarda lê.
+function aliasOffenses(rel: string, source: string): string[] {
+  return parseImports(source)
+    .filter((statement) => statement.specifier.startsWith("src/"))
+    .map(
+      (statement) =>
+        `module usa alias src/ em vez de caminho relativo: ${rel}:${statement.line} — ${statement.specifier}`
+    )
+}
+
+function domainPackageOffenses(rel: string, source: string): string[] {
+  if (layerOf(rel) !== "domain") return []
+  return parseImports(source)
+    .filter(
+      (statement) =>
+        !statement.specifier.startsWith(".") &&
+        !statement.specifier.startsWith("node:") &&
+        !DOMAIN_PACKAGE_ALLOWLIST.has(statement.specifier)
+    )
+    .map(
+      (statement) =>
+        `domain importa pacote fora da allowlist: ${rel}:${statement.line} — ${statement.specifier}`
+    )
 }
 
 function productionFilesIn(dir: string): string[] {
@@ -184,14 +311,28 @@ function productionFiles(): string[] {
   return productionFilesIn(MODULES_DIR)
 }
 
-function collectEdges(): Edge[] {
+type ImportScan = {
+  edges: Edge[]
+  unresolved: string[]
+}
+
+// Cada import relativo tem de resolver: um alvo que some da varredura deixa a
+// aresta sem regra, então "não achei" reprova em vez de passar calado.
+function scanImports(rels: readonly string[]): ImportScan {
   const edges: Edge[] = []
-  for (const rel of productionFiles()) {
+  const unresolved: string[] = []
+  for (const rel of rels) {
     const abs = resolve(MODULES_DIR, rel)
     const source = readFileSync(abs, "utf8")
-    for (const statement of importStatementsIn(source)) {
+    for (const statement of parseImports(source)) {
+      if (!statement.specifier.startsWith(".")) continue
       const target = resolveTarget(abs, statement.specifier)
-      if (!target) continue
+      if (!target) {
+        unresolved.push(
+          `import relativo não resolvido: ${rel}:${statement.line} -> ${statement.specifier}`
+        )
+        continue
+      }
       edges.push({
         importer: rel,
         target: toPosix(target),
@@ -200,27 +341,63 @@ function collectEdges(): Edge[] {
       })
     }
   }
-  return edges
+  return { edges, unresolved }
+}
+
+function collectEdges(): Edge[] {
+  return scanImports(productionFiles()).edges
+}
+
+// api/ conhece as portas (tipos e tokens), os erros e os tipos/constantes de
+// domínio — nunca as entidades.
+const API_DOMAIN_ENTITY = "/domain/entities/"
+
+function isAllowedKernelModule(edge: Edge, targetAbs: string): boolean {
+  const targetRel = toPosix(relative(SRC_DIR, targetAbs))
+  return (
+    KERNEL_MODULE_ALLOWLIST.has(targetRel) &&
+    edge.importer === `${edge.importerModule}/${edge.importerModule}.module.ts`
+  )
 }
 
 function violationOf(edge: Edge): string | null {
   const targetAbs = edge.target
-  const inModules = targetAbs.startsWith(toPosix(MODULES_DIR) + "/")
+  const modulesPrefix = toPosix(MODULES_DIR) + "/"
+  const inModules = targetAbs.startsWith(modulesPrefix)
   const pair = inModules
-    ? `${edge.importer} -> ${targetAbs.slice(toPosix(MODULES_DIR).length + 1)}`
-    : `${edge.importer} -> ${targetAbs}`
+    ? `${edge.importer} -> ${targetAbs.slice(modulesPrefix.length)}`
+    : `${edge.importer} -> ${toPosix(relative(SRC_DIR, targetAbs))}`
+  const isKernelModuleFile =
+    !inModules &&
+    targetAbs.startsWith(toPosix(SHARED_DIR) + "/") &&
+    targetAbs.endsWith(".module.ts")
 
   if (edge.importerLayer === "domain") {
+    if (SAME_MODULE_ALLOWLIST.has(pair)) return null
     const sameDomain =
       inModules && pair.includes(` -> ${edge.importerModule}/domain/`)
-    const kernel = targetAbs.startsWith(toPosix(KERNEL_PREFIX))
-    if (sameDomain || kernel || SAME_MODULE_ALLOWLIST.has(pair)) return null
-    return `domain importa fora de domain/kernel: ${pair}`
+    const kernel =
+      !inModules &&
+      targetAbs.startsWith(toPosix(KERNEL_PREFIX)) &&
+      !isKernelModuleFile
+    if (sameDomain || kernel) return null
+    return isKernelModuleFile
+      ? `módulo importa um módulo do kernel: ${pair}`
+      : `domain importa fora de domain/kernel: ${pair}`
   }
 
-  if (!inModules) return null
+  if (!inModules) {
+    if (edge.importerLayer === "script") return null
+    if (!targetAbs.startsWith(toPosix(SHARED_DIR) + "/")) {
+      return `módulo importa fora de shared/: ${pair}`
+    }
+    if (isKernelModuleFile && !isAllowedKernelModule(edge, targetAbs)) {
+      return `módulo importa um módulo do kernel: ${pair}`
+    }
+    return null
+  }
 
-  const targetRel = targetAbs.slice(toPosix(MODULES_DIR).length + 1)
+  const targetRel = targetAbs.slice(modulesPrefix.length)
   const targetModule = targetRel.split("/")[0] ?? ""
 
   if (targetModule === edge.importerModule) {
@@ -242,14 +419,42 @@ function violationOf(edge: Edge): string | null {
     if (edge.importerLayer === "api" && targetLayer === "infrastructure") {
       return `api → infrastructure: ${pair}`
     }
+    if (
+      edge.importerLayer === "api" &&
+      targetLayer === "domain" &&
+      `/${targetRel}`.includes(API_DOMAIN_ENTITY)
+    ) {
+      return `api → domain/entities: ${pair}`
+    }
     return null
   }
 
-  if (targetRel.includes("/api/facades/") || targetRel.includes("/api/events/"))
-    return null
-  if (targetRel.endsWith(".module.ts")) return null
+  const publicSurface = new RegExp(
+    `^${targetModule}/(?:api/(?:facades|events)/|${targetModule}\\.module\\.ts$)`
+  )
+  if (publicSurface.test(targetRel)) return null
   if (CROSS_MODULE_ALLOWLIST.has(pair)) return null
   return `cross-module fora de api/facades: ${pair}`
+}
+
+// Tudo que a guarda de camada lê num arquivo de produção de módulo, junto: as
+// arestas cobrem os relativos; o resto cobre pacote, alias e forma de arquivo.
+function fileOffenses(rel: string, source: string): string[] {
+  const abs = resolve(MODULES_DIR, rel)
+  const offenses = [
+    layoutOffense(rel),
+    ...moduleReexportOffenses(rel, source),
+    ...aliasOffenses(rel, source),
+    ...domainPackageOffenses(rel, source),
+  ].filter((offense): offense is string => offense !== null)
+  if (layerOf(rel) !== "script") {
+    offenses.push(
+      ...rootConnectionOffenses(rel, abs, source),
+      ...connectionPackageOffenses(rel, source),
+      ...transactionCallOffenses(rel, source)
+    )
+  }
+  return offenses
 }
 
 // As cinco tabelas que a allowlist nomeia e os três sítios de LEITURA que ela
@@ -299,10 +504,24 @@ function staleAllowlistEntries(
 
 describe("module-boundaries — import entre camadas e módulos segue a tabela do handbook", () => {
   it("nenhuma travessia proibida fora das allowlists", () => {
-    const offenders = collectEdges()
-      .map(violationOf)
-      .filter((v): v is string => v !== null)
+    const rels = productionFiles()
+    const { edges, unresolved } = scanImports(rels)
+    const offenders = [
+      ...unresolved,
+      ...edges.map(violationOf).filter((v): v is string => v !== null),
+      ...rels.flatMap((rel) =>
+        fileOffenses(rel, readFileSync(resolve(MODULES_DIR, rel), "utf8"))
+      ),
+    ]
     expect([...new Set(offenders)].sort()).toEqual([])
+  })
+
+  it("a varredura de módulos enxerga arestas quando há módulo instalado (sanidade)", () => {
+    const installed = readdirSync(MODULES_DIR, { withFileTypes: true }).filter(
+      (entry) => entry.isDirectory()
+    )
+    expect(collectEdges().length > 0).toBe(installed.length > 0)
+    expect(productionFiles().length > 0).toBe(installed.length > 0)
   })
 
   it("reprova application → infrastructure do próprio módulo", () => {
@@ -349,6 +568,190 @@ describe("module-boundaries — import entre camadas e módulos segue a tabela d
     ).toBeNull()
   })
 
+  it("domain não importa módulo do kernel, mas importa o resto do kernel", () => {
+    const edge = (target: string): Edge => ({
+      importer: "agenda/domain/x.entity.ts",
+      target: toPosix(resolve(SRC_DIR, target)),
+      importerModule: "agenda",
+      importerLayer: "domain",
+    })
+    expect(violationOf(edge("shared/kernel/shared-kernel.module.ts"))).toBe(
+      "módulo importa um módulo do kernel: agenda/domain/x.entity.ts -> shared/kernel/shared-kernel.module.ts"
+    )
+    expect(violationOf(edge("shared/infra/redis/redis.provider.ts"))).toBe(
+      "domain importa fora de domain/kernel: agenda/domain/x.entity.ts -> shared/infra/redis/redis.provider.ts"
+    )
+  })
+
+  it("módulo só sai de modules/ para shared/ — nunca para db/schema nem app.module (#71)", () => {
+    const edge = (importer: string, target: string): Edge => ({
+      importer,
+      target: toPosix(resolve(SRC_DIR, target)),
+      importerModule: "agenda",
+      importerLayer: layerOf(importer),
+    })
+    const importer = "agenda/infrastructure/repositories/x.repository.ts"
+    expect(violationOf(edge(importer, "db/schema.ts"))).toBe(
+      `módulo importa fora de shared/: ${importer} -> db/schema.ts`
+    )
+    expect(violationOf(edge(importer, "app.module.ts"))).toBe(
+      `módulo importa fora de shared/: ${importer} -> app.module.ts`
+    )
+    expect(
+      violationOf(edge(importer, "shared/kernel/clock/clock.ts"))
+    ).toBeNull()
+  })
+
+  it("módulo não importa módulo do kernel (o SharedKernelModule é do AppModule)", () => {
+    expect(
+      violationOf({
+        importer: "agenda/agenda.module.ts",
+        target: toPosix(
+          resolve(SRC_DIR, "shared", "kernel", "shared-kernel.module.ts")
+        ),
+        importerModule: "agenda",
+        importerLayer: "root",
+      })
+    ).toBe(
+      "módulo importa um módulo do kernel: agenda/agenda.module.ts -> shared/kernel/shared-kernel.module.ts"
+    )
+  })
+
+  it("api → domain/entities é reprovado; ports, errors e tipos de domínio passam (#72)", () => {
+    const edge = (target: string): Edge => ({
+      importer: "agenda/api/controllers/x.controller.ts",
+      target: toPosix(resolve(MODULES_DIR, target)),
+      importerModule: "agenda",
+      importerLayer: "api",
+    })
+    expect(violationOf(edge("agenda/domain/ports/x.repository.ts"))).toBeNull()
+    expect(violationOf(edge("agenda/domain/errors.ts"))).toBeNull()
+    expect(violationOf(edge("agenda/domain/permission.types.ts"))).toBeNull()
+    expect(violationOf(edge("agenda/domain/entities/x.entity.ts"))).toBe(
+      "api → domain/entities: agenda/api/controllers/x.controller.ts -> agenda/domain/entities/x.entity.ts"
+    )
+  })
+
+  it("só o RateLimitModule, importado pelo <módulo>.module.ts da raiz, escapa da proibição de módulo do kernel", () => {
+    const rateLimit = toPosix(
+      resolve(SRC_DIR, "shared", "kernel", "rate-limit", "rate-limit.module.ts")
+    )
+    const edge = (importer: string, target: string): Edge => ({
+      importer,
+      target,
+      importerModule: "agenda",
+      importerLayer: layerOf(importer),
+    })
+    expect(violationOf(edge("agenda/agenda.module.ts", rateLimit))).toBeNull()
+    expect(
+      violationOf(edge("agenda/application/x.use-case.ts", rateLimit))
+    ).toBe(
+      "módulo importa um módulo do kernel: agenda/application/x.use-case.ts -> shared/kernel/rate-limit/rate-limit.module.ts"
+    )
+  })
+
+  it("arquivo de módulo fora das quatro camadas é reprovado, e o par module/config na raiz passa", () => {
+    expect(layoutOffense("agenda/agenda.module.ts")).toBeNull()
+    expect(layoutOffense("agenda/agenda.config.ts")).toBeNull()
+    expect(layoutOffense("agenda/helpers.ts")).toBe(
+      "arquivo de produção fora das camadas: agenda/helpers.ts"
+    )
+    expect(layoutOffense("agenda/adapters/x.ts")).toBe(
+      "arquivo de produção fora das camadas: agenda/adapters/x.ts"
+    )
+    expect(layoutOffense("agenda/application/x.ts")).toBeNull()
+    expect(layoutOffense("agenda/seeds/bootstrap.ts")).toBeNull()
+  })
+
+  it("application → <pasta fora das camadas> → infrastructure não vira atalho", () => {
+    expect(layerOf("agenda/adapters/x.ts")).toBe("root")
+    expect(layoutOffense("agenda/adapters/x.ts")).not.toBeNull()
+  })
+
+  it("só a superfície pública cruza módulo: facades, events e o <módulo>.module.ts da raiz", () => {
+    const edge = (target: string): Edge => ({
+      importer: "agenda/application/x.use-case.ts",
+      target: toPosix(resolve(MODULES_DIR, target)),
+      importerModule: "agenda",
+      importerLayer: "application",
+    })
+    expect(violationOf(edge("billing/billing.module.ts"))).toBeNull()
+    expect(violationOf(edge("billing/api/facades/x.facade.ts"))).toBeNull()
+    expect(
+      violationOf(edge("billing/infrastructure/x.module.ts"))
+    ).not.toBeNull()
+  })
+
+  it("module.ts que reexporta interno é reprovado", () => {
+    expect(
+      moduleReexportOffenses(
+        "agenda/agenda.module.ts",
+        `export { Hidden } from "./infrastructure/hidden"\nimport { A } from "./a"`
+      )
+    ).toEqual([
+      "module reexporta interno: agenda/agenda.module.ts:1 — ./infrastructure/hidden",
+    ])
+    expect(
+      moduleReexportOffenses(
+        "agenda/application/x.ts",
+        `export { Hidden } from "./hidden"`
+      )
+    ).toEqual([])
+  })
+
+  it("domain só importa node:*, a allowlist de pacotes e o próprio domain/kernel", () => {
+    const source = [
+      `import { ulid } from "ulid"`,
+      `import { Readable } from "node:stream"`,
+      `import { Injectable } from "@nestjs/common"`,
+      `import { z } from "zod"`,
+      `import { eq } from "drizzle-orm"`,
+    ].join("\n")
+    expect(domainPackageOffenses("agenda/domain/x.ts", source)).toEqual([
+      "domain importa pacote fora da allowlist: agenda/domain/x.ts:3 — @nestjs/common",
+      "domain importa pacote fora da allowlist: agenda/domain/x.ts:4 — zod",
+      "domain importa pacote fora da allowlist: agenda/domain/x.ts:5 — drizzle-orm",
+    ])
+    expect(domainPackageOffenses("agenda/application/x.ts", source)).toEqual([])
+  })
+
+  it("`pg` e drizzle-orm/node-postgres como valor reprovam; import type e outros subpaths não", () => {
+    const rel = "agenda/infrastructure/x.ts"
+    const source = [
+      `import { Pool } from "pg"`,
+      `import type { Pool as P } from "pg"`,
+      `import { drizzle } from "drizzle-orm/node-postgres"`,
+      `import { pgTable } from "drizzle-orm/pg-core"`,
+    ].join("\n")
+    expect(connectionPackageOffenses(rel, source)).toEqual([
+      `módulo importa driver de conexão como valor: ${rel}:1 — pg`,
+      `módulo importa driver de conexão como valor: ${rel}:3 — drizzle-orm/node-postgres`,
+    ])
+  })
+
+  it(".transaction( num módulo é reprovado e comentário ou string que o cita não conta", () => {
+    const rel = "agenda/infrastructure/x.repository.ts"
+    const source = [
+      `// db.transaction(async () => {})`,
+      `const t = "db.transaction("`,
+      `await this.db.transaction(async (tx) => tx)`,
+    ].join("\n")
+    expect(transactionCallOffenses(rel, source)).toEqual([
+      `módulo chama .transaction( fora do TransactionManager: ${rel}:3`,
+    ])
+  })
+
+  it("alias src/ não escapa da guarda", () => {
+    expect(
+      aliasOffenses(
+        "agenda/application/x.ts",
+        `import { y } from "src/modules/billing/api/facades/y.facade"`
+      )
+    ).toEqual([
+      "module usa alias src/ em vez de caminho relativo: agenda/application/x.ts:1 — src/modules/billing/api/facades/y.facade",
+    ])
+  })
+
   it("api/events/ é superfície pública como api/facades/; application/events/ não é (KPB-05)", () => {
     const legal: Edge = {
       importer: "agenda/application/use-cases/x.use-case.ts",
@@ -373,7 +776,7 @@ describe("module-boundaries — import entre camadas e módulos segue a tabela d
     expect(violationOf(illegal)).not.toBeNull()
   })
 
-  it("allowlist cross-module sem entrada morta", () => {
+  it("allowlists de travessia sem entrada morta", () => {
     const pairs = new Set(
       collectEdges()
         .filter((e) => e.target.startsWith(toPosix(MODULES_DIR) + "/"))
@@ -384,6 +787,9 @@ describe("module-boundaries — import entre camadas e módulos segue a tabela d
     )
     expect(
       staleAllowlistEntries(CROSS_MODULE_ALLOWLIST, pairs, isInstalledModule)
+    ).toEqual([])
+    expect(
+      staleAllowlistEntries(SAME_MODULE_ALLOWLIST, pairs, isInstalledModule)
     ).toEqual([])
   })
 
@@ -416,7 +822,7 @@ describe("module-boundaries — varredura de import", () => {
       `import { C } from "src/shared/c"`,
       `export type { D } from "@workspace/d"`,
     ].join("\n")
-    expect(importStatementsIn(source).map((s) => s.specifier)).toEqual([
+    expect(parseImports(source).map((s) => s.specifier)).toEqual([
       "./a",
       "../b",
       "src/shared/c",
@@ -426,9 +832,76 @@ describe("module-boundaries — varredura de import", () => {
 
   it("enxerga import multi-linha e reporta a linha de abertura", () => {
     const source = ["", "import {", "  A,", "  B,", "} from './ab'"].join("\n")
-    expect(importStatementsIn(source)).toEqual([
-      { line: 2, clause: "{\n  A,\n  B,\n}", specifier: "./ab" },
+    expect(parseImports(source)).toEqual([
+      {
+        line: 2,
+        clause: "{\n  A,\n  B,\n}",
+        specifier: "./ab",
+        reexport: false,
+      },
     ])
+  })
+
+  it("enxerga import dinâmico, require, side-effect, export-from e typeof import()", () => {
+    const source = [
+      `import "./side-effect"`,
+      `export * from "./barrel"`,
+      `export * as ns from "./ns"`,
+      `import legacy = require("./legacy")`,
+      `const lazy = await import("./lazy")`,
+      `const cjs = require("./cjs")`,
+      `type T = typeof import("./only-type")`,
+      `import type { A } from "./a"`,
+    ].join("\n")
+    expect(parseImports(source)).toEqual([
+      { line: 1, clause: "", specifier: "./side-effect", reexport: false },
+      { line: 2, clause: "*", specifier: "./barrel", reexport: true },
+      { line: 3, clause: "* as ns", specifier: "./ns", reexport: true },
+      { line: 4, clause: "legacy", specifier: "./legacy", reexport: false },
+      { line: 5, clause: "", specifier: "./lazy", reexport: false },
+      { line: 6, clause: "", specifier: "./cjs", reexport: false },
+      { line: 7, clause: "", specifier: "./only-type", reexport: false },
+      { line: 8, clause: "type { A }", specifier: "./a", reexport: false },
+    ])
+  })
+
+  it("não vê import dentro de comentário ou de string", () => {
+    const source = [
+      `// import { A } from "./commented"`,
+      `/* export * from "./block" */`,
+      "const text = 'import { B } from \"./string\"'",
+    ].join("\n")
+    expect(parseImports(source)).toEqual([])
+  })
+
+  describe("resolução de alvo", () => {
+    function withTree(files: readonly string[], check: (dir: string) => void) {
+      const dir = mkdtempSync(join(tmpdir(), "resolve-target-"))
+      try {
+        for (const rel of files) {
+          mkdirSync(dirname(resolve(dir, rel)), { recursive: true })
+          writeFileSync(resolve(dir, rel), "export {}\n")
+        }
+        check(dir)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+
+    it("o specifier com .js resolve no .ts e o diretório no index.ts", () => {
+      withTree(["a.ts", "pasta/index.ts", "data.json"], (dir) => {
+        const importer = resolve(dir, "main.ts")
+        expect(resolveTarget(importer, "./a.js")).toBe(resolve(dir, "a.ts"))
+        expect(resolveTarget(importer, "./pasta")).toBe(
+          resolve(dir, "pasta", "index.ts")
+        )
+        expect(resolveTarget(importer, "./data.json")).toBe(
+          resolve(dir, "data.json")
+        )
+        expect(resolveTarget(importer, "./ausente")).toBeNull()
+        expect(resolveTarget(importer, "vitest")).toBeNull()
+      })
+    })
   })
 
   it("separa binding type-only de binding de valor", () => {
@@ -458,10 +931,12 @@ describe("module-boundaries — nenhum módulo enxerga a conexão raiz do banco"
   })
 
   it("nenhum arquivo de produção em src/modules importa a conexão raiz", () => {
-    const offenders = productionFiles().flatMap((rel) => {
-      const abs = resolve(MODULES_DIR, rel)
-      return rootConnectionOffenses(rel, abs, readFileSync(abs, "utf8"))
-    })
+    const offenders = productionFiles()
+      .filter((rel) => layerOf(rel) !== "script")
+      .flatMap((rel) => {
+        const abs = resolve(MODULES_DIR, rel)
+        return rootConnectionOffenses(rel, abs, readFileSync(abs, "utf8"))
+      })
     expect(offenders.sort()).toEqual([])
   })
 
@@ -521,6 +996,49 @@ describe("module-boundaries — nenhum módulo enxerga a conexão raiz do banco"
     ])
   })
 
+  it("a pasta shared/infra/database inteira é privada: pool, config e clients dedicados (#72)", () => {
+    const base = "../../../../shared/infra/database"
+    expect(
+      offensesOf(`import { ApplicationPool } from "${base}/application-pool"`)
+    ).toEqual([
+      `módulo importa a conexão raiz: ${FAKE_REL}:1 — ApplicationPool`,
+    ])
+    expect(
+      offensesOf(`import { poolConfig } from "${base}/connection-config"`)
+    ).toEqual([`módulo importa a conexão raiz: ${FAKE_REL}:1 — poolConfig`])
+    expect(
+      offensesOf(
+        `import { DedicatedClientFactory } from "${base}/dedicated-client.factory"`
+      )
+    ).toEqual([
+      `módulo importa a conexão raiz: ${FAKE_REL}:1 — DedicatedClientFactory`,
+    ])
+  })
+
+  it("DrizzleExecutor type-only só vale vindo do drizzle.provider", () => {
+    const base = "../../../../shared/infra/database"
+    expect(
+      offensesOf(
+        `import type { DrizzleExecutor } from "${base}/application-pool"`
+      )
+    ).toEqual([
+      `módulo importa a conexão raiz: ${FAKE_REL}:1 — DrizzleExecutor`,
+    ])
+  })
+
+  it("import sem binding, dinâmico ou require da pasta do banco reprova", () => {
+    const base = "../../../../shared/infra/database"
+    for (const source of [
+      `import "${base}/application-pool"`,
+      `const m = await import("${base}/application-pool")`,
+      `const m = require("${base}/application-pool")`,
+    ]) {
+      expect(offensesOf(source)).toEqual([
+        `módulo importa a conexão raiz: ${FAKE_REL}:1 — (sem binding)`,
+      ])
+    }
+  })
+
   it("não confunde import de outro alvo com a conexão raiz", () => {
     expect(
       offensesOf(`import { DRIZZLE } from "./drizzle-fake.helper"`)
@@ -529,9 +1047,20 @@ describe("module-boundaries — nenhum módulo enxerga a conexão raiz do banco"
 })
 
 // RULE A (design C-GUARD-API): o kernel não conhece produto — nenhum arquivo de
-// produção em shared/** importa modules/**. `import type` conta como import: o
-// tipo de produto some na compilação, mas a dependência de design fica.
+// produção em shared/** importa modules/**, nem nada fora de shared/** (o
+// `db/schema` que reexporta as tabelas de todo módulo, o `app.module`, uma
+// pasta nova de src/). `import type` conta como import: o tipo de produto some
+// na compilação, mas a dependência de design fica. Import relativo que não
+// resolve reprova — um alvo que a varredura não acha é uma aresta sem regra.
 const MODULES_SPECIFIER = /(?:^|\/)src\/modules\//
+
+// `shared/test/**` é o harness dos specs: sobe o AppModule de verdade (e2e),
+// lê o schema agregado (db de integração) e os URIs de container de
+// `apps/api/test/setup`. É a única parte de shared/ que enxerga a raiz de
+// composição, porque existe para montá-la — o resto do kernel não.
+function isSharedTestHarness(rel: string): boolean {
+  return rel.startsWith("test/")
+}
 
 function sharedOffenses(
   rel: string,
@@ -539,20 +1068,33 @@ function sharedOffenses(
   source: string
 ): string[] {
   const modulesPrefix = toPosix(MODULES_DIR) + "/"
+  const sharedPrefix = toPosix(SHARED_DIR) + "/"
   const offenses: string[] = []
-  for (const statement of importStatementsIn(source)) {
-    const resolved = resolveTarget(importerAbs, statement.specifier)
-    const target = resolved ? toPosix(resolved) : null
-    if (target?.startsWith(modulesPrefix)) {
-      offenses.push(
-        `shared importa modules: ${rel} -> ${target.slice(modulesPrefix.length)}`
-      )
+  for (const statement of parseImports(source)) {
+    if (statement.specifier.startsWith(".")) {
+      const resolved = resolveTarget(importerAbs, statement.specifier)
+      if (!resolved) {
+        offenses.push(
+          `import relativo não resolvido: ${rel}:${statement.line} -> ${statement.specifier}`
+        )
+        continue
+      }
+      const target = toPosix(resolved)
+      if (target.startsWith(modulesPrefix)) {
+        offenses.push(
+          `shared importa modules: ${rel} -> ${target.slice(modulesPrefix.length)}`
+        )
+      } else if (
+        !target.startsWith(sharedPrefix) &&
+        !isSharedTestHarness(rel)
+      ) {
+        offenses.push(
+          `shared importa fora de shared/: ${rel} -> ${toPosix(relative(SRC_DIR, target))}`
+        )
+      }
       continue
     }
-    if (
-      !statement.specifier.startsWith(".") &&
-      MODULES_SPECIFIER.test(statement.specifier)
-    ) {
+    if (MODULES_SPECIFIER.test(statement.specifier)) {
       offenses.push(`shared importa modules: ${rel} -> ${statement.specifier}`)
     }
   }
@@ -577,6 +1119,51 @@ describe("module-boundaries — RULE A: shared/** nunca importa modules/**", () 
 
   it("a varredura enxerga os arquivos de produção de shared (sanidade)", () => {
     expect(productionFilesIn(SHARED_DIR).length).toBeGreaterThan(20)
+  })
+
+  it("a varredura de shared resolve centenas de arestas, não zero (sanidade do extrator)", () => {
+    const resolved = productionFilesIn(SHARED_DIR).flatMap((rel) => {
+      const abs = resolve(SHARED_DIR, rel)
+      return parseImports(readFileSync(abs, "utf8"))
+        .filter((statement) => statement.specifier.startsWith("."))
+        .map((statement) => resolveTarget(abs, statement.specifier))
+    })
+    expect(resolved.length).toBeGreaterThan(200)
+    expect(resolved.filter((target) => target === null)).toEqual([])
+  })
+
+  it("reprova import de shared para db/schema ou app.module", () => {
+    expect(offensesOf(`import * as schema from "../../db/schema"`)).toEqual([
+      `shared importa fora de shared/: ${FAKE_REL} -> db/schema.ts`,
+    ])
+    expect(offensesOf(`import { AppModule } from "../../app.module"`)).toEqual([
+      `shared importa fora de shared/: ${FAKE_REL} -> app.module.ts`,
+    ])
+  })
+
+  it("o harness de shared/test pode alcançar a raiz de composição e apps/api/test, e só ele", () => {
+    const harness = "test/e2e/app.ts"
+    const abs = resolve(SHARED_DIR, harness)
+    expect(
+      sharedOffenses(
+        harness,
+        abs,
+        `import { AppModule } from "../../../app.module"`
+      )
+    ).toEqual([])
+    expect(
+      sharedOffenses(
+        "infra/x.ts",
+        resolve(SHARED_DIR, "infra/x.ts"),
+        `import { AppModule } from "../../app.module"`
+      )
+    ).toEqual([`shared importa fora de shared/: infra/x.ts -> app.module.ts`])
+  })
+
+  it("reprova import relativo que não resolve", () => {
+    expect(offensesOf(`import { X } from "../ausente"`)).toEqual([
+      `import relativo não resolvido: ${FAKE_REL}:1 -> ../ausente`,
+    ])
   })
 
   it("nenhum arquivo de produção em src/shared importa src/modules", () => {
@@ -610,9 +1197,128 @@ describe("module-boundaries — RULE A: shared/** nunca importa modules/**", () 
   it("não reprova import interno de shared nem pacote externo", () => {
     const source = [
       `import { Injectable } from "@nestjs/common"`,
-      `import { LoggerFactory } from "../observability/logger.factory"`,
+      `import { LoggerFactory } from "../kernel/logging/logger.factory"`,
     ].join("\n")
     expect(offensesOf(source)).toEqual([])
+  })
+})
+
+// RULE E (#73): o build não leva suporte de teste. `nest-cli.json` põe
+// `*.spec.ts`, `testing/`, `__e2e__/`, `parity/` e `*.fixture.ts` em `ignore`:
+// um arquivo de produção que os importe tipa e passa todo teste, e só quebra no
+// `dist` com módulo ausente. A lista vem do próprio nest-cli.json, então
+// acrescentar um glob lá já entra aqui. `shared/test/**` (o harness dos specs)
+// é suporte de teste mesmo sem estar no `ignore`: nenhum consumidor de runtime
+// o carrega, e produção também não pode importá-lo.
+function buildIgnoreGlobs(): string[] {
+  const config = JSON.parse(
+    readFileSync(resolve(SRC_DIR, "..", "nest-cli.json"), "utf8")
+  ) as {
+    compilerOptions?: { builder?: { options?: { ignore?: string[] } } }
+  }
+  return config.compilerOptions?.builder?.options?.ignore ?? []
+}
+
+function globToRegExp(glob: string): RegExp {
+  let pattern = ""
+  for (let index = 0; index < glob.length; index += 1) {
+    const char = glob.charAt(index)
+    if (char === "*" && glob.charAt(index + 1) === "*") {
+      if (glob.charAt(index + 2) === "/") {
+        pattern += "(?:.*/)?"
+        index += 2
+      } else {
+        pattern += ".*"
+        index += 1
+      }
+    } else if (char === "*") {
+      pattern += "[^/]*"
+    } else {
+      pattern += char.replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+    }
+  }
+  return new RegExp(`^${pattern}$`)
+}
+
+const BUILD_IGNORE = buildIgnoreGlobs().map(globToRegExp)
+
+function isTestSupport(relToSrc: string): boolean {
+  const path = `src/${relToSrc}`
+  return (
+    relToSrc.startsWith("shared/test/") ||
+    BUILD_IGNORE.some((pattern) => pattern.test(path))
+  )
+}
+
+function buildLeakOffenses(
+  relToSrc: string,
+  importerAbs: string,
+  source: string
+): string[] {
+  if (isTestSupport(relToSrc)) return []
+  const offenses: string[] = []
+  for (const statement of parseImports(source)) {
+    const target = resolveTarget(importerAbs, statement.specifier)
+    if (target === null) continue
+    const targetRel = toPosix(relative(SRC_DIR, target))
+    if (targetRel.startsWith("..") || isTestSupport(targetRel)) {
+      offenses.push(
+        `produção importa suporte de teste fora do build: ${relToSrc}:${statement.line} -> ${targetRel}`
+      )
+    }
+  }
+  return offenses
+}
+
+describe("module-boundaries — RULE E: produção não importa o que o build ignora", () => {
+  it("o nest-cli.json declara os globs de suporte de teste (sanidade da fonte)", () => {
+    expect(BUILD_IGNORE.length).toBeGreaterThanOrEqual(5)
+    expect(isTestSupport("shared/x.spec.ts")).toBe(true)
+    expect(isTestSupport("modules/a/testing/seed.ts")).toBe(true)
+    expect(isTestSupport("modules/a/__e2e__/helper.ts")).toBe(true)
+    expect(isTestSupport("modules/a/user.fixture.ts")).toBe(true)
+    expect(isTestSupport("shared/test/e2e/app.ts")).toBe(true)
+    expect(isTestSupport("modules/a/application/x.use-case.ts")).toBe(false)
+  })
+
+  it("nenhum arquivo de produção de src/ importa suporte de teste", () => {
+    const rels = readdirSync(SRC_DIR, { recursive: true, encoding: "utf8" })
+      .map(toPosix)
+      .filter((rel) => rel.endsWith(".ts") && !isTestSupport(rel))
+    expect(rels.length).toBeGreaterThan(100)
+    const offenders = rels.flatMap((rel) => {
+      const abs = resolve(SRC_DIR, rel)
+      return buildLeakOffenses(rel, abs, readFileSync(abs, "utf8"))
+    })
+    expect(offenders.sort()).toEqual([])
+  })
+
+  it("reprova produção que importa testing/, shared/test ou o que sai de src/", () => {
+    const rel = "modules/agenda/application/x.use-case.ts"
+    const importer = resolve(SRC_DIR, rel)
+    const leak = (source: string): string[] =>
+      buildLeakOffenses(rel, importer, source)
+    expect(leak(`import { s } from "../../module-boundaries.spec"`)).toEqual([
+      `produção importa suporte de teste fora do build: ${rel}:1 -> modules/module-boundaries.spec.ts`,
+    ])
+    expect(leak(`import { app } from "../../../shared/test/e2e/app"`)).toEqual([
+      `produção importa suporte de teste fora do build: ${rel}:1 -> shared/test/e2e/app.ts`,
+    ])
+    expect(leak(`import { t } from "../../../../test/setup/unit-env"`)).toEqual(
+      [
+        `produção importa suporte de teste fora do build: ${rel}:1 -> ../test/setup/unit-env.ts`,
+      ]
+    )
+  })
+
+  it("arquivo que o build já ignora pode importar suporte de teste", () => {
+    expect(
+      buildLeakOffenses(
+        "modules/module-boundaries.spec.ts",
+        resolve(MODULES_DIR, "module-boundaries.spec.ts"),
+        `import { s } from "./template-kernel-only.spec"`
+      )
+    ).toEqual([])
   })
 })
 
@@ -622,7 +1328,7 @@ describe("module-boundaries — RULE A: shared/** nunca importa modules/**", () 
 // junto com a entrada que o define; reencontrá-lo aqui significa que a entrada
 // vazou de volta pro kernel.
 const FORBIDDEN_TOKENS: readonly { label: string; pattern: RegExp }[] = [
-  { label: "identity", pattern: /identity/ },
+  { label: "identity", pattern: /\bidentity\b/ },
   { label: "IdentityModule", pattern: /IdentityModule/ },
   { label: "accessProfile", pattern: /accessProfile/ },
   { label: "access_profile", pattern: /access_profile/ },
@@ -635,7 +1341,7 @@ const FORBIDDEN_TOKENS: readonly { label: string; pattern: RegExp }[] = [
   { label: "audit_trail", pattern: /audit_trail/ },
   { label: "AuditRegistry", pattern: /AuditRegistry/ },
   { label: "NotificationModule", pattern: /NotificationModule/ },
-  { label: "notification_", pattern: /notification_/ },
+  { label: "notification_", pattern: /\bnotification_/ },
   { label: "TagModule", pattern: /TagModule/ },
   { label: "tag. (prefixo de schema)", pattern: /"?\btag"?\.[a-z_]/ },
 ]
@@ -703,6 +1409,28 @@ function webShellSurface(shellRoot: string): WebSurface {
   }
 }
 
+// O que cada casca tem de ter para a varredura valer: as quatro pastas de
+// `shared/` da plataforma e o `app/` da camada FSD (`src/app` no Vite, `src/_app`
+// mais os arquivos de `app/` no Next). As páginas `home`/`error`/`not-found` são
+// do template mas o produto as troca, então não são obrigatórias.
+function requiredWebRoots(shellRoot: string): string[] {
+  const isNext = existsSync(resolve(shellRoot, "src", "_app"))
+  return [
+    ...["config", "lib", "store", "test"].map((dir) =>
+      resolve(shellRoot, "src", "shared", dir)
+    ),
+    resolve(shellRoot, "src", isNext ? "_app" : "app"),
+    ...(isNext ? WEB_PLATFORM_FILES.map((rel) => resolve(shellRoot, rel)) : []),
+  ]
+}
+
+// Raiz que some do disco sai da varredura sem aviso: renomear `src/lib` deixa
+// o kernel sem guarda e a suíte verde. Por isso a lista de raízes obrigatórias
+// (abaixo) é afirmada à parte.
+function missingRoots(roots: readonly string[]): string[] {
+  return roots.filter((root) => !existsSync(root))
+}
+
 function collectSurfaceFiles(
   roots: readonly string[],
   excluded: ReadonlySet<string>
@@ -748,18 +1476,47 @@ const KERNEL_SURFACE_EXCLUDED: ReadonlySet<string> = new Set(
 )
 
 // Um nome de módulo sobrevive em dois lugares deliberados. (1) A fixture de
-// teste: existe para simular a entrada que não está instalada. (2) O harness
-// de truncamento (test-db.ts): precisa do schema de cada entry instalada para
-// truncar suas tabelas entre testes. A dispensa é ganha linha a linha — some o
-// último token de módulo de test-db.ts e a entrada aqui vira allow-list morta
-// (é o que o caso "a allowlist de test-db.ts é ganha" cobra).
-const TOKEN_ALLOWLIST =
-  /(?:^|\/)shared\/test\/.*\.fixture\.ts$|(?:^|\/)apps\/api\/test\/setup\/test-db\.ts$/
+// teste: existe para simular a entrada que não está instalada, então o arquivo
+// inteiro sai da varredura. (2) O harness de truncamento (test-db.ts): precisa
+// do schema de cada entry instalada para truncar suas tabelas entre testes. Esse
+// segundo é dispensado LINHA A LINHA, não o arquivo: só a linha que casa um
+// padrão abaixo é isenta, e um token novo no mesmo arquivo reprova. Padrão que
+// não casa mais nenhuma linha vira allowlist morta (o caso "a allowlist de
+// test-db.ts é ganha" cobra).
+const TOKEN_FILE_ALLOWLIST = /(?:^|\/)shared\/test\/.*\.fixture\.ts$/
+
+const TOKEN_LINE_ALLOWLIST: readonly {
+  file: RegExp
+  line: RegExp
+  reason: string
+}[] = [
+  {
+    file: /(?:^|\/)apps\/api\/test\/setup\/test-db\.ts$/,
+    line: /schema identity entre testes/,
+    reason: "docblock do truncate do identity",
+  },
+  {
+    file: /(?:^|\/)apps\/api\/test\/setup\/test-db\.ts$/,
+    line: /\bidentity\.(?:auth_events|verification_tokens|permission_templates|sessions|users)\b/,
+    reason: "tabelas que truncateIdentity limpa",
+  },
+  {
+    file: /(?:^|\/)apps\/api\/test\/setup\/test-db\.ts$/,
+    line: /TRUNCATE TABLE tag\.tags\b/,
+    reason: "tabela que truncateTag limpa",
+  },
+]
 
 function isScannedFile(path: string): boolean {
   return (
     (path.endsWith(".ts") || path.endsWith(".tsx")) &&
-    !TOKEN_ALLOWLIST.test(toPosix(path))
+    !TOKEN_FILE_ALLOWLIST.test(toPosix(path))
+  )
+}
+
+function isAllowedTokenLine(file: string, line: string): boolean {
+  return TOKEN_LINE_ALLOWLIST.some(
+    (entry) => entry.file.test(toPosix(file)) && entry.line.test(line)
   )
 }
 
@@ -779,6 +1536,7 @@ function tokenOffensesIn(rel: string, source: string): string[] {
   const offenses: string[] = []
   const lines = source.split("\n")
   for (const [index, line] of lines.entries()) {
+    if (isAllowedTokenLine(rel, line)) continue
     for (const token of FORBIDDEN_TOKENS) {
       if (token.pattern.test(line)) {
         offenses.push(`${rel}:${index + 1} — ${token.label}`)
@@ -928,15 +1686,70 @@ describe("module-boundaries — RULE C: o vocabulário do kernel não conhece m�
     ).toBe(true)
   })
 
-  it("a allowlist de test-db.ts é ganha: ele ainda ofende e por isso sai da varredura", () => {
+  it("a allowlist de test-db.ts é ganha linha a linha: o arquivo é varrido e cada padrão ainda casa", () => {
     const testDbPath = resolve(SRC_DIR, "..", "test", "setup", "test-db.ts")
+    const source = readFileSync(testDbPath, "utf8")
     const rel = toPosix(testDbPath).slice(
       toPosix(resolve(SRC_DIR, "..", "..", "..")).length + 1
     )
-    expect(tokenOffensesIn(rel, readFileSync(testDbPath, "utf8"))).not.toEqual(
-      []
-    )
-    expect(kernelSurfaceFiles().map(toPosix)).not.toContain(toPosix(testDbPath))
+    // O arquivo continua na varredura e, com a allowlist por linha, não ofende.
+    expect(kernelSurfaceFiles().map(toPosix)).toContain(toPosix(testDbPath))
+    expect(tokenOffensesIn(rel, source)).toEqual([])
+    // Sem a allowlist ele ofende, e cada padrão dela isenta ao menos uma linha.
+    expect(tokenOffensesIn("outro.ts", source)).not.toEqual([])
+    const lines = source.split("\n")
+    const dead = TOKEN_LINE_ALLOWLIST.filter(
+      (entry) => !lines.some((line) => entry.line.test(line))
+    ).map((entry) => entry.reason)
+    expect(dead).toEqual([])
+  })
+
+  it("um token novo em test-db.ts, fora das linhas isentas, reprova", () => {
+    const rel = "apps/api/test/setup/test-db.ts"
+    expect(
+      tokenOffensesIn(
+        rel,
+        [
+          `await pool.query("TRUNCATE TABLE tag.tags")`,
+          `import { IdentityModule } from "x"`,
+          `await pool.query("DELETE FROM notification_deliveries")`,
+        ].join("\n")
+      )
+    ).toEqual([`${rel}:2 — IdentityModule`, `${rel}:3 — notification_`])
+  })
+
+  it("toda raiz obrigatória da superfície existe — raiz renomeada reprova em vez de sumir da varredura", () => {
+    const required = [
+      SHARED_DIR,
+      resolve(SRC_DIR, "app.module.ts"),
+      resolve(SRC_DIR, "db", "schema.ts"),
+      resolve(SRC_DIR, "openapi"),
+      resolve(SRC_DIR, "docs"),
+      resolve(SRC_DIR, "..", "test"),
+      ...webShellRoots().flatMap(requiredWebRoots),
+    ]
+    expect(missingRoots(required).map(toPosix)).toEqual([])
+  })
+
+  it("missingRoots nomeia a raiz ausente", () => {
+    const absent = resolve(SRC_DIR, "pasta-que-nao-existe")
+    expect(missingRoots([SHARED_DIR, absent])).toEqual([absent])
+  })
+
+  it("requiredWebRoots exige o app/ da casca (Vite: src/app, Next: src/_app + app/*.tsx)", () => {
+    const vite = mkdtempSync(join(tmpdir(), "web-required-"))
+    try {
+      mkdirSync(resolve(vite, "src", "app"), { recursive: true })
+      expect(requiredWebRoots(vite).map(toPosix)).toContain(
+        toPosix(resolve(vite, "src", "app"))
+      )
+      mkdirSync(resolve(vite, "src", "_app"), { recursive: true })
+      const next = requiredWebRoots(vite).map(toPosix)
+      expect(next).toContain(toPosix(resolve(vite, "src", "_app")))
+      expect(next).toContain(toPosix(resolve(vite, "app", "layout.tsx")))
+    } finally {
+      rmSync(vite, { recursive: true, force: true })
+    }
   })
 
   it("nenhum token de módulo sobrevive na casca do template", () => {
@@ -1091,22 +1904,10 @@ function catalogEntries(): CatalogEntry[] {
   return entries
 }
 
-// `await import("…")` cria a mesma aresta em runtime que o import estático e
-// não tem cláusula `from` — sem esta forma, RULE D é contornável escrevendo o
-// import do barrel alheio como chamada. Só RULE D a usa: as regras de binding
-// (A, B) inspecionam a cláusula, que a forma dinâmica não tem.
-const DYNAMIC_IMPORT = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g
-
+// `parseImports` já enxerga `await import("…")` e `require("…")`: a mesma aresta
+// de runtime que o import estático, sem cláusula `from`.
 function ruleDStatementsIn(source: string): ImportStatement[] {
-  const statements = importStatementsIn(source)
-  for (const match of source.matchAll(DYNAMIC_IMPORT)) {
-    statements.push({
-      line: source.slice(0, match.index).split("\n").length,
-      clause: "",
-      specifier: match[1] ?? "",
-    })
-  }
-  return statements.sort((a, b) => a.line - b.line)
+  return parseImports(source)
 }
 
 function ruleDOffensesIn(

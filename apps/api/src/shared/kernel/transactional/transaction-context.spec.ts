@@ -14,11 +14,11 @@ import { TransactionManager } from "./transaction-manager"
 
 import type {
   DrizzleDb,
-  DrizzleExecutor,
+  DrizzleRootExecutor,
 } from "../../infra/database/drizzle.provider"
 
 function makeScope(): TxScope {
-  return newTxScope({} as unknown as DrizzleExecutor)
+  return newTxScope({} as unknown as DrizzleRootExecutor)
 }
 
 describe("transaction-context (ALS da transação)", () => {

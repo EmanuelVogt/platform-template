@@ -1,4 +1,3 @@
-/* eslint-disable testing-library/no-node-access -- inspeciona a árvore de elementos React, não o DOM */
 import { render, screen } from "@testing-library/react"
 import Script from "next/script"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -30,33 +29,36 @@ describe("RootLayout", () => {
   })
 
   it("aninha html[lang=pt-BR] > body > AppProviders > ProductShell > LastLocationTracker + children", () => {
-    const html = RootLayout({ children: <div>conteúdo</div> }) as ReactElement<{
+    const html = RootLayout({ children: <div>conteúdo</div> })
+    expect(html.type).toBe("html")
+    const { lang, children: body } = html.props as {
       lang: string
       children: ReactElement
-    }>
-    expect(html.type).toBe("html")
-    expect(html.props.lang).toBe("pt-BR")
-
-    const body = html.props.children as ReactElement<{
-      children: [ReactElement, ReactElement]
-    }>
+    }
+    expect(lang).toBe("pt-BR")
     expect(body.type).toBe("body")
 
-    const [envScript, appProviders] = body.props.children as [
-      ReactElement<{ src: string; strategy: string }>,
-      ReactElement<{ children: ReactElement }>,
-    ]
+    const { children: bodyChildren } = body.props as {
+      children: [ReactElement, ReactElement]
+    }
+    const [envScript, appProviders] = bodyChildren
     expect(envScript.type).toBe(Script)
-    expect(envScript.props.src).toBe("/env.js")
-    expect(envScript.props.strategy).toBe("beforeInteractive")
+    const { src, strategy } = envScript.props as {
+      src: string
+      strategy: string
+    }
+    expect(src).toBe("/env.js")
+    expect(strategy).toBe("beforeInteractive")
     expect(appProviders.type).toBe(AppProviders)
 
-    const productShell = appProviders.props.children as ReactElement<{
-      children: [ReactElement, ReactElement]
-    }>
+    const { children: productShell } = appProviders.props as {
+      children: ReactElement
+    }
     expect(productShell.type).toBe(ProductShell)
 
-    const content = productShell.props.children
+    const { children: content } = productShell.props as {
+      children: [ReactElement, ReactElement]
+    }
     expect(content[0].type).toBe(LastLocationTracker)
   })
 
@@ -86,10 +88,10 @@ describe("RootLayout", () => {
     it("NEXT_PUBLIC_LOCALE definido sobrescreve resolveLocale e o html[lang]", () => {
       vi.stubEnv("NEXT_PUBLIC_LOCALE", "en")
       expect(resolveLocale()).toBe("en")
-      const html = RootLayout({
-        children: <div>conteúdo</div>,
-      }) as ReactElement<{ lang: string }>
-      expect(html.props.lang).toBe("en")
+      const { lang } = RootLayout({ children: <div>conteúdo</div> }).props as {
+        lang: string
+      }
+      expect(lang).toBe("en")
     })
   })
 })

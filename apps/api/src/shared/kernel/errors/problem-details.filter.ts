@@ -48,7 +48,7 @@ function extractIssues(zodError: unknown): unknown {
   return undefined
 }
 
-function toProblem(
+export function toProblem(
   exception: unknown,
   instance: string,
   correlationId: string | null

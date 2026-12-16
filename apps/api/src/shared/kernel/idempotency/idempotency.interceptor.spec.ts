@@ -8,8 +8,11 @@ import {
   HttpException,
   UnprocessableEntityException,
 } from "@nestjs/common"
+import { ZodValidationException } from "nestjs-zod"
+import pino from "pino"
 import { firstValueFrom, of, throwError } from "rxjs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { z } from "zod"
 
 import { buildJobContextStore } from "../context/job-context"
 import {
@@ -17,6 +20,8 @@ import {
   type RequestContextStore,
 } from "../context/request-context"
 import { DomainError } from "../errors/domain.error"
+import { problemType } from "../errors/problem-type"
+import { LoggerFactory } from "../logging/logger.factory"
 
 import { IdempotencyInterceptor } from "./idempotency.interceptor"
 
@@ -59,6 +64,8 @@ type InterceptorOptions = {
   /** Row já gravada para a chave; o que não for dito casa com a reserva. */
   existing?: Partial<IdempotencyRow> | null
   reopened?: boolean
+  /** O write do snapshot rejeita (a conexão caiu depois do commit do handler). */
+  completeFails?: boolean
 }
 
 function makeStore(tenantId: string | null = null): RequestContextStore {
@@ -124,6 +131,9 @@ function makeInterceptor(options: InterceptorOptions = {}): {
       responseBody: unknown
     ) => {
       completed.push({ scope, key, status, responseStatus, responseBody })
+      if (options.completeFails) {
+        return Promise.reject(new Error("snapshot write failed"))
+      }
       return Promise.resolve()
     },
   } as unknown as IdempotencyRepository
@@ -133,8 +143,14 @@ function makeInterceptor(options: InterceptorOptions = {}): {
     get: () => metadata ?? undefined,
   } as unknown as Reflector
   const ctx = new RequestContext()
+  const loggerFactory = new LoggerFactory(ctx, pino({ level: "silent" }))
   return {
-    interceptor: new IdempotencyInterceptor(reflector, repo, ctx),
+    interceptor: new IdempotencyInterceptor(
+      reflector,
+      repo,
+      ctx,
+      loggerFactory
+    ),
     ctx,
     reserved,
     completed,
@@ -515,8 +531,30 @@ describe("IdempotencyInterceptor — falha do handler", () => {
       key: "k-1",
       status: "completed",
       responseStatus: 422,
-      responseBody: thrown.getResponse(),
+      responseBody: {
+        type: problemType("http/422"),
+        title: "Saldo insuficiente",
+      },
     })
+  })
+
+  it("grava o problema de validação renderizado, com errors", async () => {
+    const { interceptor, completed } = makeInterceptor()
+    const thrown = new ZodValidationException(
+      z.object({ name: z.string() }).safeParse({}).error
+    )
+    await captureError(() =>
+      firstValueFrom(
+        interceptor.intercept(makeExecutionContext(), failingHandler(thrown))
+      )
+    )
+    const body = firstComplete(completed).responseBody as Record<
+      string,
+      unknown
+    >
+    expect(body.type).toBe(problemType("validation"))
+    expect(body.errors).toBeInstanceOf(Array)
+    expect(body).not.toHaveProperty("instance")
   })
 
   it("grava erro http de 500 ou mais como failed e sem corpo", async () => {
@@ -564,6 +602,18 @@ class OutOfStockError extends DomainError {
     super("Sem estoque", "Item A1 esgotado")
   }
 }
+
+describe("IdempotencyInterceptor — snapshot após o commit", () => {
+  it("não rebaixa a key para failed quando o write do snapshot falha", async () => {
+    const { interceptor, completed } = makeInterceptor({ completeFails: true })
+    const result = await firstValueFrom(
+      interceptor.intercept(makeExecutionContext(), next)
+    )
+    expect(result).toEqual({ ok: true })
+    expect(completed).toHaveLength(1)
+    expect(completed[0]?.status).toBe("completed")
+  })
+})
 
 describe("IdempotencyInterceptor — DomainError", () => {
   it("grava DomainError 4xx como completed com o problema mínimo", async () => {

@@ -15,6 +15,8 @@ import { firstValueFrom, from, type Observable } from "rxjs"
 
 import { RequestContext } from "../context/request-context"
 import { DomainError } from "../errors/domain.error"
+import { toProblem } from "../errors/problem-details.filter"
+import { type AppLogger, LoggerFactory } from "../logging/logger.factory"
 
 import {
   IdempotencyRepository,
@@ -103,11 +105,16 @@ function hashRequest(req: Request): string {
 
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
+  private readonly log: AppLogger
+
   constructor(
     private readonly reflector: Reflector,
     private readonly repo: IdempotencyRepository,
-    private readonly ctx: RequestContext
-  ) {}
+    private readonly ctx: RequestContext,
+    loggerFactory: LoggerFactory
+  ) {
+    this.log = loggerFactory.forModule("IdempotencyInterceptor")
+  }
 
   intercept(
     executionContext: ExecutionContext,
@@ -221,38 +228,57 @@ export class IdempotencyInterceptor implements NestInterceptor {
     res: Response,
     next: CallHandler
   ): Promise<unknown> {
+    let result: unknown
     try {
-      const result: unknown = await firstValueFrom(next.handle())
+      result = await firstValueFrom(next.handle())
+    } catch (err) {
+      await this.recordFailure(scope, key, err)
+      throw err
+    }
+    // Handler já commitou. Se o snapshot falhar, NUNCA rebaixar a key para
+    // `failed` (o retry reabriria e repetiria o efeito): a row fica in_progress
+    // até a janela de staleness, o cliente recebe a resposta real e o erro vai
+    // pro log.
+    try {
       // Snapshot NÃO redigido: o replay tem de devolver o corpo idêntico ao da 1ª
       // resposta. A mesma PII já vive nas tabelas de domínio do mesmo Postgres, a
       // row expira em ttlHours e o cleanup apaga — redigir aqui só quebra o replay.
       await this.repo.complete(scope, key, "completed", res.statusCode, result)
-      return result
     } catch (err) {
-      const status =
-        err instanceof HttpException
-          ? err.getStatus()
-          : err instanceof DomainError
-            ? err.status
-            : 500
-      const persistedStatus: IdempotencyStatus = isRetryable(status)
-        ? "failed"
-        : "completed"
-      let body: unknown = null
-      if (!isRetryable(status)) {
-        if (err instanceof HttpException) {
-          body = err.getResponse()
-        } else if (err instanceof DomainError) {
-          body = {
-            ...(err.extensions ?? {}),
-            type: err.type,
-            title: err.title,
-            detail: err.message,
-          }
-        }
-      }
-      await this.repo.complete(scope, key, persistedStatus, status, body)
-      throw err
+      this.log.error("idempotency.snapshot_failed", { err })
     }
+    return result
+  }
+
+  private async recordFailure(
+    scope: string,
+    key: string,
+    err: unknown
+  ): Promise<void> {
+    const status =
+      err instanceof HttpException
+        ? err.getStatus()
+        : err instanceof DomainError
+          ? err.status
+          : 500
+    const retryable = isRetryable(status)
+    // Guarda o documento problem+json que o filter renderiza (type/title/detail,
+    // errors de validação, extensions): o replay devolve o mesmo corpo. Sem
+    // instance/correlationId/status, que pertencem a cada resposta.
+    let body: unknown = null
+    if (
+      !retryable &&
+      (err instanceof HttpException || err instanceof DomainError)
+    ) {
+      const stored: Record<string, unknown> = { ...toProblem(err, "", null) }
+      delete stored.instance
+      delete stored.correlationId
+      delete stored.status
+      body = stored
+    }
+    const persistedStatus: IdempotencyStatus = retryable
+      ? "failed"
+      : "completed"
+    await this.repo.complete(scope, key, persistedStatus, status, body)
   }
 }

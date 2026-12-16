@@ -515,3 +515,34 @@ test("githubRepoOf entende gh:, https e git@", () => {
   )
   assert.equal(githubRepoOf("/um/caminho/local"), undefined)
 })
+
+test("classifyPath accepts every platform-owned path of the ownership table", () => {
+  const table = readFileSync(
+    new URL("../../../docs/dev/template.md", import.meta.url),
+    "utf8"
+  )
+  const lock = new Set()
+  const rejected = []
+  let checked = 0
+  for (const line of table.split("\n")) {
+    const cells = line.split("|").map((cell) => cell.trim())
+    // | layer | owner | where |
+    // Mixed rows ("platform (mechanism) / product (routes)") are not wholly platform.
+    if (cells.length < 4 || cells[2] !== "platform") continue
+    for (const [, token] of (cells[3] ?? "").matchAll(/`([^`]+)`/g)) {
+      if (/[<{(]/.test(token) || token.includes("drizzle")) continue
+      // Not repo-rooted (`src/shared/**`, `0001_*`), or a Next route folder that
+      // also holds the product's pages (`apps/web/app/<route>/page.tsx`).
+      if (!token.includes("/") || token.startsWith("src/")) continue
+      if (token === "apps/web/app/**") continue
+      const sample = token
+        .replace("apps/*/", "apps/web/")
+        .replace(/\/\*\*$/, "/sample.ts")
+        .replace(/\*/g, "sample")
+      checked += 1
+      if (!classifyPath(sample, lock).ok) rejected.push(token)
+    }
+  }
+  assert.ok(checked > 10, "the ownership table must yield platform paths")
+  assert.deepEqual(rejected, [])
+})

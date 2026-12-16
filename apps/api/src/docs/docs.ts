@@ -26,6 +26,26 @@ const DOCS_UI_CSP =
   "connect-src 'self' https://cdn.jsdelivr.net; " +
   "worker-src 'self' blob:"
 
+// Bundle do Scalar servido pelo jsdelivr, fixado em versão exata + SRI: um
+// compromisso do CDN (ou do tag `latest`) não executa no navegador de quem abre
+// /docs. Trocar a versão exige recalcular o hash:
+//   curl -sL <URL> | openssl dgst -sha384 -binary | openssl base64 -A
+export const SCALAR_CDN_URL =
+  "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.2/dist/browser/standalone.js"
+export const SCALAR_CDN_INTEGRITY =
+  "sha384-vKVX4PnhFVREy/cOisjGw8WYNsEQEIeg9rgRioa/oWYHDcL2dwfuvOcr5KPzWbnN"
+
+/**
+ * O renderer do Scalar só aceita a URL do script, sem atributos: o `integrity`
+ * entra reescrevendo a tag no HTML antes de ele sair.
+ */
+export function withScriptIntegrity(html: string): string {
+  return html.replace(
+    `<script src="${SCALAR_CDN_URL}"></script>`,
+    `<script src="${SCALAR_CDN_URL}" integrity="${SCALAR_CDN_INTEGRITY}" crossorigin="anonymous"></script>`
+  )
+}
+
 /**
  * Monta a UI do Scalar em `/docs` sobre o contrato OpenAPI do kernel — sem
  * gate de login, sem sessão, sem cookie: o kernel não conhece identidade.
@@ -44,10 +64,16 @@ export async function mountDocs(
   const server = app.getHttpAdapter().getInstance() as unknown as Express
   server.use(DOCS_PATH, (_req, res, next) => {
     res.setHeader("Content-Security-Policy", DOCS_UI_CSP)
+    const send = res.send.bind(res)
+    res.send = (body) =>
+      send(typeof body === "string" ? withScriptIntegrity(body) : body)
     next()
   })
   server.use(
     DOCS_PATH,
-    apiReference({ content: document }) as unknown as RequestHandler
+    apiReference({
+      content: document,
+      cdn: SCALAR_CDN_URL,
+    }) as unknown as RequestHandler
   )
 }

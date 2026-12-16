@@ -44,6 +44,10 @@ export class RedisConnection implements OnModuleInit, OnApplicationShutdown {
     this.redis.on("error", (err: Error) => {
       this.log.warn("redis.client_error", { err: err.message })
     })
+    // Conecta já no boot: com lazyConnect + sem offline queue, o primeiro
+    // comando depois do deploy seria rejeitado (e emitiria um par falso
+    // degraded/recovered). Falha aqui cai no handler 'error' acima.
+    this.redis.connect().catch(() => undefined)
   }
 
   async onApplicationShutdown(): Promise<void> {

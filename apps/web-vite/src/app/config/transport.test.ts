@@ -76,6 +76,54 @@ describe("transporte do api-client (integração via MSW)", () => {
     expect(received).toBe("tok-123")
   })
 
+  it("anexa uma Idempotency-Key nova em cada mutação", async () => {
+    const keys: (string | null)[] = []
+    server.use(
+      http.post(`${BASE_URL}${MUTATION_URL}`, ({ request }) => {
+        keys.push(request.headers.get("idempotency-key"))
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+
+    await post()
+    await post()
+
+    expect(keys[0]).toMatch(/^[A-Za-z0-9_-]{1,200}$/)
+    expect(keys[1]).not.toBe(keys[0])
+  })
+
+  it("não sobrescreve a Idempotency-Key passada pelo chamador", async () => {
+    let received: string | null = null
+    server.use(
+      http.post(`${BASE_URL}${MUTATION_URL}`, ({ request }) => {
+        received = request.headers.get("idempotency-key")
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+
+    await client({
+      method: "POST",
+      url: MUTATION_URL,
+      headers: { "Idempotency-Key": "mine-1" },
+    })
+
+    expect(received).toBe("mine-1")
+  })
+
+  it("não anexa Idempotency-Key em leitura", async () => {
+    let received: string | null = "unset"
+    server.use(
+      http.get(`${BASE_URL}${MUTATION_URL}`, ({ request }) => {
+        received = request.headers.get("idempotency-key")
+        return HttpResponse.json({ ok: true })
+      })
+    )
+
+    await client({ method: "GET", url: MUTATION_URL })
+
+    expect(received).toBeNull()
+  })
+
   it("dispara onUnauthorized no 401 com a url da request", async () => {
     server.use(
       http.post(`${BASE_URL}${MUTATION_URL}`, () =>

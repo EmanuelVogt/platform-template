@@ -45,7 +45,7 @@ modules/<entry>/   <entry>.module.ts (exports facades only) · <entry>.config.ts
   provider → those operations degrade), **audit-trail purger** (no provider → no-op).
 - **Boot**: `tracing.bootstrap.ts`, the first import of `main.ts`, validates the env (fail-fast) and starts OTel before
   `NestFactory`; `main.ts` then wires `/v1` URI versioning (`versioning.ts`, shared with the export), security middleware, `RequestContext` and `/docs`. The Zod
-  pipe, log and idempotency interceptors and the problem-details filter are `AppModule` providers; `AccessGuard` ships
+  pipe (strict: a `@Body/@Query/@Param` typed with anything but a Zod DTO answers 500, never passes unvalidated), log and idempotency interceptors and the problem-details filter are `AppModule` providers; `AccessGuard` ships
   with the kernel; every `<module>.config.ts` is validated at boot.
 
 ## Layers and boundaries
@@ -79,7 +79,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   Session (cookie, not JWT), CSRF, the rate-limit guard and the permission catalog live in the policy-providing entry.
 - **Idempotency.** `Idempotency-Key` is optional (absent → no dedupe; a domain constraint guards duplicates) and the
   **only** header accepted as caller input: the same key and payload replay the stored response, a reused key with a
-  different payload is rejected, a stored server failure (5xx, 429) is retryable, and so is an `in_progress` row orphaned by a crash (reclaimed once older than the server `requestTimeout` plus 5 minutes, which is the ceiling for one request). Never on GET or a pure-overwrite PUT.
+  different payload is rejected, a stored server failure (5xx, 429) is retryable, and so is an `in_progress` row orphaned by a crash (reclaimed once older than the server `requestTimeout` plus 5 minutes, which is the ceiling for one request). A stored client error (4xx other than 429) is **replayed**, not retried: the same key and payload return the same problem document (the one `ProblemDetailsFilter` rendered, `errors` included) until the TTL expires, so a caller that fixes the cause (a missing prerequisite, a state that changed) must send a **new** key. A failed snapshot write after the handler committed never downgrades the key to `failed` (a retry would repeat the effect): the response is returned and the row stays `in_progress` until the staleness window. Never on GET or a pure-overwrite PUT.
 - **Contract.** Schemas in `api/contracts/` yield DTOs (`createZodDto`) and use-case types (`z.infer`). One document
   (`openapi-config.ts`) serves `/docs` and the export; `@Public` routes get `security: []`. Transport headers
   (`Origin`, `X-CSRF-Token`, `X-Correlation-Id`) are **never** operation parameters — the api-client interceptor adds
@@ -195,4 +195,4 @@ Each rule names its gate; the sections above carry the rest.
 6. `@Transactional` on multi-repository writes; external IO and a second pool connection never inside the transaction; a repository takes no `tx` parameter. Gate: `transactional-coverage` spec, hook.
 7. Logger via `LoggerFactory.forModule`; no `console.*`. Gate: lint, hook.
 8. `throw` is the only error path; no `Result<T>`/`Either`. Gate: hook.
-9. A mutating route with an external effect or aggregate creation is `@Idempotent`. Gate: review.
+9. A mutating route with an external effect or aggregate creation is `@Idempotent`, and never on a read. Gate: review; `idempotency-coverage` spec for the read half.

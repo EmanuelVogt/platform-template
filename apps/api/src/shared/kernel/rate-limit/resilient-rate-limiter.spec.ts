@@ -1,8 +1,19 @@
 import { EventEmitter2 } from "@nestjs/event-emitter"
-import { type Mock, describe, expect, it, vi } from "vitest"
+import {
+  type Mock,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
 
 import { InMemoryRateLimiter } from "./in-memory-rate-limiter"
-import { ResilientRateLimiter } from "./resilient-rate-limiter"
+import {
+  PROBE_INTERVAL_MS,
+  ResilientRateLimiter,
+} from "./resilient-rate-limiter"
 
 import type { LoggerFactory } from "../logging/logger.factory"
 
@@ -53,6 +64,27 @@ function makeHarness(): {
 const REDIS_DOWN = new Error("connect ECONNREFUSED")
 
 describe("ResilientRateLimiter", () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("degradado: pula o primário até o intervalo de sonda e testa uma vez depois", async () => {
+    const { limiter, primary } = makeHarness()
+    primary.consume.mockRejectedValue(REDIS_DOWN)
+    await limiter.consume("k", 5, 60)
+    await limiter.consume("k", 5, 60)
+    await limiter.consume("k", 5, 60)
+    expect(primary.consume).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(PROBE_INTERVAL_MS)
+    await limiter.consume("k", 5, 60)
+    await limiter.consume("k", 5, 60)
+    expect(primary.consume).toHaveBeenCalledTimes(2)
+  })
+
   it("repassa o resultado do primário quando ele responde", async () => {
     const { limiter, primary, emitted } = makeHarness()
     primary.consume.mockResolvedValue({ allowed: false, retryAfterSeconds: 17 })
@@ -124,6 +156,7 @@ describe("ResilientRateLimiter", () => {
     expect(fallback.trackedKeys).toBe(1)
 
     primary.consume.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 })
+    vi.advanceTimersByTime(PROBE_INTERVAL_MS)
     await limiter.consume("acct:a", 1, 900)
 
     expect(fallback.trackedKeys).toBe(0)
@@ -139,6 +172,7 @@ describe("ResilientRateLimiter", () => {
     await limiter.consume("acct:a", 1, 900)
 
     primary.consume.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 })
+    vi.advanceTimersByTime(PROBE_INTERVAL_MS)
     await limiter.consume("acct:a", 1, 900)
 
     // Nova queda: a janela local recomeça do zero em vez de já estar no teto.
@@ -155,6 +189,7 @@ describe("ResilientRateLimiter", () => {
     primary.consume.mockRejectedValue(REDIS_DOWN)
     await limiter.consume("k", 1, 60)
     primary.consume.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 })
+    vi.advanceTimersByTime(PROBE_INTERVAL_MS)
     await limiter.consume("k", 1, 60)
     primary.consume.mockRejectedValue(REDIS_DOWN)
     await limiter.consume("k", 1, 60)
@@ -173,6 +208,7 @@ describe("ResilientRateLimiter", () => {
     await limiter.consume("acct:a", 1, 900)
     expect(fallback.trackedKeys).toBe(1)
 
+    vi.advanceTimersByTime(PROBE_INTERVAL_MS)
     await limiter.reset("acct:a")
 
     expect(primary.reset).toHaveBeenCalledWith("acct:a")

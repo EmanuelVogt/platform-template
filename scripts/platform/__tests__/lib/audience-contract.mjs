@@ -188,6 +188,7 @@ export const CHILD_CREATED_PREFIXES = [
   ".worktrees/", // `git worktree add` cria
   ".design-system/", // legado do `design:build` removido; o .gitignore ainda o ignora
   "apps/api/.env", // cópia local de `.env.example`, nunca versionada
+  "apps/web/.env", // cópia local de `.env.example` da casca web, nunca versionada
 ]
 
 const PLACEHOLDER_MARKS = ["<", ">", "{{", "{", "*", "…"]

@@ -3,7 +3,7 @@ import { mockRouter } from "./mock-router"
 
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { describe, expect, it } from "vitest"
 
 import { ROUTES } from "@/shared/config/routes"
@@ -41,5 +41,19 @@ describe("mockRouter", () => {
     await userEvent.click(screen.getByRole("button", { name: "ir" }))
 
     expect(router.navigate).toHaveBeenCalledWith(ROUTES.HOME)
+  })
+
+  it("expõe useSearchParams, vazio por padrão", () => {
+    function Params() {
+      return <span>{`q=${useSearchParams().get("q") ?? "none"}`}</span>
+    }
+    mockRouter()
+    const { unmount } = render(<Params />)
+    expect(screen.getByText("q=none")).toBeInTheDocument()
+    unmount()
+
+    mockRouter({ searchParams: "q=abc" })
+    render(<Params />)
+    expect(screen.getByText("q=abc")).toBeInTheDocument()
   })
 })

@@ -15,6 +15,21 @@ describe("setupApiClient", () => {
     )
   })
 
+  it("cookiePrefix deriva o nome do cookie de CSRF; sem ele, o default do client", () => {
+    setupApiClient({
+      baseURL: "http://api.local",
+      onUnauthorized: vi.fn(),
+      cookiePrefix: "acme",
+    })
+    expect(configureClient).toHaveBeenLastCalledWith(
+      expect.objectContaining({ csrfCookieName: "acme_csrf" })
+    )
+    setupApiClient({ baseURL: "http://api.local", onUnauthorized: vi.fn() })
+    expect(configureClient.mock.lastCall?.[0]).not.toHaveProperty(
+      "csrfCookieName"
+    )
+  })
+
   it("encaminha onUnauthorized", () => {
     const onUnauthorized = vi.fn()
     setupApiClient({ baseURL: "http://api.local", onUnauthorized })

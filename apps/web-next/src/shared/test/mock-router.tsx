@@ -5,12 +5,15 @@ import type { ReactNode } from "react"
 const routerState = vi.hoisted(() => ({
   navigate: vi.fn(),
   pathname: "/",
+  searchParams: new URLSearchParams(),
   outlet: null as ReactNode,
 }))
 
 export type MockRouterOptions = {
   navigate?: typeof routerState.navigate
   pathname?: string
+  /** Query string devolvida por `useSearchParams()`. */
+  searchParams?: URLSearchParams | string
   outlet?: ReactNode
 }
 
@@ -19,6 +22,7 @@ export type MockRouterOptions = {
 // assinatura de mockRouter ficar igual à do shell vite.
 vi.mock("next/navigation", () => ({
   usePathname: () => routerState.pathname,
+  useSearchParams: () => routerState.searchParams,
   useRouter: () => ({
     push: routerState.navigate,
     replace: routerState.navigate,
@@ -37,6 +41,7 @@ vi.mock("next/navigation", () => ({
 export function mockRouter(opts: MockRouterOptions = {}) {
   routerState.navigate = opts.navigate ?? vi.fn()
   routerState.pathname = opts.pathname ?? "/"
+  routerState.searchParams = new URLSearchParams(opts.searchParams)
   routerState.outlet = opts.outlet ?? null
   return routerState
 }

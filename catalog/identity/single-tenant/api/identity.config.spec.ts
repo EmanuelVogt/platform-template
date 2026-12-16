@@ -18,6 +18,30 @@ describe("parseIdentityConfig", () => {
     expect(c.ARGON_PARALLELISM).toBe(1)
   })
 
+  it("sem COOKIE_PREFIX, mantém os nomes de cookie de sempre", () => {
+    const c = parseIdentityConfig(BASE)
+    expect(c.COOKIE_NAME).toBe("__Host-app_session")
+    expect(c.DEVICE_COOKIE_NAME).toBe("__Host-app_device")
+    expect(c.CSRF_COOKIE_NAME).toBe("app_csrf")
+  })
+
+  it("COOKIE_PREFIX deriva os três nomes; nome explícito vence", () => {
+    const c = parseIdentityConfig({
+      ...BASE,
+      COOKIE_PREFIX: "acme-shop",
+      CSRF_COOKIE_NAME: "custom_csrf",
+    })
+    expect(c.COOKIE_NAME).toBe("__Host-acme-shop_session")
+    expect(c.DEVICE_COOKIE_NAME).toBe("__Host-acme-shop_device")
+    expect(c.CSRF_COOKIE_NAME).toBe("custom_csrf")
+  })
+
+  it("rejeita COOKIE_PREFIX fora de kebab-case", () => {
+    expect(() =>
+      parseIdentityConfig({ ...BASE, COOKIE_PREFIX: "Acme Shop" })
+    ).toThrow(/COOKIE_PREFIX/)
+  })
+
   it("rejeita ARGON_MEMORY_KIB abaixo do floor OWASP (19456)", () => {
     expect(() =>
       parseIdentityConfig({ ...BASE, ARGON_MEMORY_KIB: "4096" })

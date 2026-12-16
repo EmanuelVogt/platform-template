@@ -32,9 +32,18 @@ export const metadata = {
   icons: { icon: "/favicon.ico" },
 }
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+// `lang` é o seam de locale por rota: um produto com `app/[locale]/layout.tsx`
+// repassa `(await params).locale` aqui em vez de bifurcar este layout. Sem a
+// prop, vale `NEXT_PUBLIC_LOCALE` (comportamento de hoje).
+export default function RootLayout({
+  children,
+  lang,
+}: {
+  children: ReactNode
+  lang?: string
+}) {
   return (
-    <html lang={resolveLocale()}>
+    <html lang={lang ?? resolveLocale()}>
       <body>
         {/* URL da API vem do runtime (env.js escrito no start do container). */}
         <Script src="/env.js" strategy="beforeInteractive" />

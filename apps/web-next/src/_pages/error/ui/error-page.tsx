@@ -1,6 +1,7 @@
 import { usePathname } from "next/navigation"
 import { useEffect } from "react"
 
+import { useErrorCopy } from "@/shared/config/error-copy"
 import { forgetLastLocation } from "@/shared/lib/last-location"
 
 type Props = {
@@ -10,6 +11,7 @@ type Props = {
 
 export default function ErrorPage({ reset }: Props) {
   const pathname = usePathname()
+  const copy = useErrorCopy()
 
   useEffect(() => {
     forgetLastLocation(pathname)
@@ -17,10 +19,10 @@ export default function ErrorPage({ reset }: Props) {
 
   return (
     <main>
-      <h1>Algo deu errado</h1>
-      <p>Não foi possível carregar esta página. Tente novamente.</p>
+      <h1>{copy.title}</h1>
+      <p>{copy.body}</p>
       <button type="button" onClick={reset}>
-        Tentar novamente
+        {copy.retry}
       </button>
     </main>
   )

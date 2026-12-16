@@ -64,6 +64,16 @@ const BRANCH_NON_CREATING = new Set([
   "--edit-description",
 ])
 
+// `git branch` flags that create a branch from an existing one (`-m` renames: the new name is a branch)
+const BRANCH_CREATING_FLAGS = new Set([
+  "-c",
+  "-C",
+  "--copy",
+  "-m",
+  "-M",
+  "--move",
+])
+
 const currentBranch = (dir) => {
   for (let current = path.resolve(dir); ; current = path.dirname(current)) {
     try {
@@ -75,25 +85,30 @@ const currentBranch = (dir) => {
   }
 }
 
-// `checkout|switch <ref>` without `--` or a flag, where <ref> resolves to a commit: HEAD moves (a path does not)
+// flags that turn `checkout|switch <ref>` into a path restore, not a HEAD move
+const PATH_RESTORE = new Set(["-p", "--patch", "--ours", "--theirs"])
+
+// `checkout|switch <ref>` where <ref> resolves to a commit (or to a remote-tracking branch that
+// DWIM would turn into a new local one): HEAD moves. Flags that take no value (`-f`, `-q`,
+// `--detach`, ...) do not hide it; `--` or a path-restore flag means files, not HEAD.
 const movesHead = (rest, target) => {
-  if (rest.includes("--") || rest.some((t) => t.startsWith("-") && t !== "-"))
-    return false
-  const [ref] = rest
+  if (rest.includes("--") || rest.some((t) => PATH_RESTORE.has(t))) return false
+  const [ref] = rest.filter((t) => !t.startsWith("-") || t === "-")
   if (!ref || ref === ".") return false
   if (ref === currentBranch(target)) return false
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: target, stdio: "pipe" }).toString()
   try {
-    execFileSync(
-      "git",
-      ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`],
-      {
-        cwd: target,
-        stdio: "ignore",
-      }
-    )
+    git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`)
     return true
   } catch {
-    return false
+    try {
+      return git("for-each-ref", "--format=%(refname)", "refs/remotes/")
+        .split("\n")
+        .some((name) => name.replace(/^refs\/remotes\/[^/]+\//, "") === ref)
+    } catch {
+      return false
+    }
   }
 }
 
@@ -115,7 +130,12 @@ const createsBranch = (tokens, gitIdx, cwd) => {
   let creates = false
   if (sub === "checkout") {
     creates = rest.some(
-      (t) => t === "-b" || t === "-B" || t === "--orphan" || /^-[bB]./.test(t)
+      (t) =>
+        t === "--orphan" ||
+        t === "-t" ||
+        t === "--track" ||
+        t.startsWith("--track=") ||
+        /^-[a-zA-Z]*[bB]/.test(t)
     )
     creates ||= movesHead(
       rest,
@@ -124,21 +144,26 @@ const createsBranch = (tokens, gitIdx, cwd) => {
   } else if (sub === "switch") {
     creates = rest.some(
       (t) =>
-        t === "-c" ||
-        t === "-C" ||
         t === "--create" ||
         t === "--force-create" ||
         t === "--orphan" ||
-        /^-[cC]./.test(t)
+        t === "-t" ||
+        t === "--track" ||
+        t.startsWith("--track=") ||
+        t.startsWith("--create=") ||
+        t.startsWith("--force-create=") ||
+        /^-[a-zA-Z]*[cC]/.test(t)
     )
     creates ||= movesHead(
       rest,
       dirOverride ? path.resolve(cwd, dirOverride) : cwd
     )
+  } else if (sub === "stash") {
+    creates = rest[0] === "branch"
   } else if (sub === "branch") {
-    const hasNonCreating = rest.some((t) =>
-      BRANCH_NON_CREATING.has(t.split("=")[0])
-    )
+    const hasNonCreating =
+      !rest.some((t) => BRANCH_CREATING_FLAGS.has(t)) &&
+      rest.some((t) => BRANCH_NON_CREATING.has(t.split("=")[0]))
     const hasPositional = rest.some((t) => !t.startsWith("-"))
     creates = !hasNonCreating && hasPositional
   }

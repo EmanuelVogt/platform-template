@@ -36,6 +36,20 @@ test("creating a branch in the main checkout is blocked", () => {
     "git switch -c x",
     "git branch x",
     `cd ${root} && git checkout -B x`,
+    "git checkout -fb x",
+    "git checkout --track origin/x",
+    "git checkout -t origin/x",
+    "git checkout --orphan x",
+    "git switch --create x",
+    "git switch --force-create x",
+    "git switch --create=x",
+    "git switch -fc x",
+    "git switch -t origin/x",
+    "git switch --track origin/x",
+    "git stash branch x",
+    "git branch -m old x",
+    "git branch --copy old x",
+    "git -C . checkout -b x",
   ])
     assert.equal(run(command), 2, command)
 })
@@ -45,6 +59,11 @@ test("moving HEAD with checkout/switch <ref> in the main checkout is blocked", (
     "git checkout feat/w",
     "git switch feat/w",
     "git status && git checkout v1.0.0",
+    "git checkout --detach feat/w",
+    "git switch --detach v1.0.0",
+    "git switch -d feat/w",
+    "git checkout -f feat/w",
+    "git checkout -q feat/w",
   ])
     assert.equal(run(command), 2, command)
 })
@@ -58,6 +77,10 @@ test("restoring files, the current branch, flags and listings stay free", () => 
     "git checkout feat/w -- a.txt",
     "git branch --list",
     "git branch -d old",
+    "git stash list",
+    "git stash pop",
+    "git checkout -p feat/w",
+    "git checkout --ours a.txt",
     'echo "git checkout -b x"',
     "git log --oneline",
   ])

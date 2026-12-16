@@ -1,7 +1,15 @@
 import { z } from "zod"
 
 /** Compartilhado com as entradas que declaram a mesma variável no config delas. */
-export const webOriginSchema = z.url()
+export const webOriginSchema = z
+  .url({ protocol: /^https?$/ })
+  // Só origin (esquema://host[:porta]): o CORS compara a string exata e o CSRF
+  // guard compara com o header Origin; barra final ou path derrubariam ambos em
+  // silêncio.
+  .refine((value) => new URL(value).origin === value, {
+    message:
+      "WEB_ORIGIN deve ser uma origin http(s) sem barra final nem path (ex.: https://app.example.com)",
+  })
 
 /** Compartilhado com módulos que precisam do mesmo enum (ex.: notification.config.ts). */
 export const nodeEnvSchema = z.enum([

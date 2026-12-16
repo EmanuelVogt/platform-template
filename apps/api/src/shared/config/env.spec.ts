@@ -124,6 +124,22 @@ describe("parseEnv", () => {
     expect(() => parseEnv(semOrigin)).toThrow(/WEB_ORIGIN/)
   })
 
+  it.each([
+    "https://app.example.com/",
+    "https://app.example.com/app",
+    "ftp://app.example.com",
+    "app.example.com",
+  ])("rejeita WEB_ORIGIN que não é uma origin: %s", (origin) => {
+    expect(() => parseEnv({ ...BASE, WEB_ORIGIN: origin })).toThrow()
+  })
+
+  it.each(["https://app.example.com", "http://app.example.com:8080"])(
+    "aceita WEB_ORIGIN que é uma origin: %s",
+    (origin) => {
+      expect(parseEnv({ ...BASE, WEB_ORIGIN: origin }).WEB_ORIGIN).toBe(origin)
+    }
+  )
+
   it("aceita a ausência de REDIS_URL, inclusive em produção", () => {
     const { REDIS_URL: _omit, ...semRedis } = BASE
     expect(parseEnv(semRedis)).not.toHaveProperty("REDIS_URL")

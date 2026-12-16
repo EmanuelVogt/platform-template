@@ -11,21 +11,31 @@ import {
   describeCaller,
   NestedAcquisitionError,
 } from "../errors/nested-acquisition.error"
+import {
+  TransactionClosedError,
+  TransactionOptionsConflictError,
+  TransactionRollbackOnlyError,
+} from "../errors/transaction-scope.errors"
 import { type AppLogger, LoggerFactory } from "../logging/logger.factory"
 
 import {
   currentTxScope,
   hasActiveTransaction,
+  newTxScope,
   runInTxScope,
   type OnCommitCallback,
+  type TxIsolation,
   type TxScope,
 } from "./transaction-context"
 
-export type IsolationLevel =
-  | "read uncommitted"
-  | "read committed"
-  | "repeatable read"
-  | "serializable"
+export type IsolationLevel = TxIsolation
+
+const ISOLATION_RANK: Record<IsolationLevel, number> = {
+  "read uncommitted": 0,
+  "read committed": 1,
+  "repeatable read": 2,
+  serializable: 3,
+}
 
 export type TxOptions = {
   isolation?: IsolationLevel
@@ -45,6 +55,24 @@ export function getActiveTransactionManager(): TransactionManager | null {
 
 function setActiveManager(manager: TransactionManager | null): void {
   activeManager = manager
+}
+
+function assertNotStricter(existing: TxScope, opts: TxOptions): void {
+  if (
+    opts.isolation !== undefined &&
+    ISOLATION_RANK[opts.isolation] > ISOLATION_RANK[existing.isolation]
+  ) {
+    throw new TransactionOptionsConflictError(
+      `isolation "${opts.isolation}"`,
+      `"${existing.isolation}"`
+    )
+  }
+  if (opts.readOnly === true && !existing.readOnly) {
+    throw new TransactionOptionsConflictError(
+      "readOnly",
+      "de leitura e escrita"
+    )
+  }
 }
 
 @Injectable()
@@ -73,7 +101,10 @@ export class TransactionManager implements OnModuleInit {
   }
 
   getExecutor(): DrizzleExecutor {
-    return currentTxScope()?.executor ?? this.db
+    const scope = currentTxScope()
+    if (!scope) return this.db
+    if (scope.closed) throw new TransactionClosedError()
+    return scope.executor
   }
 
   /**
@@ -100,45 +131,91 @@ export class TransactionManager implements OnModuleInit {
     if (!scope) {
       throw new Error("onCommit exige uma transação aberta")
     }
+    if (scope.closed) throw new TransactionClosedError()
     scope.onCommit.push(cb)
   }
 
   async run<T>(fn: () => Promise<T>, opts: TxOptions = {}): Promise<T> {
     const existing = currentTxScope()
+    if (existing?.closed) throw new TransactionClosedError()
+    if (existing) assertNotStricter(existing, opts)
+
     if (existing && opts.propagation !== "requires_new") {
-      return fn()
-    }
-
-    const scope: TxScope = {
-      executor: existing?.executor ?? this.db,
-      onCommit: [],
-    }
-    const runInScope = (tx: DrizzleExecutor): Promise<T> => {
-      scope.executor = tx
-      return runInTxScope(scope, fn)
-    }
-
-    if (existing) {
-      // requires_new aninhado: SAVEPOINT na conexão da tx externa (sem config).
-      const nested = await existing.executor.transaction((tx) => runInScope(tx))
-      // O savepoint ainda morre se a tx externa der rollback — defere os
-      // onCommit ao COMMIT real do escopo pai em vez de disparar aqui.
-      existing.onCommit.push(...scope.onCommit)
-      return nested
-    }
-
-    const result = await this.db.transaction(
-      async (tx) => {
-        await this.applyAuditContext(tx)
-        return runInScope(tx)
-      },
-      {
-        isolationLevel: opts.isolation ?? "read committed",
-        accessMode: opts.readOnly ? "read only" : "read write",
+      try {
+        return await fn()
+      } catch (err) {
+        // O chamador pode engolir o erro; sem a marca a tx externa commitaria
+        // a escrita parcial do join (ou o servidor responderia ROLLBACK ao
+        // COMMIT de uma tx abortada e o onCommit dispararia mesmo assim).
+        existing.rollbackOnly = true
+        throw err
       }
-    )
+    }
+
+    if (existing) return this.runSavepoint(existing, fn)
+
+    const scope = newTxScope(this.db, {
+      isolation: opts.isolation,
+      readOnly: opts.readOnly,
+    })
+    let result: T
+    try {
+      result = await this.db.transaction(
+        async (tx) => {
+          await this.applyAuditContext(tx)
+          scope.executor = tx
+          const value = await runInTxScope(scope, fn)
+          if (scope.rollbackOnly) throw new TransactionRollbackOnlyError()
+          return value
+        },
+        {
+          isolationLevel: scope.isolation,
+          accessMode: scope.readOnly ? "read only" : "read write",
+        }
+      )
+    } finally {
+      scope.closed = true
+    }
     await this.runOnCommit(scope.onCommit)
     return result
+  }
+
+  /**
+   * `requires_new` aninhado: SAVEPOINT na conexão da tx externa. O drizzle
+   * nomeia o savepoint pela profundidade, então irmãos paralelos colidiriam em
+   * `sp1` (o rollback de um desfaria o do outro): serializa por escopo-pai.
+   */
+  private async runSavepoint<T>(
+    parent: TxScope,
+    fn: () => Promise<T>
+  ): Promise<T> {
+    const previous = parent.savepointTail
+    let release: () => void = () => undefined
+    parent.savepointTail = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await previous.catch(() => undefined)
+    try {
+      if (parent.closed) throw new TransactionClosedError()
+      const scope = newTxScope(parent.executor, parent)
+      let nested: T
+      try {
+        nested = await parent.executor.transaction(async (tx) => {
+          scope.executor = tx
+          const value = await runInTxScope(scope, fn)
+          if (scope.rollbackOnly) throw new TransactionRollbackOnlyError()
+          return value
+        })
+      } finally {
+        scope.closed = true
+      }
+      // O savepoint ainda morre se a tx externa der rollback — defere os
+      // onCommit ao COMMIT real do escopo pai em vez de disparar aqui.
+      parent.onCommit.push(...scope.onCommit)
+      return nested
+    } finally {
+      release()
+    }
   }
 
   /**

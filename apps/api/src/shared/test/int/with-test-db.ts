@@ -45,7 +45,11 @@ export function withTestDb(opts: { schemas: readonly string[] }): TestDbHandle {
     const pool = createTestPool()
     const db = createTestDb(pool)
     const logger = makeTestLogger().loggerFactory
-    opened = { pool, db, txm: new TransactionManager(db, logger), logger }
+    const txm = new TransactionManager(db, logger)
+    // Sem o registro, @Transactional vira no-op (NODE_ENV=test) e a suíte passa
+    // enquanto a produção faz rollback: o int tier precisa do mesmo caminho.
+    txm.onModuleInit()
+    opened = { pool, db, txm, logger }
   })
 
   beforeEach(async () => {

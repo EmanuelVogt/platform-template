@@ -4,9 +4,39 @@ import type { DrizzleExecutor } from "../../infra/database/drizzle.provider"
 
 export type OnCommitCallback = () => Promise<void> | void
 
+export type TxIsolation =
+  | "read uncommitted"
+  | "read committed"
+  | "repeatable read"
+  | "serializable"
+
 export type TxScope = {
   executor: DrizzleExecutor
   onCommit: OnCommitCallback[]
+  /** Nível da tx física; um join não consegue endurecê-lo. */
+  isolation: TxIsolation
+  readOnly: boolean
+  /** Um join falhou: o commit é proibido mesmo que o chamador engula o erro. */
+  rollbackOnly: boolean
+  /** Tx/savepoint terminou: o executor do escopo já não é utilizável. */
+  closed: boolean
+  /** Cauda da fila que serializa os savepoints `requires_new` do escopo. */
+  savepointTail: Promise<unknown>
+}
+
+export function newTxScope(
+  executor: DrizzleExecutor,
+  init: { isolation?: TxIsolation; readOnly?: boolean } = {}
+): TxScope {
+  return {
+    executor,
+    onCommit: [],
+    isolation: init.isolation ?? "read committed",
+    readOnly: init.readOnly ?? false,
+    rollbackOnly: false,
+    closed: false,
+    savepointTail: Promise.resolve(),
+  }
 }
 
 // Singleton de módulo, não campo de instância do TransactionManager: o pool é
@@ -24,5 +54,6 @@ export function runInTxScope<T>(scope: TxScope, fn: () => T): T {
 }
 
 export function hasActiveTransaction(): boolean {
-  return storage.getStore() !== undefined
+  const scope = storage.getStore()
+  return scope !== undefined && !scope.closed
 }

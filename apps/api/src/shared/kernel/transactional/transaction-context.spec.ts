@@ -6,6 +6,7 @@ import { NestedAcquisitionError } from "../errors/nested-acquisition.error"
 import {
   currentTxScope,
   hasActiveTransaction,
+  newTxScope,
   runInTxScope,
   type TxScope,
 } from "./transaction-context"
@@ -17,7 +18,7 @@ import type {
 } from "../../infra/database/drizzle.provider"
 
 function makeScope(): TxScope {
-  return { executor: {} as unknown as DrizzleExecutor, onCommit: [] }
+  return newTxScope({} as unknown as DrizzleExecutor)
 }
 
 describe("transaction-context (ALS da transação)", () => {

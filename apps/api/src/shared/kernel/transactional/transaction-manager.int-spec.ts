@@ -6,12 +6,19 @@ import { withTestDb } from "../../test/int/with-test-db"
 import { fakeRequestContext } from "../../test/unit/request-context"
 import { RequestContext } from "../context/request-context"
 import { NestedAcquisitionError } from "../errors/nested-acquisition.error"
+import {
+  NonTransactionalInTransactionError,
+  TransactionClosedError,
+  TransactionOptionsConflictError,
+  TransactionRollbackOnlyError,
+} from "../errors/transaction-scope.errors"
 import { processedEvents } from "../outbox/processed-events.table"
 
 import {
   getActiveTransactionManager,
   TransactionManager,
 } from "./transaction-manager"
+import { NonTransactional, Transactional } from "./transactional.decorator"
 
 describe("TransactionManager (integração)", () => {
   const suite = withTestDb({ schemas: ["_kernel"] })
@@ -245,6 +252,219 @@ describe("TransactionManager (integração)", () => {
       actor_user_id: "user-42",
       correlation_id: "corr-audit",
       origin: "job",
+    })
+  })
+
+  it("withTestDb registra o manager: @Transactional abre tx de verdade", async () => {
+    expect(getActiveTransactionManager()).toBe(suite.txm)
+    const insertRow = insert
+    class Svc {
+      @Transactional()
+      async write(): Promise<void> {
+        await insertRow("decorated")
+        throw new Error("falha depois da escrita")
+      }
+    }
+
+    await expect(new Svc().write()).rejects.toThrow("falha depois da escrita")
+    expect(await ids()).toEqual([])
+  })
+
+  describe("escopo encerrado", () => {
+    // Continuação solta: nasce dentro da tx e só roda depois do COMMIT.
+    async function straggler(
+      use: () => unknown
+    ): Promise<{ stale: Promise<unknown> }> {
+      let release: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let stale: Promise<unknown> = Promise.resolve()
+      await suite.txm.run(() => {
+        stale = gate.then(use)
+        return Promise.resolve()
+      })
+      release()
+      return { stale }
+    }
+
+    it("getExecutor lança numa continuação solta após o COMMIT", async () => {
+      const { stale } = await straggler(() => {
+        suite.txm.getExecutor()
+      })
+      await expect(stale).rejects.toThrow(TransactionClosedError)
+    })
+
+    it("run() num escopo encerrado lança em vez de entrar em tx morta", async () => {
+      const { stale } = await straggler(() =>
+        suite.txm.run(() => insert("tarde").then(() => undefined))
+      )
+      await expect(stale).rejects.toThrow(TransactionClosedError)
+      expect(await ids()).toEqual([])
+    })
+  })
+
+  describe("rollback-only", () => {
+    async function swallowedFailingJoin(): Promise<void> {
+      try {
+        await suite.txm.run(async () => {
+          await insert("inner")
+          throw new Error("join falha")
+        })
+      } catch {
+        // engolido de propósito
+      }
+    }
+
+    it("join que falha e é engolido pelo chamador derruba a tx e recusa o commit", async () => {
+      let ran = false
+      await expect(
+        suite.txm.run(async () => {
+          suite.txm.onCommit(() => {
+            ran = true
+          })
+          await insert("pai")
+          try {
+            await suite.txm.run(async () => {
+              await insert("filho")
+              throw new Error("filho falha")
+            })
+          } catch {
+            // engolido de propósito
+          }
+        })
+      ).rejects.toThrow(TransactionRollbackOnlyError)
+      expect(await ids()).toEqual([])
+      expect(ran).toBe(false)
+    })
+
+    it("violação de unicidade engolida num join não commita nem dispara onCommit", async () => {
+      let ran = false
+      await expect(
+        suite.txm.run(async () => {
+          suite.txm.onCommit(() => {
+            ran = true
+          })
+          await insert("dup")
+          try {
+            await suite.txm.run(async () => {
+              await insert("dup")
+            })
+          } catch {
+            // engolido de propósito: a tx do servidor já está abortada
+          }
+        })
+      ).rejects.toThrow()
+      expect(await ids()).toEqual([])
+      expect(ran).toBe(false)
+    })
+
+    it("join dentro de requires_new marca só o savepoint, não o pai", async () => {
+      await suite.txm.run(async () => {
+        await insert("outer")
+        await expect(
+          suite.txm.run(
+            async () => {
+              await swallowedFailingJoin()
+            },
+            { propagation: "requires_new" }
+          )
+        ).rejects.toThrow(TransactionRollbackOnlyError)
+      })
+      expect(await ids()).toEqual(["outer"])
+    })
+  })
+
+  describe("isolation e readOnly num join", () => {
+    it("join pedindo isolation mais forte lança", async () => {
+      await expect(
+        suite.txm.run(() =>
+          suite.txm.run(() => Promise.resolve(), { isolation: "serializable" })
+        )
+      ).rejects.toThrow(TransactionOptionsConflictError)
+    })
+
+    it("join pedindo readOnly numa tx de escrita lança", async () => {
+      await expect(
+        suite.txm.run(() =>
+          suite.txm.run(() => Promise.resolve(), { readOnly: true })
+        )
+      ).rejects.toThrow(TransactionOptionsConflictError)
+    })
+
+    it("join com opção igual ou mais fraca é aceito", async () => {
+      const weakerJoin = (): Promise<void> =>
+        suite.txm.run(() => insert("ok").then(() => undefined), {
+          isolation: "read committed",
+        })
+      await suite.txm.run(weakerJoin, { isolation: "serializable" })
+      expect(await ids()).toEqual(["ok"])
+    })
+
+    it("a tx raiz readOnly aplica de fato o modo (escrita falha)", async () => {
+      await expect(
+        suite.txm.run(() => insert("ro").then(() => undefined), {
+          readOnly: true,
+        })
+      ).rejects.toThrow()
+      expect(await ids()).toEqual([])
+    })
+
+    it("requires_new herda o modo e rejeita pedido mais forte", async () => {
+      await expect(
+        suite.txm.run(() =>
+          suite.txm.run(() => Promise.resolve(), {
+            propagation: "requires_new",
+            isolation: "repeatable read",
+          })
+        )
+      ).rejects.toThrow(TransactionOptionsConflictError)
+    })
+  })
+
+  it("requires_new irmãos em paralelo: rollback de um não desfaz o outro", async () => {
+    await suite.txm.run(async () => {
+      let bothStarted: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => {
+        bothStarted = resolve
+      })
+      const ok = suite.txm.run(
+        async () => {
+          await gate
+          await insert("irmao-ok")
+        },
+        { propagation: "requires_new" }
+      )
+      const bad = suite.txm.run(
+        async () => {
+          await insert("irmao-ruim")
+          throw new Error("irmão falha")
+        },
+        { propagation: "requires_new" }
+      )
+      bothStarted()
+      await expect(bad).rejects.toThrow("irmão falha")
+      await ok
+    })
+    expect(await ids()).toEqual(["irmao-ok"])
+  })
+
+  describe("@NonTransactional", () => {
+    class Io {
+      @NonTransactional("io externo")
+      async fetchRemote(): Promise<string> {
+        return Promise.resolve("remoto")
+      }
+    }
+
+    it("lança quando chamado dentro de uma transação", async () => {
+      await expect(suite.txm.run(() => new Io().fetchRemote())).rejects.toThrow(
+        NonTransactionalInTransactionError
+      )
+    })
+
+    it("roda normalmente fora de transação", async () => {
+      await expect(new Io().fetchRemote()).resolves.toBe("remoto")
     })
   })
 })

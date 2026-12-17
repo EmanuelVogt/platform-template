@@ -17,20 +17,62 @@ import {
   currentTxScope,
   hasActiveTransaction,
   runInTxScope,
+  type IsolationLevel,
   type OnCommitCallback,
   type TxScope,
 } from "./transaction-context"
 
-export type IsolationLevel =
-  | "read uncommitted"
-  | "read committed"
-  | "repeatable read"
-  | "serializable"
+export type { IsolationLevel } from "./transaction-context"
 
 export type TxOptions = {
   isolation?: IsolationLevel
   readOnly?: boolean
   propagation?: "required" | "requires_new"
+}
+
+const MAX_ATTEMPTS = 3
+
+const RETRYABLE_CODES = new Set(["40001", "40P01"])
+
+const ISOLATION_RANK: Record<IsolationLevel, number> = {
+  "read uncommitted": 0,
+  "read committed": 1,
+  "repeatable read": 2,
+  serializable: 3,
+}
+
+export class TransactionOptionConflictError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "TransactionOptionConflictError"
+  }
+}
+
+function assertSatisfiable(scope: TxScope, opts: TxOptions): void {
+  if (
+    opts.isolation !== undefined &&
+    ISOLATION_RANK[opts.isolation] > ISOLATION_RANK[scope.isolation]
+  ) {
+    throw new TransactionOptionConflictError(
+      `A transação ativa usa isolation ${scope.isolation} e não pode atender o pedido de ${opts.isolation}. Abra a raiz com a isolation desejada ou remova a opção do join.`
+    )
+  }
+  if (opts.readOnly !== undefined && opts.readOnly !== scope.readOnly) {
+    throw new TransactionOptionConflictError(
+      `A transação ativa é ${scope.readOnly ? "read only" : "read write"} e não pode atender o pedido de ${opts.readOnly ? "read only" : "read write"}. Alinhe a opção com a raiz ou remova-a do join.`
+    )
+  }
+}
+
+function isRetryableError(err: unknown): boolean {
+  let current: unknown = err
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (current === null || typeof current !== "object") return false
+    const code: unknown = (current as { code?: unknown }).code
+    if (typeof code === "string" && RETRYABLE_CODES.has(code)) return true
+    current = (current as { cause?: unknown }).cause
+  }
+  return false
 }
 
 let activeManager: TransactionManager | null = null
@@ -105,40 +147,66 @@ export class TransactionManager implements OnModuleInit {
 
   async run<T>(fn: () => Promise<T>, opts: TxOptions = {}): Promise<T> {
     const existing = currentTxScope()
-    if (existing && opts.propagation !== "requires_new") {
-      return fn()
-    }
-
-    const scope: TxScope = {
-      executor: existing?.executor ?? this.db,
-      onCommit: [],
-    }
-    const runInScope = (tx: DrizzleExecutor): Promise<T> => {
-      scope.executor = tx
-      return runInTxScope(scope, fn)
-    }
-
     if (existing) {
+      assertSatisfiable(existing, opts)
+      if (opts.propagation !== "requires_new") {
+        return fn()
+      }
       // requires_new aninhado: SAVEPOINT na conexão da tx externa (sem config).
-      const nested = await existing.executor.transaction((tx) => runInScope(tx))
+      const scope: TxScope = {
+        executor: existing.executor,
+        onCommit: [],
+        isolation: existing.isolation,
+        readOnly: existing.readOnly,
+      }
+      const nested = await existing.executor.transaction((tx) => {
+        scope.executor = tx
+        return runInTxScope(scope, fn)
+      })
       // O savepoint ainda morre se a tx externa der rollback — defere os
       // onCommit ao COMMIT real do escopo pai em vez de disparar aqui.
       existing.onCommit.push(...scope.onCommit)
       return nested
     }
 
-    const result = await this.db.transaction(
-      async (tx) => {
-        await this.applyAuditContext(tx)
-        return runInScope(tx)
-      },
-      {
-        isolationLevel: opts.isolation ?? "read committed",
-        accessMode: opts.readOnly ? "read only" : "read write",
+    return this.runRoot(fn, {
+      isolation: opts.isolation ?? "read committed",
+      readOnly: opts.readOnly === true,
+    })
+  }
+
+  private async runRoot<T>(
+    fn: () => Promise<T>,
+    config: { isolation: IsolationLevel; readOnly: boolean }
+  ): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      const scope: TxScope = {
+        executor: this.db,
+        onCommit: [],
+        isolation: config.isolation,
+        readOnly: config.readOnly,
       }
-    )
-    await this.runOnCommit(scope.onCommit)
-    return result
+      try {
+        const result = await this.db.transaction(
+          async (tx) => {
+            await this.applyAuditContext(tx)
+            scope.executor = tx
+            return runInTxScope(scope, fn)
+          },
+          {
+            isolationLevel: config.isolation,
+            accessMode: config.readOnly ? "read only" : "read write",
+          }
+        )
+        await this.runOnCommit(scope.onCommit)
+        return result
+      } catch (err) {
+        if (!isRetryableError(err) || attempt >= MAX_ATTEMPTS) {
+          throw err
+        }
+        this.log.warn("transaction.retry", { attempt, err })
+      }
+    }
   }
 
   /**

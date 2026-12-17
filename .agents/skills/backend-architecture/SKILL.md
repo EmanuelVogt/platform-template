@@ -103,7 +103,8 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   and sets causation; job context carries the persisted actor id) — otherwise `ctx.get()` throws and logs and audit
   trail lose correlation and actor; only an integration spec with real use cases catches it.
 - **Transactions.** `TransactionManager` keeps the executor in ALS; `@Transactional` opens or joins, `requires_new`
-  opens a savepoint. `READ COMMITTED` by default; `REPEATABLE READ` for conditional read-then-write without a
+  opens a savepoint. A join or savepoint asking for a stricter isolation or a different `readOnly` throws
+  `TransactionOptionConflictError`; the root retries SQLSTATE `40001` and `40P01` up to 3 attempts. `READ COMMITTED` by default; `REPEATABLE READ` for conditional read-then-write without a
   pessimistic lock; `SERIALIZABLE` rarely. `onCommit` is for cache, metric or webhook — never a domain event.
   `outsideTransaction()` alone reaches the root executor and throws inside a transaction: a record that must survive
   rollback is written outside, a success record inside. The manager stamps actor, correlation and origin on the

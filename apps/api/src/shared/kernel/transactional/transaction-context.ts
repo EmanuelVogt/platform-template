@@ -4,9 +4,17 @@ import type { DrizzleExecutor } from "../../infra/database/drizzle.provider"
 
 export type OnCommitCallback = () => Promise<void> | void
 
+export type IsolationLevel =
+  | "read uncommitted"
+  | "read committed"
+  | "repeatable read"
+  | "serializable"
+
 export type TxScope = {
   executor: DrizzleExecutor
   onCommit: OnCommitCallback[]
+  isolation: IsolationLevel
+  readOnly: boolean
 }
 
 // Singleton de módulo, não campo de instância do TransactionManager: o pool é

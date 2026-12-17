@@ -110,7 +110,8 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   rollback-only: the root refuses to commit and skips `onCommit` even if the caller swallowed the error. A join (or
   savepoint) asking for a stricter `isolation`, or `readOnly` inside a read-write transaction, throws — options only
   apply when the physical transaction opens. A scope that already finished throws on `getExecutor`/`run`/`onCommit`
-  (a stray promise outliving the transaction). `READ COMMITTED` by default; `REPEATABLE READ` for conditional read-then-write without a
+  (a stray promise outliving the transaction). The root retries SQLSTATE `40001` and `40P01` up to 3 attempts, with a fresh
+  scope per attempt. `READ COMMITTED` by default; `REPEATABLE READ` for conditional read-then-write without a
   pessimistic lock; `SERIALIZABLE` rarely. `onCommit` is for cache, metric or webhook — never a domain event.
   `outsideTransaction()` alone reaches the root executor and throws inside a transaction: a record that must survive
   rollback is written outside, a success record inside. The manager stamps actor, correlation and origin on the

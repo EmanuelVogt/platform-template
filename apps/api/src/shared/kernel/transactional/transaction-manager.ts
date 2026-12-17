@@ -43,6 +43,10 @@ export type TxOptions = {
   propagation?: "required" | "requires_new"
 }
 
+const MAX_ATTEMPTS = 3
+
+const RETRYABLE_CODES = new Set(["40001", "40P01"])
+
 let activeManager: TransactionManager | null = null
 
 /**
@@ -67,12 +71,23 @@ function assertNotStricter(existing: TxScope, opts: TxOptions): void {
       `"${existing.isolation}"`
     )
   }
-  if (opts.readOnly === true && !existing.readOnly) {
+  if (opts.readOnly !== undefined && opts.readOnly !== existing.readOnly) {
     throw new TransactionOptionsConflictError(
-      "readOnly",
-      "de leitura e escrita"
+      opts.readOnly ? "readOnly" : "readOnly: false",
+      existing.readOnly ? "de leitura" : "de leitura e escrita"
     )
   }
+}
+
+function isRetryableError(err: unknown): boolean {
+  let current: unknown = err
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (current === null || typeof current !== "object") return false
+    const code: unknown = (current as { code?: unknown }).code
+    if (typeof code === "string" && RETRYABLE_CODES.has(code)) return true
+    current = (current as { cause?: unknown }).cause
+  }
+  return false
 }
 
 @Injectable()
@@ -154,30 +169,45 @@ export class TransactionManager implements OnModuleInit {
 
     if (existing) return this.runSavepoint(existing, fn)
 
-    const scope = newTxScope(this.db, {
-      isolation: opts.isolation,
-      readOnly: opts.readOnly,
+    return this.runRoot(fn, {
+      isolation: opts.isolation ?? "read committed",
+      readOnly: opts.readOnly === true,
     })
-    let result: T
-    try {
-      result = await this.db.transaction(
-        async (tx) => {
-          await this.applyAuditContext(tx)
-          scope.executor = tx
-          const value = await runInTxScope(scope, fn)
-          if (scope.rollbackOnly) throw new TransactionRollbackOnlyError()
-          return value
-        },
-        {
-          isolationLevel: scope.isolation,
-          accessMode: scope.readOnly ? "read only" : "read write",
+  }
+
+  private async runRoot<T>(
+    fn: () => Promise<T>,
+    config: { isolation: IsolationLevel; readOnly: boolean }
+  ): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      const scope = newTxScope(this.db, config)
+      let result: T
+      try {
+        result = await this.db.transaction(
+          async (tx) => {
+            await this.applyAuditContext(tx)
+            scope.executor = tx
+            const value = await runInTxScope(scope, fn)
+            if (scope.rollbackOnly) throw new TransactionRollbackOnlyError()
+            return value
+          },
+          {
+            isolationLevel: scope.isolation,
+            accessMode: scope.readOnly ? "read only" : "read write",
+          }
+        )
+      } catch (err) {
+        if (!isRetryableError(err) || attempt >= MAX_ATTEMPTS) {
+          throw err
         }
-      )
-    } finally {
-      scope.closed = true
+        this.log.warn("transaction.retry", { attempt, err })
+        continue
+      } finally {
+        scope.closed = true
+      }
+      await this.runOnCommit(scope.onCommit)
+      return result
     }
-    await this.runOnCommit(scope.onCommit)
-    return result
   }
 
   /**

@@ -19,6 +19,7 @@ export const hasProposals =
 // No proposals: nothing is included and the run passes.
 export default defineConfig({
   plugins: [react(), proposalDeps(__dirname)],
+  envDir: false,
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

@@ -80,6 +80,7 @@ consumed outside its slice only when the contract is not obvious from the signat
   operation parameters. `Idempotency-Key` is the caller's: a route that needs dedup exposes the
   header in the contract, the feature wrapper generates one value per manual attempt and reuses
   it on transport retries; only routes with a body are idempotent; the front never reads it.
+- A global mutation error surface (toast) is registered with `registerMutationErrorHandler` (`query-client.ts`), never by editing the `QueryClient`; a screen that renders the failure inline opts out with `useMutation({ meta: { inlineError: true } })`.
 - State: API data in TanStack Query through the entity; local visual state in
   `useState`/`useReducer`; shared client state (theme, sidebar) in Zustand under
   `shared/store/`; a form being edited in React Hook Form; derived data in `select`; filters,

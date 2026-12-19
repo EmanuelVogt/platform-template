@@ -313,15 +313,20 @@ export function checkAgainstBase(
 /**
  * Base inalcançável: localmente é aviso (dev sem `git fetch`); na CI é falha —
  * o passo verde sem ter comparado nada é o pior resultado (shallow clone).
+ * Repositório sem remote `origin` (filho recém-gerado pelo `catalog:check`)
+ * não tem base nenhuma para comparar: só avisa, mesmo na CI.
  */
 export function reportMissingBase(
   baseRef: string,
   env: Readonly<Record<string, string | undefined>>,
   problems: string[],
-  warnings: string[]
+  warnings: string[],
+  originConfigured = true
 ): void {
   const message = `${baseRef} não encontrado — a checagem contra a base não rodou`
-  if (env.CI === "true") {
+  if (!originConfigured) {
+    warnings.push(`${message} (repositório sem remote origin)`)
+  } else if (env.CI === "true") {
     problems.push(
       `${message}. Busque o histórico completo (actions/checkout com fetch-depth: 0).`
     )
@@ -340,7 +345,13 @@ function main(): void {
 
   const base = readBaseEntries()
   if (base === null) {
-    reportMissingBase(BASE_REF, process.env, problems, warnings)
+    reportMissingBase(
+      BASE_REF,
+      process.env,
+      problems,
+      warnings,
+      runGit(["remote", "get-url", "origin"]) !== null
+    )
   } else {
     checkAgainstBase(entries, base, problems, warnings)
     checkTagRanges(

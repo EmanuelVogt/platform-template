@@ -335,4 +335,14 @@ describe("reportMissingBase", () => {
     expect(problems).toEqual([])
     expect(warnings).toHaveLength(1)
   })
+
+  it("sem remote origin só avisa, mesmo na CI — não há base a comparar", () => {
+    const problems: string[] = []
+    const warnings: string[] = []
+    reportMissingBase("origin/main", { CI: "true" }, problems, warnings, false)
+    expect(problems).toEqual([])
+    expect(warnings).toEqual([
+      "origin/main não encontrado — a checagem contra a base não rodou (repositório sem remote origin)",
+    ])
+  })
 })

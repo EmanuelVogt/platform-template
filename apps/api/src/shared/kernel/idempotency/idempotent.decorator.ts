@@ -32,3 +32,18 @@ export function Idempotent(opts: IdempotentOptions): MethodDecorator {
     })
   )
 }
+
+export const NOT_IDEMPOTENT_METADATA = "kernel:not-idempotent"
+
+/**
+ * Decisão explícita de que a rota mutável NÃO usa o store de idempotência.
+ * Só metadata (nenhum efeito em runtime); o motivo é obrigatório e lido pelo
+ * `idempotency-coverage.spec.ts`, que exige `@Idempotent` ou `@NotIdempotent`
+ * em toda rota POST/PUT/PATCH/DELETE. Os dois na mesma rota é erro.
+ */
+export function NotIdempotent(reason: string): MethodDecorator {
+  if (reason.trim() === "") {
+    throw new Error("@NotIdempotent exige um motivo não vazio")
+  }
+  return SetMetadata(NOT_IDEMPOTENT_METADATA, reason)
+}

@@ -17,6 +17,7 @@ import {
 } from "@nestjs/swagger"
 
 import { Public } from "../../../../../shared/kernel/access/decorators"
+import { NotIdempotent } from "../../../../../shared/kernel/idempotency/idempotent.decorator"
 import { RateLimit } from "../../../../../shared/kernel/rate-limit/rate-limit.decorator"
 import { UploadAccessLinkAvatarUseCase } from "../../../application/use-cases/upload-access-link-avatar/upload-access-link-avatar.use-case"
 import {
@@ -51,6 +52,9 @@ export class UploadAccessLinkAvatarController {
   @ApiCreatedResponse({ type: AccessLinkAvatarUploadResponseDto })
   @Public()
   @Post("access-link/avatar")
+  @NotIdempotent(
+    "sobrescreve o avatar do convite; corpo multipart lido em stream, que o interceptor não consegue hashear"
+  )
   @RateLimit({ limit: 5, windowSeconds: 60 })
   @HttpCode(HttpStatus.CREATED)
   // Teto no multer: rota pré-auth não pode bufferizar body sem limite (DoS de

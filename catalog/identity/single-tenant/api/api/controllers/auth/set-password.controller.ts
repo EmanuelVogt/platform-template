@@ -11,6 +11,7 @@ import {
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger"
 
 import { Public } from "../../../../../shared/kernel/access/decorators"
+import { NotIdempotent } from "../../../../../shared/kernel/idempotency/idempotent.decorator"
 import { RateLimit } from "../../../../../shared/kernel/rate-limit/rate-limit.decorator"
 import { SetPasswordUseCase } from "../../../application/use-cases/set-password/set-password.use-case"
 import { CSRF } from "../../../domain/ports/csrf"
@@ -45,6 +46,9 @@ export class SetPasswordController {
   @ApiOperation({ operationId: "setPassword" })
   @Public()
   @Post("set-password")
+  @NotIdempotent(
+    "token de uso único e Set-Cookie que o replay do store não reenvia"
+  )
   @RateLimit({ limit: 10, windowSeconds: 60 })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: CurrentUserResponseDto })

@@ -11,6 +11,7 @@ import {
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger"
 
 import { Public } from "../../../../../shared/kernel/access/decorators"
+import { NotIdempotent } from "../../../../../shared/kernel/idempotency/idempotent.decorator"
 import { RateLimit } from "../../../../../shared/kernel/rate-limit/rate-limit.decorator"
 import { LoginUseCase } from "../../../application/use-cases/login/login.use-case"
 import { CSRF } from "../../../domain/ports/csrf"
@@ -43,6 +44,9 @@ export class LoginController {
   @ApiOperation({ operationId: "login" })
   @Public()
   @Post("login")
+  @NotIdempotent(
+    "abre sessão e entrega Set-Cookie, que o replay do store não reenvia; throttle de login guarda tentativas repetidas"
+  )
   @RateLimit({ limit: 30, windowSeconds: 60 })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: CurrentUserResponseDto })

@@ -18,6 +18,7 @@ import {
 
 import { SelfService } from "../../../../shared/kernel/access/decorators"
 import { RequestContext } from "../../../../shared/kernel/context/request-context"
+import { NotIdempotent } from "../../../../shared/kernel/idempotency/idempotent.decorator"
 import { RateLimit } from "../../../../shared/kernel/rate-limit/rate-limit.decorator"
 import { UploadAttachmentsBatchUseCase } from "../../application/use-cases/upload-attachments-batch/upload-attachments-batch.use-case"
 import {
@@ -80,6 +81,9 @@ export class UploadAttachmentsController {
   @SelfService()
   @RateLimit({ limit: 20, windowSeconds: 60 })
   @Post()
+  @NotIdempotent(
+    "corpo multipart lido em stream pelo handler, que o interceptor não consegue hashear; envio pendente é limitado por cota e purgado"
+  )
   @HttpCode(HttpStatus.CREATED)
   async handle(
     @Query() query: UploadAttachmentsQueryDto,

@@ -11,6 +11,7 @@ import {
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger"
 
 import { Public } from "../../../../../shared/kernel/access/decorators"
+import { NotIdempotent } from "../../../../../shared/kernel/idempotency/idempotent.decorator"
 import { RateLimit } from "../../../../../shared/kernel/rate-limit/rate-limit.decorator"
 import { ConfirmEmailChangeUseCase } from "../../../application/use-cases/confirm-email-change/confirm-email-change.use-case"
 import { CSRF } from "../../../domain/ports/csrf"
@@ -44,6 +45,9 @@ export class ConfirmEmailChangeController {
   @ApiOperation({ operationId: "confirmEmailChange" })
   @Public()
   @Post("confirm-email-change")
+  @NotIdempotent(
+    "token de troca de e-mail de uso único: a repetição é recusada pelo próprio token"
+  )
   @RateLimit({ limit: 10, windowSeconds: 60 })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: CurrentUserResponseDto })

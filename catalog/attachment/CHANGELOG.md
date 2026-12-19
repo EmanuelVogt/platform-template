@@ -10,6 +10,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 - `head()` maps only a 404 to "not found"; 403 is rethrown and 5xx becomes `StorageUnavailableError` (503) instead of reading as a missing object.
 - The download e2e binds its own listener to `127.0.0.1` instead of the wildcard, so the address it probes is the one it bound. Test-only, no runtime change.
 
+### Changed
+
+- The upload route declares `@NotIdempotent(reason)` (multipart body streamed by the handler), as the kernel `idempotency-coverage` spec now requires. No runtime change. Requires a kernel from template v8.0.0 (the `NotIdempotent` decorator); there is no `kernelRange` field since v5.0.0, so the requirement lives here.
+
 ## [4.0.0]
 
 ### Breaking

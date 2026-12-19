@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, HttpStatus, Post } from "@nestjs/common"
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger"
 
 import { RequirePermission } from "../../../../../shared/kernel/access/decorators"
+import { NotIdempotent } from "../../../../../shared/kernel/idempotency/idempotent.decorator"
 import { RateLimit } from "../../../../../shared/kernel/rate-limit/rate-limit.decorator"
 import { PurgeUsersUseCase } from "../../../application/use-cases/purge-users/purge-users.use-case"
 import {
@@ -19,6 +20,7 @@ export class PurgeUsersController {
   @ApiOperation({ operationId: "purgeUsers" })
   @RequirePermission("admin.users.trash.purge")
   @Post("purge")
+  @NotIdempotent("purga definitiva: repetir não encontra mais os usuários")
   @RateLimit({ limit: 20, windowSeconds: 60 })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: PurgeUsersResponseDto })

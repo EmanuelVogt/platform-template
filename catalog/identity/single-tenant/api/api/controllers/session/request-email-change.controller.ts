@@ -10,6 +10,7 @@ import {
 import { ApiOperation, ApiTags } from "@nestjs/swagger"
 
 import { SelfService } from "../../../../../shared/kernel/access/decorators"
+import { NotIdempotent } from "../../../../../shared/kernel/idempotency/idempotent.decorator"
 import { RateLimit } from "../../../../../shared/kernel/rate-limit/rate-limit.decorator"
 import { RequestEmailChangeUseCase } from "../../../application/use-cases/request-email-change/request-email-change.use-case"
 import { IDENTITY_CONFIG } from "../../../identity.config"
@@ -30,6 +31,9 @@ export class RequestEmailChangeController {
   @ApiOperation({ operationId: "requestEmailChange" })
   @SelfService()
   @Post("change-email")
+  @NotIdempotent(
+    "cooldown por conta (EMAIL_CHANGE_COOLDOWN_SECONDS) recusa o pedido repetido"
+  )
   @RateLimit({ limit: 10, windowSeconds: 60 })
   @HttpCode(HttpStatus.NO_CONTENT)
   async handle(

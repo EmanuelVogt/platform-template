@@ -10,6 +10,10 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 
 - `POST /v1/auth/access-link/avatar` answered 500: its `@Body("token")` was typed `string`, which the kernel's strict Zod pipe rejects. The form field is now declared as a Zod DTO (`AccessLinkAvatarUploadBodyDto`); the route contract is unchanged.
 
+### Changed
+
+- Every mutating route declares `@Idempotent` or `@NotIdempotent(reason)`, as the kernel `idempotency-coverage` spec now requires. `POST /v1/admin/users/:id/resend-access-link` becomes `@Idempotent({ ttlHours: 1 })` (it sends an e-mail and has no cooldown); the other routes are `@NotIdempotent` (state overwrites, single-use tokens, `Set-Cookie` routes the replay store cannot serve, cooldown-guarded e-mails). Requires a kernel from template v8.0.0 (the `NotIdempotent` decorator); there is no `kernelRange` field since v5.0.0, so the requirement lives here.
+
 ## [4.1.0]
 
 ### Added

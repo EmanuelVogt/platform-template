@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [3.1.3]
+
+### Changed
+
+- The delete, purge and restore routes declare `@NotIdempotent(reason)` (state overwrites), as the kernel `idempotency-coverage` spec now requires. No runtime change. Requires a kernel from template v8.0.0 (the `NotIdempotent` decorator); there is no `kernelRange` field since v5.0.0, so the requirement lives here.
+
 ## [3.1.2]
 
 ### Fixed

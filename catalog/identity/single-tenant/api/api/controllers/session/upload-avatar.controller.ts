@@ -16,6 +16,7 @@ import {
 } from "@nestjs/swagger"
 
 import { SelfService } from "../../../../../shared/kernel/access/decorators"
+import { NotIdempotent } from "../../../../../shared/kernel/idempotency/idempotent.decorator"
 import { RateLimit } from "../../../../../shared/kernel/rate-limit/rate-limit.decorator"
 import { UploadAvatarUseCase } from "../../../application/use-cases/upload-avatar/upload-avatar.use-case"
 import { AvatarFileRequiredError } from "../../../domain/errors"
@@ -40,6 +41,9 @@ export class UploadAvatarController {
   @ApiOkResponse({ type: AvatarUploadResponseDto })
   @SelfService()
   @Post("avatar")
+  @NotIdempotent(
+    "sobrescreve o avatar do próprio usuário; corpo multipart lido em stream, que o interceptor não consegue hashear"
+  )
   @RateLimit({ limit: 10, windowSeconds: 60 })
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(

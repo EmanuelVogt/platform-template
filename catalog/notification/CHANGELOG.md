@@ -8,6 +8,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 - `NotificationRequestedHandler` listens with the kernel `@OnOutboxEvent` instead of a bare `@OnEvent`: a bare `@OnEvent` swallows the handler's error, so a failed notification was marked published and never retried or dead-lettered. Errors now reach the outbox dispatcher (backoff, then `outbox_dead`).
 
+### Changed
+
+- Every mutating route declares `@NotIdempotent(reason)` (all four feed routes overwrite state), as the kernel `idempotency-coverage` spec now requires. No runtime change. Requires a kernel from template v8.0.0 (the `NotIdempotent` decorator); there is no `kernelRange` field since v5.0.0, so the requirement lives here.
+
 ## [3.2.0]
 
 ### Changed

@@ -8,6 +8,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 - `putStream` enforces an idle deadline (`STORAGE_REQUEST_TIMEOUT_MS` without a byte moving) instead of a total one, so a large, healthy upload is no longer cut at 30 s.
 - `head()` maps only a 404 to "not found"; 403 is rethrown and 5xx becomes `StorageUnavailableError` (503) instead of reading as a missing object.
+- The download e2e binds its own listener to `127.0.0.1` instead of the wildcard, so the address it probes is the one it bound. Test-only, no runtime change.
 
 ## [4.0.0]
 

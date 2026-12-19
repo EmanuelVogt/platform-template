@@ -74,9 +74,9 @@ describe("SSE handshake /v1/notifications/stream (e2e)", () => {
   beforeAll(async () => {
     await resetDb(db.pool, ["identity", "_kernel", "notification"])
     e2e = await createE2eApp({ overrides: [[MAILER, fakeMailer()]] })
-    // listen(0) abre numa porta efêmera — necessário para o http nativo conseguir
+    // listen(0, "127.0.0.1") abre numa porta efêmera em loopback — necessário para o http nativo conseguir
     // endereçar o servidor fora do ciclo do supertest.
-    await e2e.app.getHttpServer().listen(0)
+    await e2e.app.getHttpServer().listen(0, "127.0.0.1")
   })
 
   afterAll(async () => {

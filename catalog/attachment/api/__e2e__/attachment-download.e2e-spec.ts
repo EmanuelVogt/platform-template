@@ -106,7 +106,7 @@ async function seedAttachment(
 // do corpo do teste, sem mudar o comportamento (guard, não asserção).
 async function ensureListening(server: Server): Promise<void> {
   if (!server.listening) {
-    await new Promise<void>((resolve) => server.listen(0, resolve))
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   }
 }
 

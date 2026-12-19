@@ -10,10 +10,13 @@ import { createRequestContextMiddleware } from "../../kernel/context/request-con
 import { RATE_LIMITER } from "../../kernel/rate-limit/rate-limiter.port"
 import { createTestPool } from "../int/db"
 
+import { listenOnLoopback } from "./loopback-listen"
+
 import type { ApplicationPool } from "../../infra/database/application-pool"
 import type { RateLimiter } from "../../kernel/rate-limit/rate-limiter.port"
 import type { INestApplication, InjectionToken, Type } from "@nestjs/common"
 import type { TestingModuleBuilder } from "@nestjs/testing"
+import type { Server } from "node:http"
 
 /** Limiter que nunca bloqueia — para e2e que precisam de sessão, não de limite. */
 export const allowAllRateLimiter: RateLimiter = {
@@ -73,7 +76,8 @@ export async function createE2eApp(
   }
   opts.beforeInit?.(app)
   await app.init()
-  const server = app.getHttpServer() as Parameters<typeof request>[0]
+  const server = app.getHttpServer() as Server
+  await listenOnLoopback(server)
   return {
     app,
     http: request(server),

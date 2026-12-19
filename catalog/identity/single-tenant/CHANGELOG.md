@@ -9,6 +9,7 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 ### Fixed
 
 - `POST /v1/auth/access-link/avatar` answered 500: its `@Body("token")` was typed `string`, which the kernel's strict Zod pipe rejects. The form field is now declared as a Zod DTO (`AccessLinkAvatarUploadBodyDto`); the route contract is unchanged.
+- The notifications SSE e2e binds its own listener to `127.0.0.1` instead of the wildcard, so the address it probes is the one it bound. Test-only, no runtime change.
 
 ## [4.1.0]
 

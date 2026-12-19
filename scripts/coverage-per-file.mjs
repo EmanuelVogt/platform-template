@@ -48,11 +48,6 @@ export const ALLOWLIST = [
     floor: { statements: 50, branches: 100, functions: 50, lines: 50 },
   },
   {
-    file: "apps/api/src/shared/kernel/idempotency/idempotent.decorator.ts",
-    reason: "fábrica de decorator exercida só via módulos de produto",
-    floor: { statements: 50, branches: 100, functions: 0, lines: 50 },
-  },
-  {
     file: "apps/api/src/shared/infra/redis/redis.module.ts",
     reason: "ramo de teardown do cliente não é exercido",
     floor: { statements: 85, branches: 100, functions: 75, lines: 85 },

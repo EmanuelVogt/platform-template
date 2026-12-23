@@ -10,7 +10,8 @@ Library). The api's database layers (`api-int`, `api-e2e`) start a real Postgres
 testcontainers. Vitest `projects` runs every app test; `pnpm test:scripts` (node:test) covers scripts and hooks (AD-028).
 Code rules: [`code-quality`](../code-quality/SKILL.md).
 
-Done = `pnpm check && pnpm test:coverage` passing (with Docker up).
+What to run for a change, and when: [`dev-workflow`](../dev-workflow/SKILL.md) § Verification.
+`pnpm test:coverage` (Docker up) is the gate of CI and the release, not of every local change.
 
 ## What counts as proof
 

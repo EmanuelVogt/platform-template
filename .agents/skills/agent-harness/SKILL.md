@@ -37,8 +37,8 @@ A session's cost grows with the square of its turns: every turn re-sends the con
   `ca-full-cycle` SKILL.md § Sub-Agent Delegation.
 - **Contract questions**: `pnpm contract:diff` and `pnpm contract:consumers`, never the raw
   `openapi.json`.
-- **Targeted tests while iterating** (`pnpm vitest run --project api|web <path>`); the full suite
-  is the final confirmation.
+- **Targeted tests while iterating** (`pnpm vitest run --project api|web <path>`); how far to
+  widen before review: `dev-workflow` § Verification.
 - **Browser inspection**: `take_snapshot` first, a screenshot only for a genuinely visual question.
 - **Point at logs, don't inline them**: long output goes to a file, read the slice with grep.
 

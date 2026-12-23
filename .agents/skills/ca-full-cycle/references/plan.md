@@ -54,7 +54,7 @@ brief proposed, in `research.md`, when the code shows a cheaper or a stronger on
 
 **UI hook.** A task that implements a screen from the proposal adds `Design ref: .ca-plans/<slug>/design/proposal.stories.tsx#AC-<nn>`
 and `Stories: <ids>` (`UI/<Comp>`, `Widgets/<Widget>`, `Screens/<slice>/<Page>`), and its `Done
-when` lists those stories. The wave and final gates keep the coverage guard (`pnpm test`); a UI
+when` lists those stories. The wave and final gates keep the coverage guard (`pnpm vitest run --project web src/shared/test`, never the whole `pnpm test` for it); a UI
 plan checks proposal parity: every AC with UI has a proposal story. Non-UI tasks add neither
 field.
 
@@ -126,7 +126,8 @@ repo can select tests by changed files or affected packages; **full** — build 
 e2e included — when the diff can break what a scoped run cannot see (a P0 run, shared or core
 code, root config, a migration, a contract/codegen change, a cross-package change), or when the
 repo has no reliable way to select related tests. Judgement raises scoped to full, never the
-reverse mid-run; a project rule that names its own Final gate wins over this default.
+reverse mid-run; a project rule that names its own Final gate wins over this default — here,
+the rows of `dev-workflow` § Verification.
 
 ## Template: `.ca-plans/[feature]/plan.md`
 

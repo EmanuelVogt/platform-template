@@ -20,7 +20,7 @@ wave touches.
    grep -n "FAIL\|✕\|error" "$LOG" | head -30
    ```
 
-   UI wave (tasks carry `Stories:`): the gate includes the coverage guard (`pnpm test`), and a
+   UI wave (tasks carry `Stories:`): the gate includes the coverage guard (`pnpm vitest run --project web src/shared/test`), and a
    task without its listed stories, or a proposal story with no matching AC, is a gap.
    Non-zero → that is already a gap; finish the other checks anyway (one round-trip, full picture).
    The verdict is the exit code, never the log text; on a mismatch re-run `rtk proxy <cmd>`.

@@ -12,7 +12,31 @@ the hooks resolve it (`PLATFORM_MAIN_BRANCH`, then `origin/HEAD`, then whichever
 
 ## Commands
 
-`package.json` scripts are the list. Gate before review: `pnpm check`. One file: `pnpm vitest run --project api|web <path>`.
+`package.json` scripts are the list. What to run for a change: § Verification. One file: `pnpm vitest run --project api|web <path>`.
+
+## Verification
+
+The one rule for what to run locally; every other skill points here. CI and the release run the
+full suite on every push (§ Gates), so a local run is sized to the change — by risk and reach:
+what it can break, who consumes it, what is already green since the last edit.
+
+| The change                                                                                                 | Run locally                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Copy, label, styling, a doc, a comment                                                                     | Nothing — or the one test that asserts that text                                                              |
+| Logic in one module or slice: a column, a filter, a rule                                                   | `pnpm vitest run --project api\|web <paths>` over the touched files and their direct consumers                |
+| Migration, schema, repository                                                                              | The row above + `pnpm --filter api db:check:journal` + `pnpm test:int <path>` for the touched `*.int-spec.ts` |
+| HTTP contract, permission, money, data integrity, shared or kernel code, root config, a change across apps | `pnpm check` + `pnpm test`; `pnpm test:coverage` (Docker) when persistence or an e2e flow is in reach         |
+
+The rows are guidance, not a fixed gate: judgement moves a change up a row whenever its reach is
+wider than it looks.
+
+- **Show first, prove once.** In adjustment rounds the user sees the change before any long check.
+  Checks still owed run once, when the round closes; a green run stands until an edit it covers.
+- **Say what ran.** The final reply carries one line: what ran, what was skipped and the reason.
+  A check that did not run is never reported as passed.
+- **A Small task** (§ Sizing a task) runs outside `ca-full-cycle`: no wave verifier, no Reviewer —
+  this section is its whole verification. Inside the pipeline the same judgement is made once, at
+  Plan (`ca-full-cycle` SKILL.md § _What to test, when to gate_).
 
 ## Commit scope
 
@@ -98,7 +122,7 @@ Self-installs on `pnpm install` (`prepare` script). Emergency escape: `git push 
 
 **CI.** `.github/workflows/ci.yml` calls `full-suite.yml` (`quality`, `test-unit`, `test-coverage`) on every PR and push; on push to `develop` it builds the images and redeploys staging. `release.yml` runs the same suite before tagging, only from the `production` branch. Template-only gates (`catalog:*`, `test:scripts`, `template:smoke`) live in `template-ci.yml`, which a product does not receive.
 
-A **local commit triggers neither gate.** Run `pnpm check` before asking for review.
+A **local commit triggers neither gate.** What to run before asking for review: § Verification.
 
 **Deploy.** In a product, a push to `develop` = staging; `pnpm release` fast-forwards
 `production` to `develop` = full suite, tag, production

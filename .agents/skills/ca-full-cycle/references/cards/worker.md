@@ -11,7 +11,7 @@ names (`plan.md "### T<n>"`, `"## Gate Commands"`, the `research.md` AC/D-nn ids
 1. **State** (briefly): assumptions · files to touch (inside ownership) · success criteria.
    UI task (`Design ref:` / `Stories:` present): read `design-loop`, open the `Design ref:`
    proposal story (`.ca-plans/<slug>/design/proposal.stories.tsx`, PNG beside it), and deliver every
-   story in `Stories:` — they are part of the done-criteria, and `pnpm test` fails when one is missing.
+   story in `Stories:` — they are part of the done-criteria, and the coverage guard fails when one is missing.
 2. **The tests the task names**: write a test only where the task's `Tests:` line names a tier —
    it carries the wrong implementation the test must catch. `Tests: none` → write none; an AC
    proved by `existing: <spec>` → update that spec's expected value, no second test. Never test

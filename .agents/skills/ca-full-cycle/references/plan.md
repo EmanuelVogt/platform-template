@@ -39,11 +39,18 @@ Touches: [every file it creates or modifies, tests included — exhaustive and h
 Depends on: [task IDs | none]
 Exclusive: [yes only for: migration, contract/codegen regen, lockfile/root config, shared dist]
 Done when: [binary, testable criteria; name the AC ids it delivers]
-Tests: [unit | integration | e2e | none]  ·  Gate: [scoped command from Gate Commands]
-Tier: [low | mid | high — one clause of why]
+Tests: [unit | integration | e2e | none] — [the wrong implementation it catches | why none]  ·  Gate: [scoped command from Gate Commands]
+Tier: [low | mid | high]/[low | medium | high | xhigh] — one clause of why (SKILL.md § effort)
 Rollback: [Exclusive tasks only — the undo (down-migration, regen from the previous contract,
 lockfile revert); when the 3-strike bound trips, the escalation hands the user this, not just the failure]
 ```
+
+**`Tests` is a decision, not a default** (SKILL.md § _What to test, when to gate_): name the tier
+only for a task that delivers a `test`-proved AC, and say in one clause which wrong implementation
+the test would catch. A task whose ACs are proved by `existing`, `read`, `qa`, `gate` or `probe`
+is `none` — with `existing`, the spec to update goes in `Touches`. Plan may change a proof the
+brief proposed, in `research.md`, when the code shows a cheaper or a stronger one; a P0 AC stays
+`test`.
 
 **UI hook.** A task that implements a screen from the proposal adds `Design ref: .ca-plans/<slug>/design/proposal.stories.tsx#AC-<nn>`
 and `Stories: <ids>` (`UI/<Comp>`, `Widgets/<Widget>`, `Screens/<slice>/<Page>`), and its `Done
@@ -62,8 +69,10 @@ unlisted file STOPS the cluster. Two honesty rules pay for themselves:
 
 **Touches audit (mandatory, before the wave plan):** one scout call batching every intended
 cluster's questions (answers ≤1.5 kB per cluster), over the whole vertical each owns — for every file the tasks create: who must import/register it; for every
-export they change: who consumes it. Answers land in `Touches` or become a wiring task. Measured in
-the parent's origin project: most mid-run ownership stops were files no task had listed.
+export they change: who consumes it. Answers land in `Touches` or become a wiring task. A plan of ≤3 tasks audits in the main window
+instead — one `grep` per created file and per changed export — a scout spin-up costs more than
+that answer.
+Most mid-run ownership stops are files no task had listed.
 
 ## 2. Waves and clusters
 
@@ -73,7 +82,8 @@ the parent's origin project: most mid-run ownership stops were files no task had
   per area beats one owner per file.
 - **Wave** = clusters with no dependency between them and no file in common, dispatched
   **concurrently**. Waves are the barrier: the next starts only after every cluster reported and
-  the wave verifier passed.
+  the wave verifier passed. The wave gate exists for that barrier alone, so the last wave has
+  none.
 - **Exclusive task** = a wave of its own, alone.
 
 Algorithm (condensed from the parent; it is the same one):
@@ -86,15 +96,14 @@ Algorithm (condensed from the parent; it is the same one):
    barriers that gate a single task.
 5. Target 2–4 clusters per wave. **Objective, in order:** fewest workers with disjoint whole
    verticals → parallelism → fewest waves → small clusters. ≥3 single-task non-exclusive clusters
-   in one wave = the vertical was cut by layer; re-cluster. (Measured in the parent's origin
-   project: 44 of 45 clusters in one feature held a single task — 43 warm-ups paid for one file
-   each.)
+   in one wave = the vertical was cut by layer; re-cluster.
 
 **Cross-check (mandatory, self-run, before dispatching):** per cluster — every dep in an earlier
 wave or earlier in the same cluster? no file shared with a sibling of the same wave (Touches
 unions, tests included)? every exclusive alone? **every AC id claimed by ≥1 task's `Done when`**
 (an unclaimed AC is otherwise caught only by the Reviewer — the most expensive rework loop the
-pipeline has)? Any ❌ → re-cluster. Record ONE line in `plan.md` ("Cross-check: pass — N clusters,
+pipeline has)? every `test`-proved AC claimed by a task whose `Tests` is not `none`, and no task
+writing a test for an AC proved another way? Any ❌ → re-cluster. Record ONE line in `plan.md` ("Cross-check: pass — N clusters,
 all ACs claimed"), never the worked table — it is write-once/read-never state paid on every
 re-read.
 
@@ -102,9 +111,22 @@ re-read.
 
 From the Context Map's discovered commands (never invented): **quick** (scoped unit), **full**
 (quick + only the e2e/integration specs the task touched), **wave** (typecheck + lint + unit of the
-wave's touched areas; `full-unit` variant only for a wave that touched shared code — mark it in the
-wave table), **final** (build + lint + ALL tests, e2e included — runs at the Reviewer, plus ONE closing re-run
-if any commit lands after it; never per task, never per wave).
+wave's touched areas, only for a wave a later wave builds on — the last wave is `none`;
+`full-unit` variant only for a wave that touched shared code — mark it in the wave table),
+**final** (the run's one complete gate, at the Reviewer; never per task, never per wave), and
+**closing** (only for commits that land after the Final gate: the Final gate's scope over the fix
+range).
+
+**This section is the only place the levels are defined.** Cards and payloads carry the commands
+written in the run's `## Gate Commands` table and never restate what they are made of.
+
+**Pick the Final gate's scope here, with one clause of why**, and write it in the Gate Commands
+table: **scoped** — build/typecheck + lint + every test related to the branch diff — when the
+repo can select tests by changed files or affected packages; **full** — build + lint + ALL tests,
+e2e included — when the diff can break what a scoped run cannot see (a P0 run, shared or core
+code, root config, a migration, a contract/codegen change, a cross-package change), or when the
+repo has no reliable way to select related tests. Judgement raises scoped to full, never the
+reverse mid-run; a project rule that names its own Final gate wins over this default.
 
 ## Template: `.ca-plans/[feature]/plan.md`
 
@@ -125,13 +147,16 @@ single resume point; write every transition the moment it happens
 ## Gate Commands
 
 | Level | Command |
-| quick / full / wave / final | … |
+| quick / full / wave | … |
+| final — scoped or full: [one clause of why] | … |
+| closing | … |
 
 ## Wave Plan
 
 | Wave | Cluster | Tasks (order) | Files (Touches union) | Tier | Gate | Status |
-| 1 | C1 | T1 → T2 → T3 | … | mid | scoped | pending |
-| 2 (exclusive) | C3 | T7 | … | high | full-unit | pending |
+| 1 | C1 | T1 → T2 → T3 | … | mid/high | scoped | pending |
+| 2 (exclusive) | C3 | T7 | … | high/high | full-unit | pending |
+| 3 (last) | C4 | T8 → T9 | … | mid/medium | none — Final gate | pending |
 
 Cross-check: [pass — N clusters, no shared files, exclusives alone, every AC claimed]
 
@@ -145,7 +170,8 @@ Cross-check: [pass — N clusters, no shared files, exclusives alone, every AC c
 Statuses (`pending → running → done <hash> | stopped <reason>`) live in the Wave Plan table —
 `running` and the wave's start HEAD are written in the pre-dispatch edit; hashes, close status and
 the wave's dispatch metrics (tokens/duration from the completion notifications — the run report's
-raw data) at wave close. The orchestrator is the only writer of `.ca-plans/` during Implement.
+raw data) at wave close; a wave closed without them is an unfinished close. A fix cluster's row
+names its origin and cause: `fix · wave 2 · cause: plan` (review.md § 1). The orchestrator is the only writer of `.ca-plans/` during Implement.
 
 ## 4. Proceed
 

@@ -46,7 +46,7 @@ fresh Reviewer, the tier-per-dispatch economics and the sub-agent contract exist
 window that authored the code cannot be its own independent reviewer (Rule 5). A foreign window
 therefore owns Implement and nothing past it.
 
-Its last act, after the last task is committed and the wave gate is green: set `Status: Review` in
+Its last act, after the last task is committed and every wave gate the plan names is green: set `Status: Review` in
 `plan.md`, tell the user **in their language** that the review is done in Claude Code, and print
 ONE ready-to-paste block for a fresh Claude Code window (suggest `/clear` or a new session first).
 

@@ -29,9 +29,18 @@ the intake line; the user can shortcut it ("it's defined, converge"). Misreading
 concept costs an annoying interrogation; misreading concept as defined costs the whole run — when
 in doubt, stress.
 
+**Size the research to the risk — stated in the same intake line.** _Pointed_: a defined input that
+names its flow or file, with no behavior gray in sight and nothing P0 → at most ONE pinpoint
+scout (none when the user already gave the `file:line`), questions only for a real gray — zero
+rounds is a valid grill — a brief of a few lines per section, and the gate in chat. _Full_:
+everything else — a concept input, a P0 area, a change crossing modules, or a pointed run whose
+scout found more than it expected → the fan-out of § 2 and the rounds of § 3. Judgement raises
+pointed to full at any moment before the gate, never the reverse, and the gate itself is never
+skipped: a pointed brief is still confirmed.
+
 ### 2. Scout fan-out — immediately, before the first question
 
-Dispatch 2–4 scouts **in one message, in parallel with the grilling below** — do not wait for the
+Full research dispatches 2–4 scouts (a pointed one sends at most one — § 1) **in one message, in parallel with the grilling below** — do not wait for the
 user's answers to start mapping. In Claude Code use the native `Explore` agent (or `repo-scout` if
 installed); low tier for a pointed question, mid for an area map. Each scout's contract goes in its
 payload:
@@ -167,17 +176,25 @@ each. This section is why Plan needs no re-discovery.]
 
 ## Acceptance Criteria
 
-[Numbered, WHEN/THEN, each with a precise outcome and a proof the Reviewer will check.]
+[Numbered, WHEN/THEN, each with a precise outcome and a proof the Reviewer will check. The proof
+is the cheapest one that would catch the AC being wrong (SKILL.md § _What to test, when to gate_)
+— an AC is not a test quota. Research proposes it; Plan may sharpen it.]
 
-- AC-01 — WHEN [event] THEN [system] SHALL [precise outcome]. Proof: test
-- AC-02 — … Proof: gate (build/typecheck/lint-class outcomes ONLY — a behavioral AC marked
-  `gate` passes on any green suite; it needs a `test` or a `probe`)
-- AC-03 — … Proof: probe: `<command>` (≤3 probes; a 4th means it should be a test)
+- AC-01 — WHEN [event] THEN [system] SHALL [precise outcome]. Proof: test (a rule with a
+  branch; always for a P0 AC)
+- AC-02 — … Proof: existing: `<spec file>` (a spec already asserts it — its expected value is
+  updated when the outcome changes, no second test)
+- AC-03 — … Proof: read (a value with no branch behind it — copy, label, style, static config:
+  the Reviewer finds the brief's value in the diff) | qa (the same, shown at QA)
+- AC-04 — … Proof: gate (build/typecheck/lint-class outcomes ONLY — a behavioral AC marked
+  `gate` passes on any green suite)
+- AC-05 — … Proof: probe: `<command>` (≤3 probes; a 4th means it should be a test)
 
 ## Edge Cases
 
-[Each edge case IS an AC: numbered in the same AC-nn sequence, with a proof — listed here for
-readability. An edge case outside the AC numbering is invisible to every verifier downstream.]
+[Only the edge cases this change creates or alters — behavior the change does not touch is not
+this run's AC. Each one listed IS an AC: numbered in the same AC-nn sequence, with a proof chosen
+like any other. An edge case outside the AC numbering is invisible to every verifier downstream.]
 
 - AC-07 — WHEN [boundary/error] THEN SHALL [handling]. Proof: test
 

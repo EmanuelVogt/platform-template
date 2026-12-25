@@ -141,8 +141,7 @@ export class TransactionManager implements OnModuleInit {
    * Abre a transação ou entra na corrente. Ao abrir, 40001 e 40P01 reexecutam
    * `fn` do início, até três tentativas: efeito fora do banco dentro de `fn`
    * se repete, então vai para `onCommit`, que só roda na tentativa que termina
-   * sem erro. `fn` não pode engolir erro de query: o Postgres já abortou a
-   * transação e responde ROLLBACK ao COMMIT sem avisar.
+   * sem erro.
    */
   async run<T>(fn: () => Promise<T>, opts: TxOptions = {}): Promise<T> {
     const existing = currentTxScope()
@@ -188,6 +187,9 @@ export class TransactionManager implements OnModuleInit {
           scope.executor = tx
           const value = await runInTxScope(scope, fn)
           if (scope.rollbackOnly) throw new TransactionRollbackOnlyError()
+          // Erro de query engolido em `fn` já abortou a tx, e o Postgres responde
+          // ROLLBACK ao COMMIT sem erro: a sonda falha (25P02) no lugar dele.
+          if (!scope.readOnly) await tx.execute(sql`SELECT 1`)
           return value
         },
         {

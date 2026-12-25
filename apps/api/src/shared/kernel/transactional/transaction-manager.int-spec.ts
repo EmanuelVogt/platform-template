@@ -359,6 +359,31 @@ describe("TransactionManager (integração)", () => {
       expect(ran).toBe(false)
     })
 
+    it("erro de query engolido no corpo da raiz rejeita em vez de fingir que commitou", async () => {
+      let ran = false
+      await expect(
+        suite.txm.run(async () => {
+          suite.txm.onCommit(() => {
+            ran = true
+          })
+          await insert("dup")
+          await insert("dup").catch(() => undefined)
+        })
+      ).rejects.toMatchObject({ cause: { code: "25P02" } })
+      expect(await ids()).toEqual([])
+      expect(ran).toBe(false)
+    })
+
+    it("erro de query engolido fora de um requires_new que falhou não derruba a raiz", async () => {
+      await suite.txm.run(async () => {
+        await insert("dup")
+        await suite.txm
+          .run(() => insert("dup"), { propagation: "requires_new" })
+          .catch(() => undefined)
+      })
+      expect(await ids()).toEqual(["dup"])
+    })
+
     it("join dentro de requires_new marca só o savepoint, não o pai", async () => {
       await suite.txm.run(async () => {
         await insert("outer")

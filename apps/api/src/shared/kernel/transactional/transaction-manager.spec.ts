@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { fakeLogger } from "../../test/unit/logger"
 import { mockOf } from "../../test/unit/mock-of"
@@ -22,7 +22,10 @@ function makeHarness(): {
   const commitErrors: Error[] = []
   const { loggerFactory, lines } = fakeLogger()
   const savepoint: Tx["transaction"] = (fn) => fn(tx)
-  const tx: Tx = Object.assign(mockOf<Tx>(), { transaction: savepoint })
+  const tx: Tx = Object.assign(
+    mockOf<Tx>({ execute: vi.fn().mockResolvedValue({ rows: [] }) }),
+    { transaction: savepoint }
+  )
   const transaction: OpenTransaction = async (fn, config) => {
     opened.push(config)
     const value = await fn(tx)

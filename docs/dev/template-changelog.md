@@ -4,6 +4,29 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v9.0.0
+
+A push stops paying for the whole test suite, and the agent sizes its checks to the change. CI on push and pull request becomes a light gate (static checks, contract, conformance specs and the unit tests the diff reaches); the full suite, with integration, e2e and coverage, runs once, at the release. `ca-full-cycle` moves to 1.4.1, where tests and gates are a judgement made at Plan and audited by the Reviewer. Major because staging is no longer gated by the full suite and the CI job names changed.
+
+### Changes
+
+1. **`ci.yml` runs a light gate instead of the full suite.** The `suite` job is gone. `light` runs lint, typecheck, `db:check:journal`, `contract:check`, `pnpm test:locks` and `vitest --changed` (only the unit tests that import a changed file; all of them when the base commit cannot be resolved). `database` runs `pnpm test:int` when `apps/api/drizzle/` or `apps/api/src/db/` changed, before the image reaches staging. Builds outside Docker, e2e, coverage, the Storybook build and the harness and eslint-config tests no longer run on a push.
+2. **Docs-only changes skip the gate, never the images.** When a push or PR touches only `.md` and `.ca-plans/` files, `light` and `database` are skipped; on `develop` the images are still built, because `release.yml` promotes the image of the top commit.
+3. **The full suite runs at the release, and on demand.** `release.yml` still calls `full-suite.yml`, which also accepts `workflow_dispatch`: `gh workflow run full-suite.yml --ref develop` rehearses a release before `production` moves. Its `test-unit` job is gone: `pnpm test:coverage` already runs the same projects.
+4. **New script `pnpm test:locks`.** The api conformance specs and the web guards (stories, component docs, design catalog) alone, in seconds and without Docker.
+5. **One rule for local verification (#141).** `dev-workflow` § Verification replaces the fixed "Done = `pnpm check && pnpm test:coverage`": what to run follows the risk and reach of the change, from nothing (copy, styling) to the full suite; the user sees an adjustment before any long check; the reply says what ran and what was skipped. `testing`, `agent-harness` and `ca-full-cycle` point to it.
+6. **`ca-full-cycle` 1.4.1.** Each AC gets the cheapest proof that would catch it being wrong (`test`, `existing`, `read`, `qa`, `gate`, `probe`); a wave gate runs only when a later wave builds on it; a light non-P0 run has no wave verifier; Plan picks a scoped or full Final gate; dispatches carry an effort next to the tier; a run stops for the user after 5 fix rounds. The Reviewer stays mandatory.
+7. **Hooks read the new run artifacts.** `wave-plan-check` no longer takes files named in `Tests:` or `Done when:` for ownership; `qa-retro-ledger` refuses a `route: broken-vs-AC` finding closed as `preference`.
+8. **`docs/dev/template.md` lost the conflict markers** that shipped in v8.0.0.
+
+### Child migration steps (copier update from v8.0.0)
+
+1. `grep -rnE "needs:.*(suite|test-unit)" .github/workflows` — the only expected hit is the `publish` job of `release.yml`. Any other names a job that no longer exists and invalidates the workflow (no CI, no staging deploy): point it at `light`, or delete it.
+2. If `develop` or `main` has required status checks (branch protection or a ruleset), remove every `Full suite / …` context: they no longer report on pull requests and would leave each PR pending. Require `Lint + typecheck + related tests` instead.
+3. Staging is no longer gated by e2e and coverage. A product that wants the full suite earlier adds its own workflow that calls `./.github/workflows/full-suite.yml`; do not edit `ci.yml`.
+4. `pnpm check && pnpm contract:check && pnpm test:locks` — the light gate, locally.
+5. `gh workflow run full-suite.yml --ref develop` — before each `pnpm release`; a release is otherwise the first full run of the accumulated commits.
+
 ## v8.0.0
 
 The kernel stops trusting callers: transactions, outbox handlers, request validation and error output now fail loudly where they used to fail silently, the conformance specs read every import and route, and the harness lets a product keep its own hooks and deleted files. A product with modules will see new red in `pnpm test`, `pnpm check` and a few boot checks the first time it updates; the migration steps list each one. Catalog entries `identity` 4.1.1, `attachment` 4.0.1 and `notification` 3.2.1 ship with it.

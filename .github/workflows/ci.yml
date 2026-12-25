@@ -140,17 +140,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:int
 
+  # Sobe junto com o gate, uma perna por imagem, e publica só `sha-<commit>`: nada em
+  # staging aponta para essa tag. Quem move `:staging` é o deploy, depois do gate verde.
   images:
-    name: Images (api + web)
+    name: Image (${{ matrix.service }})
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    needs: [detect, light, database]
-    # `light` e `database` podem ser pulados (docs, sem migration); só falha ou
-    # cancelamento de um deles barra a imagem.
+    needs: detect
     if: >-
-      !cancelled() && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') &&
       github.event_name == 'push' && github.ref == 'refs/heads/develop' &&
       needs.detect.outputs.template != 'true'
+    strategy:
+      matrix:
+        service: [api, web]
     permissions:
       contents: read
       packages: write
@@ -158,19 +159,24 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - id: names
         env:
+          SERVICE: ${{ matrix.service }}
           APP_NAME: ${{ vars.APP_NAME }}
           APP_LOCALE: ${{ vars.APP_LOCALE }}
         run: |
           echo "repo=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           {
-            echo "web_args<<EOF"
-            if [ -n "$APP_NAME" ]; then
-              echo "VITE_APP_NAME=$APP_NAME"
-              echo "NEXT_PUBLIC_APP_NAME=$APP_NAME"
-            fi
-            if [ -n "$APP_LOCALE" ]; then
-              echo "VITE_LOCALE=$APP_LOCALE"
-              echo "NEXT_PUBLIC_LOCALE=$APP_LOCALE"
+            echo "build_args<<EOF"
+            if [ "$SERVICE" = api ]; then
+              echo "GIT_SHA=$GITHUB_SHA"
+            else
+              if [ -n "$APP_NAME" ]; then
+                echo "VITE_APP_NAME=$APP_NAME"
+                echo "NEXT_PUBLIC_APP_NAME=$APP_NAME"
+              fi
+              if [ -n "$APP_LOCALE" ]; then
+                echo "VITE_LOCALE=$APP_LOCALE"
+                echo "NEXT_PUBLIC_LOCALE=$APP_LOCALE"
+              fi
             fi
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
@@ -183,33 +189,41 @@ jobs:
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
-          file: apps/api/Dockerfile
+          file: apps/${{ matrix.service }}/Dockerfile
           push: true
           platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
-          build-args: GIT_SHA=${{ github.sha }}
-          tags: |
-            ghcr.io/${{ steps.names.outputs.repo }}-api:sha-${{ github.sha }}
-            ghcr.io/${{ steps.names.outputs.repo }}-api:staging
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
-        with:
-          context: .
-          file: apps/web/Dockerfile
-          push: true
-          platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
-          build-args: ${{ steps.names.outputs.web_args }}
-          tags: |
-            ghcr.io/${{ steps.names.outputs.repo }}-web:sha-${{ github.sha }}
-            ghcr.io/${{ steps.names.outputs.repo }}-web:staging
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
+          build-args: ${{ steps.names.outputs.build_args }}
+          tags: ghcr.io/${{ steps.names.outputs.repo }}-${{ matrix.service }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
   deploy-staging:
     name: Deploy staging
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    needs: images
+    needs: [detect, light, database, images]
+    # `light` e `database` podem ser pulados (docs, sem migration); falha ou cancelamento
+    # de qualquer um deles, ou imagem que não saiu, barra o deploy.
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.images.result == 'success'
+    permissions:
+      contents: read
+      packages: write
     steps:
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Move the staging tag to this commit
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          for service in api web; do
+            docker buildx imagetools create \
+              --tag "ghcr.io/${repo}-${service}:staging" \
+              "ghcr.io/${repo}-${service}:sha-${GITHUB_SHA}"
+          done
       - name: Redeploy staging
         env:
           DEPLOY_WEBHOOK: ${{ secrets.STAGING_DEPLOY_WEBHOOK }}

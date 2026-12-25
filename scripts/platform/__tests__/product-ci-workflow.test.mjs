@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
-import { readdirSync, readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -18,8 +20,6 @@ const { light, images, "deploy-staging": deployStaging } = workflow.jobs
 const buildSteps = images.steps.filter((step) =>
   step.uses?.startsWith("docker/build-push-action@")
 )
-const buildFor = (file) => buildSteps.find((step) => step.with.file === file)
-const tagsOf = (step) => step.with.tags.trim().split("\n")
 
 test("light gate runs on PR and push, for the product and the template alike", () => {
   assert.deepEqual(workflow.on.push.branches, ["main", "develop"])
@@ -32,22 +32,24 @@ test("light gate runs on PR and push, for the product and the template alike", (
   )
 })
 
-test("images: develop pushes only, product only, after the light gate and the database job", () => {
-  assert.deepEqual(images.needs, ["detect", "light", "database"])
+test("images: develop pushes only, product only, one leg per image, side by side with the gate", () => {
+  assert.equal(images.needs, "detect")
+  assert.deepEqual(images.strategy.matrix, { service: ["api", "web"] })
   assert.match(images.if, /github\.event_name == 'push'/)
   assert.match(images.if, /github\.ref == 'refs\/heads\/develop'/)
   assert.match(images.if, /needs\.detect\.outputs\.template != 'true'/)
 })
 
-test("images: packages write lives on this job only", () => {
+test("packages write lives on images and deploy-staging only", () => {
   assert.deepEqual(workflow.permissions, { contents: "read" })
-  assert.equal(images.permissions.packages, "write")
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    if (name !== "images") assert.equal(job.permissions, undefined, name)
+    if (name === "images" || name === "deploy-staging")
+      assert.equal(job.permissions.packages, "write", name)
+    else assert.equal(job.permissions, undefined, name)
   }
 })
 
-test("images: buildx + GHCR login before both builds", () => {
+test("images: buildx + GHCR login before the build", () => {
   const uses = images.steps.map((step) => step.uses ?? "")
   const index = (prefix) => uses.findIndex((ref) => ref.startsWith(prefix))
   assert.ok(index("docker/setup-buildx-action@") >= 0)
@@ -57,55 +59,101 @@ test("images: buildx + GHCR login before both builds", () => {
   assert.equal(login.with.registry, "ghcr.io")
 })
 
-test("images: api build passes GIT_SHA and tags sha-<commit> + staging under the lowercased repo", () => {
-  const api = buildFor("apps/api/Dockerfile")
-  assert.equal(api.with.context, ".")
-  assert.equal(api.with["build-args"], "GIT_SHA=${{ github.sha }}")
-  assert.deepEqual(tagsOf(api), [
-    "ghcr.io/${{ steps.names.outputs.repo }}-api:sha-${{ github.sha }}",
-    "ghcr.io/${{ steps.names.outputs.repo }}-api:staging",
-  ])
-  const names = images.steps.find((step) => step.id === "names")
-  assert.match(names.run, /repo=\$\{GITHUB_REPOSITORY,,\}/)
+test("images: each leg builds its own Dockerfile and publishes sha-<commit> only, never :staging", () => {
+  assert.equal(buildSteps.length, 1)
+  const [build] = buildSteps
+  assert.equal(build.with.context, ".")
+  assert.equal(build.with.file, "apps/${{ matrix.service }}/Dockerfile")
+  assert.equal(
+    build.with.tags,
+    "ghcr.io/${{ steps.names.outputs.repo }}-${{ matrix.service }}:sha-${{ github.sha }}"
+  )
+  assert.equal(
+    build.with["build-args"],
+    "${{ steps.names.outputs.build_args }}"
+  )
 })
 
-test("images: web build tags the same way and maps name/locale to both stacks only when set", () => {
-  const web = buildFor("apps/web/Dockerfile")
-  assert.deepEqual(tagsOf(web), [
-    "ghcr.io/${{ steps.names.outputs.repo }}-web:sha-${{ github.sha }}",
-    "ghcr.io/${{ steps.names.outputs.repo }}-web:staging",
-  ])
-  assert.equal(web.with["build-args"], "${{ steps.names.outputs.web_args }}")
+const buildArgsFor = (env) => {
   const names = images.steps.find((step) => step.id === "names")
+  // O bash 3.2 do macOS não conhece `${x,,}`; o do runner, sim.
+  assert.ok(names.run.includes("repo=${GITHUB_REPOSITORY,,}"))
+  const script = names.run.replace("${GITHUB_REPOSITORY,,}", "acme/shop")
+  const dir = mkdtempSync(path.join(tmpdir(), "ci-names-"))
+  const output = path.join(dir, "output")
+  try {
+    execFileSync("bash", ["-eo", "pipefail", "-c", script], {
+      env: {
+        PATH: process.env.PATH,
+        GITHUB_SHA: "abc123",
+        GITHUB_OUTPUT: output,
+        APP_NAME: "",
+        APP_LOCALE: "",
+        ...env,
+      },
+    })
+    const text = readFileSync(output, "utf8")
+    return /build_args<<EOF\n([\s\S]*?)EOF/
+      .exec(text)[1]
+      .split("\n")
+      .slice(0, -1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+test("images: the api gets GIT_SHA and nothing else; the web gets name/locale for both stacks only when set", () => {
+  const names = images.steps.find((step) => step.id === "names")
+  assert.equal(names.env.SERVICE, "${{ matrix.service }}")
   assert.equal(names.env.APP_NAME, "${{ vars.APP_NAME }}")
   assert.equal(names.env.APP_LOCALE, "${{ vars.APP_LOCALE }}")
-  assert.match(names.run, /if \[ -n "\$APP_NAME" \]/)
-  assert.match(names.run, /if \[ -n "\$APP_LOCALE" \]/)
-  for (const arg of [
-    "VITE_APP_NAME=$APP_NAME",
-    "NEXT_PUBLIC_APP_NAME=$APP_NAME",
-    "VITE_LOCALE=$APP_LOCALE",
-    "NEXT_PUBLIC_LOCALE=$APP_LOCALE",
-  ]) {
-    assert.ok(names.run.includes(arg), arg)
+  assert.deepEqual(buildArgsFor({ SERVICE: "api", APP_NAME: "Shop" }), [
+    "GIT_SHA=abc123",
+  ])
+  assert.deepEqual(buildArgsFor({ SERVICE: "web" }), [])
+  assert.deepEqual(
+    buildArgsFor({ SERVICE: "web", APP_NAME: "My Shop", APP_LOCALE: "pt-BR" }),
+    [
+      "VITE_APP_NAME=My Shop",
+      "NEXT_PUBLIC_APP_NAME=My Shop",
+      "VITE_LOCALE=pt-BR",
+      "NEXT_PUBLIC_LOCALE=pt-BR",
+    ]
+  )
+})
+
+test("images: platforms default to linux/amd64 and each leg has its own gha layer cache", () => {
+  const [build] = buildSteps
+  assert.equal(
+    build.with.platforms,
+    "${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}"
+  )
+  assert.equal(build.with.push, true)
+  for (const key of ["cache-from", "cache-to"]) {
+    assert.match(build.with[key], /^type=gha/)
+    assert.match(build.with[key], /scope=\$\{\{ matrix\.service \}\}$/)
   }
 })
 
-test("images: platforms default to linux/amd64 and layers are cached in gha", () => {
-  for (const step of buildSteps) {
-    assert.equal(
-      step.with.platforms,
-      "${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}"
-    )
-    assert.equal(step.with.push, true)
-    assert.match(step.with["cache-from"], /^type=gha/)
-    assert.match(step.with["cache-to"], /^type=gha/)
-  }
-  assert.equal(buildSteps.length, 2)
+test("deploy-staging: moves :staging to this commit's images before it calls the webhook", () => {
+  const index = (pattern) =>
+    deployStaging.steps.findIndex((step) => pattern.test(step.run ?? ""))
+  const retag = index(/imagetools create/)
+  assert.ok(retag >= 0)
+  assert.ok(retag < index(/-X POST/))
+  const { run } = deployStaging.steps[retag]
+  assert.match(run, /for service in api web/)
+  assert.match(run, /-\$\{service\}:staging"/)
+  assert.match(run, /-\$\{service\}:sha-\$\{GITHUB_SHA\}"/)
 })
 
-test("deploy-staging: after images, webhook via env and skipped when absent", () => {
-  assert.equal(deployStaging.needs, "images")
+test("deploy-staging: after the gate and the images, webhook via env and skipped when absent", () => {
+  assert.deepEqual(deployStaging.needs, [
+    "detect",
+    "light",
+    "database",
+    "images",
+  ])
   const deploy = deployStaging.steps.find((step) =>
     step.run?.includes("-X POST")
   )

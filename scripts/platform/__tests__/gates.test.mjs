@@ -407,13 +407,15 @@ test("CI-04: ci.yml dispara em push main/develop e pull_request, nunca em tag, e
   )
 })
 
-test("CI-04: as imagens saem mesmo com o gate leve pulado, e nunca com ele vermelho ou cancelado", () => {
-  const { images } = readYaml(CI_WORKFLOW_PATH).jobs
-  assert.deepEqual(images.needs, ["detect", "light", "database"])
-  assert.match(images.if, /^!cancelled\(\)/)
-  assert.match(images.if, /!contains\(needs\.\*\.result, 'failure'\)/)
-  assert.match(images.if, /!contains\(needs\.\*\.result, 'cancelled'\)/)
+test("CI-04: a imagem não espera o gate; staging sai com o gate leve pulado, e nunca com ele vermelho ou cancelado", () => {
+  const { images, "deploy-staging": deploy } = readYaml(CI_WORKFLOW_PATH).jobs
+  assert.equal(images.needs, "detect")
   assert.doesNotMatch(images.if, /docs_only/)
+  assert.deepEqual(deploy.needs, ["detect", "light", "database", "images"])
+  assert.match(deploy.if, /^!cancelled\(\)/)
+  assert.match(deploy.if, /!contains\(needs\.\*\.result, 'failure'\)/)
+  assert.match(deploy.if, /!contains\(needs\.\*\.result, 'cancelled'\)/)
+  assert.match(deploy.if, /needs\.images\.result == 'success'/)
 })
 
 test("CI-05: só o step ADV-04 carrega if de pull_request", () => {

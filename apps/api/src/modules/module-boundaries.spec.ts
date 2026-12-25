@@ -1413,14 +1413,32 @@ function webShellSurface(shellRoot: string): WebSurface {
 // `shared/` da plataforma e o `app/` da camada FSD (`src/app` no Vite, `src/_app`
 // mais os arquivos de `app/` no Next). As páginas `home`/`error`/`not-found` são
 // do template mas o produto as troca, então não são obrigatórias.
+/** Caminhos que o produto declarou apagados (`.platform-deleted`, um por linha). */
+function deletedOnPurpose(projectRoot: string): Set<string> {
+  const listFile = resolve(projectRoot, ".platform-deleted")
+  if (!existsSync(listFile)) return new Set()
+  return new Set(
+    readFileSync(listFile, "utf8")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "" && !line.startsWith("#"))
+      .map((line) => resolve(projectRoot, line))
+  )
+}
+
 function requiredWebRoots(shellRoot: string): string[] {
   const isNext = existsSync(resolve(shellRoot, "src", "_app"))
+  const deleted = deletedOnPurpose(resolve(shellRoot, "..", ".."))
   return [
     ...["config", "lib", "store", "test"].map((dir) =>
       resolve(shellRoot, "src", "shared", dir)
     ),
     resolve(shellRoot, "src", isNext ? "_app" : "app"),
-    ...(isNext ? WEB_PLATFORM_FILES.map((rel) => resolve(shellRoot, rel)) : []),
+    ...(isNext
+      ? WEB_PLATFORM_FILES.map((rel) => resolve(shellRoot, rel)).filter(
+          (file) => !deleted.has(file)
+        )
+      : []),
   ]
 }
 
@@ -1734,6 +1752,24 @@ describe("module-boundaries — RULE C: o vocabulário do kernel não conhece m�
   it("missingRoots nomeia a raiz ausente", () => {
     const absent = resolve(SRC_DIR, "pasta-que-nao-existe")
     expect(missingRoots([SHARED_DIR, absent])).toEqual([absent])
+  })
+
+  it("um arquivo de rota listado em .platform-deleted deixa de ser exigido; o resto da casca, não", () => {
+    const project = mkdtempSync(join(tmpdir(), "web-deleted-"))
+    const shell = resolve(project, "apps", "web")
+    try {
+      mkdirSync(resolve(shell, "src", "_app"), { recursive: true })
+      writeFileSync(
+        resolve(project, ".platform-deleted"),
+        "# rotas em app/[locale]\napps/web/app/layout.tsx\napps/web/src/_app\n"
+      )
+      const required = requiredWebRoots(shell)
+      expect(required).not.toContain(resolve(shell, "app", "layout.tsx"))
+      expect(required).toContain(resolve(shell, "app", "error.tsx"))
+      expect(required).toContain(resolve(shell, "src", "_app"))
+    } finally {
+      rmSync(project, { recursive: true, force: true })
+    }
   })
 
   it("requiredWebRoots exige o app/ da casca (Vite: src/app, Next: src/_app + app/*.tsx)", () => {

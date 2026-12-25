@@ -10,7 +10,10 @@ import RootLayout, { metadata, resolveLocale } from "./root-layout"
 
 import type { ReactElement } from "react"
 
-vi.mock("next/navigation", () => ({
+// Espalha o módulo real: um provider que o produto registra pelo seam de locale pode chamar
+// outro hook daqui.
+vi.mock("next/navigation", async (importActual) => ({
+  ...(await importActual<object>()),
   usePathname: () => "/",
 }))
 

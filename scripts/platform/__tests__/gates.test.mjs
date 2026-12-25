@@ -199,44 +199,49 @@ test("AD-027: nenhum comando do pre-push é ligado a Docker", () => {
   assert.deepEqual(dockerBound, [])
 })
 
-test("GAT-06: full-suite.yml test-unit e test-coverage rodam após quality, e o ci.yml o chama sempre", () => {
-  const { jobs } = readYaml(FULL_SUITE_PATH)
-  const caller = readYaml(CI_WORKFLOW_PATH).jobs.suite
-  assert.equal(caller.uses, "./.github/workflows/full-suite.yml")
-  assert.equal(caller.needs, undefined)
-  assert.equal(caller.if, undefined)
-  const testUnitRuns = jobs["test-unit"].steps
-    .map((step) => step.run)
-    .filter(Boolean)
-  const testCoverageRuns = jobs["test-coverage"].steps
-    .map((step) => step.run)
-    .filter(Boolean)
-  assert.equal(jobs["test-unit"].needs, "quality")
-  assert.deepEqual(testUnitRuns, [
+// Minutos de runner: a suíte completa roda uma vez, no release. O ci.yml roda só o
+// gate leve, e os unitários rodam uma vez só, dentro de test:coverage.
+test("GAT-06: o ci.yml roda o gate leve e não chama a suíte completa; full-suite.yml roda test-coverage após quality", () => {
+  const ciJobs = readYaml(CI_WORKFLOW_PATH).jobs
+  assert.equal(ciJobs.suite, undefined)
+  for (const job of Object.values(ciJobs)) {
+    assert.equal(job.uses, undefined, "ci.yml não chama workflow reutilizável")
+  }
+  assert.equal(ciJobs.light.needs, undefined)
+  assert.equal(ciJobs.light.if, undefined)
+  assert.deepEqual(ciJobs.light.steps.map((step) => step.run).filter(Boolean), [
     "pnpm install --frozen-lockfile",
-    "pnpm test",
+    "pnpm turbo lint typecheck",
+    "pnpm --filter api db:check:journal",
   ])
+  const { jobs } = readYaml(FULL_SUITE_PATH)
+  assert.equal(jobs["test-unit"], undefined)
   assert.equal(jobs["test-coverage"].needs, "quality")
-  assert.ok(testCoverageRuns.includes("pnpm test:coverage"))
+  assert.ok(
+    jobs["test-coverage"].steps.some(
+      (step) => step.run === "pnpm test:coverage"
+    )
+  )
 })
 
 test("CI-01: .github/workflows/catalog.yml não existe mais", () => {
   assert.equal(existsSync(CATALOG_WORKFLOW_PATH), false)
 })
 
-test("CI-02: turbo lint typecheck e pnpm test aparecem exatamente uma vez em full-suite.yml, e o ci.yml não repete nenhum dos dois", () => {
+test("CI-02: turbo lint typecheck aparece uma vez em cada workflow, e nenhum dos dois roda pnpm test à parte", () => {
   const suiteRuns = allRunSteps(readYaml(FULL_SUITE_PATH).jobs)
   const ciRuns = allRunSteps(readYaml(CI_WORKFLOW_PATH).jobs)
-  assert.equal(
-    suiteRuns.filter((run) => run === "pnpm turbo lint typecheck").length,
-    1
+  for (const runs of [suiteRuns, ciRuns]) {
+    assert.equal(
+      runs.filter((run) => run === "pnpm turbo lint typecheck").length,
+      1
+    )
+    assert.equal(runs.filter((run) => run === "pnpm test").length, 0)
+  }
+  assert.ok(
+    !ciRuns.some((run) => /pnpm (test|turbo build|contract)/.test(run)),
+    "o ci.yml não roda teste, build nem contrato — isso é do release"
   )
-  assert.equal(suiteRuns.filter((run) => run === "pnpm test").length, 1)
-  assert.equal(
-    ciRuns.filter((run) => run === "pnpm turbo lint typecheck").length,
-    0
-  )
-  assert.equal(ciRuns.filter((run) => run === "pnpm test").length, 0)
 })
 
 test("CI-03: ci.yml e full-suite.yml pedem todos os comandos que os dois workflows originais rodavam, e nenhum a mais", () => {
@@ -251,7 +256,6 @@ test("CI-03: ci.yml e full-suite.yml pedem todos os comandos que os dois workflo
     "pnpm turbo build --filter=web",
     "pnpm turbo storybook:build --filter=web",
     "pnpm turbo storybook:build --filter=web-next",
-    "pnpm test",
     "pnpm test:coverage",
     "pnpm test:scripts",
     "pnpm catalog:lint",
@@ -267,7 +271,7 @@ test("CI-03: ci.yml e full-suite.yml pedem todos os comandos que os dois workflo
   }
   assert.ok(
     !runs.some((run) => run.includes("pnpm check")),
-    "pnpm check não deve mais rodar — quality e test-unit já cobrem lint/typecheck e test"
+    "pnpm check não deve mais rodar — quality e light já cobrem lint/typecheck"
   )
 })
 
@@ -279,11 +283,13 @@ test("full-suite.yml: o build do web leva NEXT_PUBLIC_API_URL placeholder (prere
   assert.equal(step.env.NEXT_PUBLIC_API_URL, "http://localhost:3000")
 })
 
-test("CI-04: ci.yml dispara em push main/develop e pull_request, nunca em tag", () => {
+test("CI-04: ci.yml dispara em push main/develop e pull_request, nunca em tag, e pula mudança só de documentação", () => {
   const { on } = readYaml(CI_WORKFLOW_PATH)
   assert.deepEqual(on.push.branches, ["main", "develop"])
   assert.equal(on.push.tags, undefined)
-  assert.ok("pull_request" in on)
+  const docsOnly = ["CHANGELOG.md", "**/*.md", ".ca-plans/**"]
+  assert.deepEqual(on.push["paths-ignore"], docsOnly)
+  assert.deepEqual(on.pull_request["paths-ignore"], docsOnly)
 })
 
 test("CI-05: só o step ADV-04 carrega if de pull_request", () => {

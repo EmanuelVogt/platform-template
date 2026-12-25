@@ -13,7 +13,7 @@ const ROOT_DIR = path.join(
 const WORKFLOWS_DIR = path.join(ROOT_DIR, ".github/workflows")
 const source = readFileSync(path.join(WORKFLOWS_DIR, "ci.yml"), "utf8")
 const workflow = parseYaml(source)
-const { suite, images, "deploy-staging": deployStaging } = workflow.jobs
+const { light, images, "deploy-staging": deployStaging } = workflow.jobs
 
 const buildSteps = images.steps.filter((step) =>
   step.uses?.startsWith("docker/build-push-action@")
@@ -21,16 +21,19 @@ const buildSteps = images.steps.filter((step) =>
 const buildFor = (file) => buildSteps.find((step) => step.with.file === file)
 const tagsOf = (step) => step.with.tags.trim().split("\n")
 
-test("suite runs on PR and push, for the product and the template alike", () => {
+test("light gate runs on PR and push, for the product and the template alike", () => {
   assert.deepEqual(workflow.on.push.branches, ["main", "develop"])
-  assert.deepEqual(workflow.on.push["paths-ignore"], ["CHANGELOG.md"])
   assert.ok("pull_request" in workflow.on)
-  assert.equal(suite.uses, "./.github/workflows/full-suite.yml")
-  assert.equal(suite.if, undefined)
+  assert.equal(workflow.jobs.suite, undefined)
+  assert.equal(light.uses, undefined)
+  assert.equal(light.if, undefined)
+  assert.ok(
+    light.steps.some((step) => step.run === "pnpm turbo lint typecheck")
+  )
 })
 
-test("images: develop pushes only, product only, after the suite", () => {
-  assert.deepEqual(images.needs, ["detect", "suite"])
+test("images: develop pushes only, product only, after the light gate", () => {
+  assert.deepEqual(images.needs, ["detect", "light"])
   assert.match(images.if, /github\.event_name == 'push'/)
   assert.match(images.if, /github\.ref == 'refs\/heads\/develop'/)
   assert.match(images.if, /needs\.detect\.outputs\.template != 'true'/)

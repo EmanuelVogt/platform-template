@@ -16,9 +16,10 @@ the hooks resolve it (`PLATFORM_MAIN_BRANCH`, then `origin/HEAD`, then whichever
 
 ## Verification
 
-The one rule for what to run locally; every other skill points here. CI and the release run the
-full suite on every push (§ Gates), so a local run is sized to the change — by risk and reach:
-what it can break, who consumes it, what is already green since the last edit.
+The one rule for what to run locally; every other skill points here. No test runs on a push —
+CI is lint and typecheck, the full suite waits for the release (§ Gates) — so the local run is
+the only test a change gets before then. It is sized to the change, by risk and reach: what it
+can break, who consumes it, what is already green since the last edit.
 
 | The change                                                                                                 | Run locally                                                                                                   |
 | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -120,7 +121,7 @@ and fails on the first failing step. Coverage runs in the release full suite, no
 Self-installs on `pnpm install` (`prepare` script). Emergency escape: `git push --no-verify`
 (the prod build still typechecks).
 
-**CI.** `.github/workflows/ci.yml` calls `full-suite.yml` (`quality`, `test-unit`, `test-coverage`) on every PR and push; on push to `develop` it builds the images and redeploys staging. `release.yml` runs the same suite before tagging, only from the `production` branch. Template-only gates (`catalog:*`, `test:scripts`, `template:smoke`) live in `template-ci.yml`, which a product does not receive.
+**CI.** `.github/workflows/ci.yml` runs the light gate (`light`: lint, typecheck, migrations journal) on every PR and push, and nothing when only docs changed; on push to `develop` it then builds the images and redeploys staging. The full suite runs once, at the release: `release.yml` calls `full-suite.yml` (`quality`, `tooling`, `test-coverage`) before tagging, only from the `production` branch. Template-only gates (`catalog:*`, `test:scripts`, `template:smoke`) live in `template-ci.yml`, which a product does not receive.
 
 A **local commit triggers neither gate.** What to run before asking for review: § Verification.
 

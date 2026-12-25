@@ -11,7 +11,7 @@ testcontainers. Vitest `projects` runs every app test; `pnpm test:scripts` (node
 Code rules: [`code-quality`](../code-quality/SKILL.md).
 
 What to run for a change, and when: [`dev-workflow`](../dev-workflow/SKILL.md) § Verification.
-`pnpm test:coverage` (Docker up) is the gate of CI and the release, not of every local change.
+`pnpm test:coverage` (Docker up) is the gate of the release, not of every local change or push.
 
 ## What counts as proof
 

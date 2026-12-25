@@ -1,10 +1,15 @@
 name: CI
 
+# Gate leve: lint, typecheck e o journal de migrations em todo push e PR. A suíte completa
+# (builds, contrato, testes, cobertura, e2e) roda uma vez, no corte de versão
+# (`release.yml` chama `full-suite.yml`) — minutos de runner são a restrição.
+# Push ou PR que só toca documentação não dispara nada.
 on:
   push:
     branches: [main, develop]
-    paths-ignore: [CHANGELOG.md]
+    paths-ignore: [CHANGELOG.md, "**/*.md", ".ca-plans/**"]
   pull_request:
+    paths-ignore: [CHANGELOG.md, "**/*.md", ".ca-plans/**"]
 
 permissions:
   contents: read
@@ -32,14 +37,27 @@ jobs:
             echo "template=false" >> "$GITHUB_OUTPUT"
           fi
 
-  suite:
-    name: Full suite
-    uses: ./.github/workflows/full-suite.yml
+  light:
+    name: Lint + typecheck
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # O journal é comparado com o da branch base; clone raso não a alcança.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo lint typecheck
+      - run: pnpm --filter api db:check:journal
 
   images:
     name: Images (api + web)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    needs: [detect, suite]
+    needs: [detect, light]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/develop' &&
       needs.detect.outputs.template != 'true'

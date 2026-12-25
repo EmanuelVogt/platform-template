@@ -60,7 +60,7 @@ test("dev-workflow's CI job names exist as real job keys in full-suite.yml", () 
   const jobKeys = [...jobsBlock.matchAll(/^\s{2}([a-z-]+):\s*$/gm)].map(
     (m) => m[1]
   )
-  for (const job of ["quality", "test-unit", "test-coverage"]) {
+  for (const job of ["quality", "tooling", "test-coverage"]) {
     assert.ok(
       jobKeys.includes(job),
       `full-suite.yml must declare a "${job}" job`
@@ -69,7 +69,7 @@ test("dev-workflow's CI job names exist as real job keys in full-suite.yml", () 
 
   assert.match(
     read(".agents/skills/dev-workflow/SKILL.md"),
-    /`quality`[^`]*`test-unit`[^`]*`test-coverage`/,
-    "dev-workflow must name quality/test-unit/test-coverage as the real CI jobs"
+    /`quality`[^`]*`tooling`[^`]*`test-coverage`/,
+    "dev-workflow must name quality/tooling/test-coverage as the real full-suite jobs"
   )
 })

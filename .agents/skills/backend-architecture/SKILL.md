@@ -126,7 +126,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   aggregator `src/db/schema.ts` (kernel tables directly, installed entries via the generated `platform-schema.ts`)
   feeds Drizzle and the `DatabaseModule`; `schema-completeness` fails a table it cannot reach. A migration is
   `NNNN_<module>_<slug>.sql` plus a journal entry whose `when` exceeds every existing one; it touches one schema (two
-  owners → both names); once applied it is never renamed or rewritten. `db:check:journal` (first pre-push step, and a `quality` step in `full-suite.yml` where an unresolved base fails) checks
+  owners → both names); once applied it is never renamed or rewritten. `db:check:journal` (first pre-push step, and a step of `light` in `ci.yml` and of `quality` in `full-suite.yml`, where an unresolved base fails) checks
   journal ↔ SQL pairing, increasing `when` and a new migration against origin's default branch — one born in the past is silently
   skipped forever; the migrator also fails when an applied-vs-journal comparison finds a skipped entry. `module add` generates an entry's migrations inside the product. A product's own migrations come from
   `pnpm --filter api db:generate:product <name>` (numbered `1000+`; the journal check rejects any other range for a new migration).

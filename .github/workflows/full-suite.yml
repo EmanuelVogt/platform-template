@@ -1,7 +1,7 @@
 name: Full suite
 
-# Suíte completa reutilizável: o `ci.yml` do template a chama (jobs template-only) e o
-# `release.yml` do produto a chama antes de publicar.
+# Suíte completa reutilizável: só o `release.yml` do produto a chama, antes de publicar.
+# O `ci.yml` roda o gate leve (lint + typecheck) em push e PR.
 on: workflow_call
 
 permissions:
@@ -58,20 +58,6 @@ jobs:
           DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
           REDIS_URL: redis://localhost:6379
 
-  test-unit:
-    name: Unit (api + web)
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    needs: quality
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-
   tooling:
     name: Harness + eslint-config
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
@@ -103,7 +89,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # ubuntu-latest já provê o Docker daemon que o testcontainers usa.
       # test:coverage roda unit+int+e2e num processo Vitest só, funde a cobertura
-      # e aplica os thresholds por glob — falha o build se erodir.
+      # e aplica os thresholds por glob — falha o build se erodir. É a única rodada
+      # dos unitários: um job `pnpm test` à parte repetiria os mesmos testes.
       - run: pnpm test:coverage
       # Piso por arquivo sobre o relatório que o passo acima acabou de escrever.
       - run: pnpm coverage:floor

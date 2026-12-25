@@ -4,6 +4,20 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v9.1.0
+
+`ca-full-cycle` can close a low-risk run without the independent Reviewer, so a screen adjustment no longer pays for a review sized for a payment flow.
+
+### Changes
+
+1. **Plan may waive the Reviewer (#141).** The decision is made once, in the `plan.md` header (`**Reviewer:** yes | waived — <reason>`); no line means the Reviewer runs. It is never waived for a P0 run or one that touches permissions, money, data integrity, a migration or schema, the HTTP contract, shared code, root config, more than one package or an Exclusive task (`.agents/skills/ca-full-cycle/SKILL.md` § When the Reviewer is waived).
+2. **A waiver can only be revoked after Plan.** A diff that reaches the list above, a deviation, a fix round, a red Final gate or a broken-vs-AC finding at QA brings the Reviewer back.
+3. **A waived run still closes with evidence.** The orchestrator runs the Final gate once, checks the evidence of each AC and writes `review.md`; the QA handoff says that no independent review ran, and why (`references/review.md` § 1a).
+
+### Child migration steps (copier update from v9.0.0)
+
+None — copier update is enough.
+
 ## v9.0.0
 
 A push stops paying for the whole test suite, and the agent sizes its checks to the change. CI on push and pull request becomes a light gate (static checks, contract, conformance specs and the unit tests the diff reaches); the full suite, with integration, e2e and coverage, runs once, at the release. `ca-full-cycle` moves to 1.4.1, where tests and gates are a judgement made at Plan and audited by the Reviewer. Major because staging is no longer gated by the full suite and the CI job names changed.

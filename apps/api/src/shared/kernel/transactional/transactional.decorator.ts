@@ -1,6 +1,7 @@
 import { copyMethodMetadata } from "../decorators/copy-method-metadata"
 import { NonTransactionalInTransactionError } from "../errors/transaction-scope.errors"
 
+import { isTransactionalPassThroughAllowed } from "./pass-through"
 import { hasActiveTransaction } from "./transaction-context"
 import {
   getActiveTransactionManager,
@@ -11,9 +12,9 @@ type AsyncMethod = (...args: unknown[]) => Promise<unknown>
 
 /**
  * Abre (ou faz join em) uma transação no `TransactionManager` ao redor do
- * método. Fora de ambiente de teste, manager ausente é erro fail-loud (nunca
- * executar em autocommit silencioso); em `NODE_ENV=test` cai no pass-through
- * deliberado do unit test (sem DI, sem manager registrado).
+ * método. Manager ausente rejeita (nunca executar em autocommit silencioso), em
+ * qualquer ambiente; só o opt-in do setup unitário
+ * (`allowTransactionalPassThrough`) executa o método direto.
  */
 export function Transactional(opts: TxOptions = {}): MethodDecorator {
   return (_target, propertyKey, descriptor: PropertyDescriptor): void => {
@@ -25,9 +26,11 @@ export function Transactional(opts: TxOptions = {}): MethodDecorator {
       const invoke = (): Promise<unknown> => original.apply(this, args)
       const manager = getActiveTransactionManager()
       if (!manager) {
-        if (process.env.NODE_ENV === "test") return invoke()
-        throw new Error(
-          `@Transactional sem TransactionManager registrado (onModuleInit não rodou antes de ${String(propertyKey)})`
+        if (isTransactionalPassThroughAllowed()) return invoke()
+        return Promise.reject(
+          new Error(
+            `@Transactional sem TransactionManager registrado (onModuleInit não rodou antes de ${String(propertyKey)})`
+          )
         )
       }
       return manager.run(invoke, opts)

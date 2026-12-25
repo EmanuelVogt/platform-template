@@ -3,6 +3,7 @@
 // que roda antes deles.
 import "reflect-metadata"
 
+import { allowTransactionalPassThrough } from "../../src/shared/kernel/transactional/pass-through"
 import { applySharedTestEnv } from "../../src/shared/test/env"
 
 // Env mínima para testes unitários (não conectam ao banco). `env()` valida
@@ -11,3 +12,5 @@ import { applySharedTestEnv } from "../../src/shared/test/env"
 // precisa ser uma URL válida — nenhum teste unitário abre conexão.
 applySharedTestEnv()
 process.env.DATABASE_URL = "postgres://localhost:5432/platform_test"
+
+allowTransactionalPassThrough()

@@ -107,6 +107,9 @@ the kernel's own dispatcher — a module passes its via `DELIVERY_DISPATCHERS(ap
 - **`test-db.ts`** — each worker talks to its own database, `test_w${VITEST_POOL_ID}` (the slot id,
   `1..maxWorkers`, shared by every project of the run — not only the four of `api-int`), cloned
   from the migrated database; suites truncate freely without races.
+- **`unit-env.ts`** — the only setup that calls `allowTransactionalPassThrough()`: with no manager
+  registered, `@Transactional` runs the method directly. In integration it rejects instead, so a
+  spec uses `withTestDb`, or calls `onModuleInit()` on the manager it builds.
 - **`e2e-env.ts`** — locks external IO before the app boots: `MAIL_TRANSPORT=log` and the e-mail/R2
   credentials wiped from the env. The dev `.env` carries a real key and the delivery dispatcher
   runs in the background — without this lock, a flow that triggers an e-mail would actually send it.

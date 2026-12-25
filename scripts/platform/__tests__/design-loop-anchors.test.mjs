@@ -96,9 +96,7 @@ const AC09 = {
     "`Done when`",
     "proposal parity",
   ],
-  [`${FLOW}/review.md`]: [
-    "the QA script lists each `Screens/<slice>/<Page>` story",
-  ],
+  [`${FLOW}/review.md`]: ["opened in the running app"],
   [`${FLOW}/cards/worker.md`]: [
     "`design-loop`",
     "`Design ref:`",

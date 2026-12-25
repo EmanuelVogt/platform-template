@@ -3,7 +3,7 @@ name: ca-full-cycle
 description: End-to-end feature pipeline with one human gate before code: Research, then autonomous Plan, Implement, Review, and a human QA loop. Use for "full cycle", "research this and implement it", "QA findings", "resume full-cycle".
 license: CC-BY-4.0
 metadata:
-  version: 1.5.0
+  version: 1.5.1
   based-on: TLC Spec-Driven 3.2.0 by Felipe Rodrigues (github.com/felipfr), CC-BY-4.0. Keeps the wave/cluster delegation model, the tier-per-dispatch economics and the independent-verification stance; trims four phase gates down to one, adds a per-wave verifier and closes with a human QA loop.
 ---
 

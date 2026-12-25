@@ -82,19 +82,16 @@ lacks) or a subjective acceptance where the user's opinion IS the verdict (look 
 tone, "is this what I wanted"). Everything the agent proved is shown as one evidence line per AC,
 never re-asked. Nothing left for a person → no script: evidence summary + ask for "qa ok".
 
-**Visual acceptance ships as a Storybook link (standing user rule, 2026-12-01; supersedes the
-2026-09-30 screenshot rule).** When the subjective part is how a screen looks and the screen is a
-story, the orchestrator makes sure the Storybook dev server runs from the run's checkout (reuse
-one already serving it, else start it in the background), confirms each story id in its
-`index.json`, and hands the user one `http://localhost:<port>/?path=/story/<id>` link per screen,
-alone on its line, with what to judge in it ("o subtítulo do drawer nomeia o público?").
-Screenshots stay agent-side evidence (wave verifier, L-02), never handed over in place of the
-link. A screenshot reaches the user only for a screen with no story; a step stays in the script
-only where neither carries the judgement: interaction feel, a real device, the user's own
-browser state.
+**The human judges the running app.** Before the handoff the orchestrator leaves the feature
+working on the local dev host, from the run's checkout: `pnpm dev:setup` when it has no profile yet,
+pending dev migrations applied, api and web up, `/health` green, and every config the feature needs
+in place — what only the user can supply is asked for and confirmed before the script. The script
+gives one step per screen, with the exact URL alone on its line and what to judge in it ("does the
+drawer subtitle name the audience?"). Storybook stories and screenshots stay agent-side evidence
+(wave verifier, QA Log), never handed over in place of the app. A feature that cannot run locally is
+the exception: say why, then link its story.
 
-**QA is desktop-first (standing user rule, 2026-10-07).** Link the desktop stories; mobile
-stories or screenshots only when the user asks for them in that feature. Mobile checks that are
+**QA is desktop-first (standing user rule, 2026-10-07).** Steps are for a desktop window; a mobile step only when the user asks for it in that feature. Mobile checks that are
 not a print (`probe:overflow`, element measurements) still run.
 
 Announce completion in ONE compact block (user's language): what shipped (per AC, one line), the
@@ -113,8 +110,7 @@ Checks: [what ran — Final gate scoped|full, closing gate — and what was skip
 Reply "qa ok" to close, or the item numbers that failed + what you saw.
 ```
 
-UI run: the QA script lists each `Screens/<slice>/<Page>` story to open in Storybook, one step
-per screen.
+UI run: one step per screen the run added or changed, opened in the running app.
 
 Rules: only steps that survive the agent-QA filter above become steps (machine-proved ones — `gate`, internal `test` — are
 already evidenced in `review.md`; do not ask a human to re-prove them). All ACs machine-proved,

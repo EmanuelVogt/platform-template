@@ -27,7 +27,8 @@ Non-UI runs never read this skill.
 
 A run that needs no prototype (it only reuses existing stories, or changes copy or a token)
 skips steps 2-4 and states `Design: none — <reason>` in the brief; steps 1, 5 and 6 still hold.
-Storybook links are what the gate and QA show; a PNG is a fallback for a screen with no story.
+Storybook links are what the brief gate shows, a PNG the fallback for a screen with no story; QA
+shows the running app (`ca-full-cycle` review.md § 2).
 
 1. **Inventory.** Read the catalog and the brand book. Classify every component the run needs as
    reused, modified or new.
@@ -45,8 +46,8 @@ Storybook links are what the gate and QA show; a PNG is a fallback for a screen 
    [stories.md](references/stories.md). Checks: `pnpm vitest run --project web src/shared/test` (story coverage, `.md` coverage,
    catalog freshness — the same guards `pnpm test` runs), `pnpm lint` (`platform/no-raw-ui`, active once `shared/ui` holds a
    component), `pnpm design:proposals` (a throwing proposal fails before the gate).
-6. **QA.** The QA script lists each `Screens/<slice>/<Page>` story. The reviewer compares it
-   with the approved PNG; divergence is a finding.
+6. **QA.** The reviewer compares each `Screens/<slice>/<Page>` story with the approved PNG;
+   divergence is a finding. The human judges the screen in the running app, never the story.
 7. **Retire.** A proposal lives from the brief gate to run-level Done; the closeout deletes it
    (the PNGs stay). After Done the truth is the `Screens/` stories.
 

@@ -449,6 +449,45 @@ describe("TransactionManager (integração)", () => {
     expect(await ids()).toEqual(["irmao-ok"])
   })
 
+  it("conflito de serialização real (40001) reexecuta e commita uma vez", async () => {
+    await insert("disputado")
+    let release: () => void = () => undefined
+    // Encadeado fora da tx: dentro dela o pool recusaria a segunda conexão.
+    const concurrent = new Promise<void>((resolve) => {
+      release = resolve
+    }).then(() =>
+      suite.db
+        .update(processedEvents)
+        .set({ processedAt: sql`now()` })
+        .where(eq(processedEvents.eventId, "disputado"))
+    )
+    const commits: number[] = []
+    let runs = 0
+
+    await suite.txm.run(
+      async () => {
+        runs += 1
+        const attempt = runs
+        suite.txm.onCommit(() => {
+          commits.push(attempt)
+        })
+        const tx = suite.txm.getExecutor()
+        await tx.select().from(processedEvents)
+        release()
+        await concurrent
+        await tx
+          .update(processedEvents)
+          .set({ consumer: `tentativa-${String(attempt)}` })
+          .where(eq(processedEvents.eventId, "disputado"))
+      },
+      { isolation: "repeatable read" }
+    )
+
+    const rows = await suite.db.select().from(processedEvents)
+    expect(rows.map((r) => r.consumer)).toEqual(["tentativa-2"])
+    expect(commits).toEqual([2])
+  })
+
   describe("@NonTransactional", () => {
     class Io {
       @NonTransactional("io externo")

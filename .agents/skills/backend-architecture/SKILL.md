@@ -110,7 +110,10 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   rollback-only: the root refuses to commit and skips `onCommit` even if the caller swallowed the error. A join (or
   savepoint) asking for a stricter `isolation`, or `readOnly` inside a read-write transaction, throws — options only
   apply when the physical transaction opens. A scope that already finished throws on `getExecutor`/`run`/`onCommit`
-  (a stray promise outliving the transaction). `READ COMMITTED` by default; `REPEATABLE READ` for conditional read-then-write without a
+  (a stray promise outliving the transaction). SQLSTATE `40001`/`40P01` reaching the root (directly or in `cause`) re-runs
+  the whole body, up to 3 attempts, each with a fresh scope: an aborted attempt's `onCommit` never runs, anything else the
+  body does outside the database repeats. Never swallow a query error inside a transaction: Postgres has already aborted
+  it and answers `COMMIT` with a silent rollback, so wrap the risky part in `requires_new`. `READ COMMITTED` by default; `REPEATABLE READ` for conditional read-then-write without a
   pessimistic lock; `SERIALIZABLE` rarely. `onCommit` is for cache, metric or webhook — never a domain event.
   `outsideTransaction()` alone reaches the root executor and throws inside a transaction: a record that must survive
   rollback is written outside, a success record inside. The manager stamps actor, correlation and origin on the

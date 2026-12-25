@@ -7,6 +7,7 @@ import {
   type DrizzleExecutor,
 } from "../../infra/database/drizzle.provider"
 import { RequestContext } from "../context/request-context"
+import { isTransientTransactionError } from "../database/pg-errors"
 import {
   describeCaller,
   NestedAcquisitionError,
@@ -42,6 +43,8 @@ export type TxOptions = {
   readOnly?: boolean
   propagation?: "required" | "requires_new"
 }
+
+const MAX_ATTEMPTS = 3
 
 let activeManager: TransactionManager | null = null
 
@@ -93,9 +96,8 @@ export class TransactionManager implements OnModuleInit {
 
   // Registro INTENCIONALMENTE sem desregistro no shutdown: onModuleDestroy
   // roda ANTES do onApplicationShutdown dos dispatchers (fases do Nest), então
-  // desregistrar aqui faria o drain do outbox processar handlers com
-  // @Transactional no-op — insert em autocommit e onCommit lançando. O
-  // singleton morre com o processo (prod) ou com o module registry do runner.
+  // desregistrar aqui faria o @Transactional dos handlers rejeitar durante o
+  // drain do outbox. O singleton morre com o processo (prod) ou com o module registry do runner.
   onModuleInit(): void {
     setActiveManager(this)
   }
@@ -135,6 +137,13 @@ export class TransactionManager implements OnModuleInit {
     scope.onCommit.push(cb)
   }
 
+  /**
+   * Abre a transação ou entra na corrente. Ao abrir, 40001 e 40P01 reexecutam
+   * `fn` do início, até três tentativas: efeito fora do banco dentro de `fn`
+   * se repete, então vai para `onCommit`, que só roda na tentativa que termina
+   * sem erro. `fn` não pode engolir erro de query: o Postgres já abortou a
+   * transação e responde ROLLBACK ao COMMIT sem avisar.
+   */
   async run<T>(fn: () => Promise<T>, opts: TxOptions = {}): Promise<T> {
     const existing = currentTxScope()
     if (existing?.closed) throw new TransactionClosedError()
@@ -154,6 +163,19 @@ export class TransactionManager implements OnModuleInit {
 
     if (existing) return this.runSavepoint(existing, fn)
 
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.runRoot(fn, opts)
+      } catch (err) {
+        if (attempt >= MAX_ATTEMPTS || !isTransientTransactionError(err)) {
+          throw err
+        }
+        this.log.warn("transaction.retry", { attempt, err })
+      }
+    }
+  }
+
+  private async runRoot<T>(fn: () => Promise<T>, opts: TxOptions): Promise<T> {
     const scope = newTxScope(this.db, {
       isolation: opts.isolation,
       readOnly: opts.readOnly,

@@ -18,6 +18,55 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
+  # O que as matrizes caras precisam rodar neste commit. `entries`: as entradas que o diff
+  # alcança. `released`: o template-release.yml já está rodando neste mesmo commit, com a
+  # matriz inteira — repetir aqui só disputaria runner com ele.
+  scope:
+    name: Scope
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      entries: ${{ steps.entries.outputs.entries }}
+      released: ${{ steps.released.outputs.released }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: ".nvmrc"
+      - id: entries
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          entries="$(node scripts/platform/ci-catalog-scope.mjs "$BASE")"
+          echo "entries=$entries" >> "$GITHUB_OUTPUT"
+          echo "catalog entries in scope: $entries" >> "$GITHUB_STEP_SUMMARY"
+      # `pnpm platform release --push` empurra e só depois dispara o release: a espera curta
+      # cobre essa janela, e só existe quando a versão do topo do changelog não tem tag.
+      # Sem run encontrado (ou com a API fora), as matrizes rodam aqui.
+      - id: released
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/^## v\([0-9][0-9.]*\)$/\1/p' docs/dev/template-changelog.md | head -n 1)"
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            exit 0
+          fi
+          for _ in 1 2 3 4; do
+            runs="$(gh run list --workflow template-release.yml --commit "$GITHUB_SHA" \
+              --json status --jq '[.[] | select(.status != "completed")] | length' || echo 0)"
+            if [ "$runs" -gt 0 ]; then
+              echo "released=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::template-release.yml is running on this commit; it owns the catalog and smoke matrices"
+              exit 0
+            fi
+            sleep 5
+          done
+
   gates:
     name: Gates
     runs-on: ubuntu-latest
@@ -46,11 +95,13 @@ jobs:
 
   catalog:
     name: "catalog:check (${{ matrix.entry }} / ${{ matrix.web_stack }})"
+    needs: scope
+    if: needs.scope.outputs.released != 'true' && needs.scope.outputs.entries != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        entry: [identity, attachment, audit, notification, tag, professional]
+        entry: ${{ fromJSON(needs.scope.outputs.entries) }}
         web_stack: [vite, next]
         exclude:
           # `notification` não declara `web` nem `dependsOn`: as duas pernas
@@ -100,6 +151,8 @@ jobs:
 
   catalog-all:
     name: "catalog:check (all entries together)"
+    needs: scope
+    if: needs.scope.outputs.released != 'true' && needs.scope.outputs.entries != '[]'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -142,6 +195,8 @@ jobs:
 
   smoke:
     name: "template:smoke (${{ matrix.web_stack }})"
+    needs: scope
+    if: needs.scope.outputs.released != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

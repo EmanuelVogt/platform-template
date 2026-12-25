@@ -4,7 +4,9 @@ name: Template release
 # gates the given main commit and tags exactly that commit, so main never has to
 # stand still while the gate runs. The version is the changelog's top section at
 # that commit; the preflight in `verify` refuses an existing tag or an unbumped
-# catalog entry. One release at a time: the concurrency group queues the next.
+# catalog entry. Every gate starts right after `resolve`, side by side with `verify`;
+# only `tag` waits for all of them. One release at a time: the concurrency group
+# queues the next.
 on:
   workflow_dispatch:
     inputs:
@@ -104,7 +106,7 @@ jobs:
 
   catalog:
     name: "catalog:check (${{ matrix.entry }} / ${{ matrix.web_stack }})"
-    needs: [resolve, verify]
+    needs: resolve
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -160,7 +162,7 @@ jobs:
 
   catalog-all:
     name: "catalog:check (all entries together)"
-    needs: [resolve, verify]
+    needs: resolve
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -204,7 +206,7 @@ jobs:
 
   smoke:
     name: "template:smoke (${{ matrix.web_stack }})"
-    needs: [resolve, verify]
+    needs: resolve
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -229,7 +231,7 @@ jobs:
 
   coverage:
     name: "Coverage gate (api int + e2e, testcontainers)"
-    needs: [resolve, verify]
+    needs: resolve
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

@@ -58,6 +58,7 @@ _exclude:
   - lefthook-local.yml
   - scripts/template-smoke.mjs
   - scripts/platform/catalog-check.mjs
+  - scripts/platform/ci-catalog-scope.mjs
   - scripts/platform/catalog-lint.mjs
   - scripts/platform/catalog-stage.mjs
   - scripts/platform/catalog-eslint.mjs

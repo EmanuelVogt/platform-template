@@ -4,6 +4,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { parse as parseYaml } from "yaml"
+import { catalogScope, readEntries } from "../ci-catalog-scope.mjs"
 import { discoverEntries } from "../lib/entries.mjs"
 
 // GT10 — a v2.4.0 saiu com um defeito que só afetava `web_stack=next` enquanto a
@@ -120,7 +121,12 @@ function findMissingCommands(ciJobs, releaseJobs) {
   )
 }
 
+// `images` constrói a imagem do produto e nem roda no template (`detect.outputs.template`):
+// a matriz dele é por serviço, não uma dimensão de gate.
+const NOT_A_GATE = new Set(["images"])
+
 function matrixDimensions(jobs, jobName) {
+  if (NOT_A_GATE.has(jobName)) return null
   const matrix = jobs[jobName]?.strategy?.matrix
   return matrix ? Object.keys(matrix).sort() : null
 }
@@ -158,7 +164,7 @@ const ci = {
 }
 const release = readWorkflow(RELEASE_PATH)
 
-test("C8: a matriz `entry` do ci e do release é exatamente o conjunto de entradas de catalog/", () => {
+test("C8: a matriz `entry` do release e o escopo completo do ci são exatamente o conjunto de entradas de catalog/", () => {
   const discovered = discoverEntries(path.join(ROOT_DIR, "catalog"))
     .map(
       (dir) =>
@@ -166,15 +172,24 @@ test("C8: a matriz `entry` do ci e do release é exatamente o conjunto de entrad
     )
     .filter((name, index, all) => all.indexOf(name) === index)
     .sort()
+  assert.deepEqual(
+    [...release.jobs.catalog.strategy.matrix.entry].sort(),
+    discovered,
+    "template-release.yml: matriz entry diverge de catalog/"
+  )
+  // O CI verifica só o que o diff alcança (ci-catalog-scope.mjs); sem base, tudo.
+  assert.equal(
+    ci.jobs.catalog.strategy.matrix.entry,
+    "${{ fromJSON(needs.scope.outputs.entries) }}"
+  )
+  assert.deepEqual(
+    catalogScope({ entries: readEntries(path.join(ROOT_DIR, "catalog")) }),
+    discovered
+  )
   for (const [label, jobs] of [
     ["template-ci.yml", ci.jobs],
     ["template-release.yml", release.jobs],
   ]) {
-    assert.deepEqual(
-      [...jobs.catalog.strategy.matrix.entry].sort(),
-      discovered,
-      `${label}: matriz entry diverge de catalog/`
-    )
     assert.ok(
       jobs["catalog-all"],
       `${label}: falta a perna que instala todas as entradas juntas`

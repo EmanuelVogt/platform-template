@@ -69,6 +69,21 @@ test("tag é cortada no sha resolvido e depende de todos os gates", () => {
   )
 })
 
+test("todo gate parte junto, logo depois de resolve — só a tag espera por todos", () => {
+  const { jobs } = readWorkflow()
+  for (const [name, job] of Object.entries(jobs)) {
+    if (name === "resolve") continue
+    if (name === "tag") {
+      assert.deepEqual(
+        [...job.needs].sort(),
+        Object.keys(jobs)
+          .filter((other) => other !== "tag")
+          .sort()
+      )
+    } else assert.equal(job.needs, "resolve", name)
+  }
+})
+
 test("tag é o único job com permissions.contents write", () => {
   const { jobs } = readWorkflow()
   const jobsWithWrite = Object.entries(jobs)

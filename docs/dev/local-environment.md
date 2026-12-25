@@ -20,6 +20,24 @@ at the root.
 - `REDIS_URL` is optional: without it rate limits hold per instance only. The compose Redis
   keeps local dev on the same path as production.
 
+## One command
+
+```bash
+pnpm dev:setup   # then: pnpm dev
+```
+
+It writes `apps/api/.env` and `apps/web/.env` from the examples, installs the dependencies, brings
+up Postgres and Redis and applies the migrations. Repeating it is safe: an `.env` that exists is
+kept (`--force` rewrites it), and `--seed` also runs `db:seed`. The sections below are the same steps
+by hand.
+
+**In a worktree** the same command derives the profile from the main checkout's `.env` files: its own
+api and web ports, database (`<db>_<worktree>`), Redis index and cookie prefix, on the main checkout's
+containers. `--shared-db` keeps the main checkout's database and session. Run it in the main checkout
+first; the worktree needs its `.env` files to copy secrets from. The web port comes from the worktree
+path (50 slots): two worktrees that land on the same one need a different name. The database stays
+behind when the worktree is removed: `dropdb` it, or leave it for `docker compose down -v`.
+
 ## Bring up the infra
 
 ```bash

@@ -78,6 +78,8 @@ git worktree add .worktrees/<slug> -b <branch> <default-branch>
 git worktree move <src> <dst>     # moving an existing one
 ```
 
+To run the app there: `pnpm dev:setup` inside it (own ports, database and cookies; `docs/dev/local-environment.md`).
+
 **Closing a worktree:** merge locally into the default branch; the run's own closeout — `.ca-plans/<feature>/`
 stays where it is, `plan.md`'s header flips to `Status: Done` — happens in place. **Never** move or rename the run's folder: nothing moves,
 nothing renames (the closeout only deletes a UI run's `design/*.stories.tsx`) — a finished run is found by its `Status:` line, not by which directory it sits in.

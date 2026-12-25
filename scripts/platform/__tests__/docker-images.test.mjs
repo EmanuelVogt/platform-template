@@ -53,3 +53,11 @@ test("the kernel api images carry no chromium or puppeteer", () => {
     )
   }
 })
+
+test("the api healthcheck leaves room for a long boot migration", () => {
+  const [, seconds] =
+    /^HEALTHCHECK .*--start-period=(\d+)s/m.exec(
+      codeOf("apps/api/Dockerfile")
+    ) ?? []
+  assert.ok(Number(seconds) >= 600, `--start-period=${seconds}s`)
+})

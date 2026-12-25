@@ -51,7 +51,9 @@ COPY --chown=node:node --chmod=0755 apps/api/docker-entrypoint.sh        ./docke
 USER node
 EXPOSE 3000
 # Liveness pura (/health não toca o banco): não derruba o container se o Postgres oscilar
-HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+# start-period de 10 min: o entrypoint migra antes de a api escutar. A primeira
+# resposta boa encerra o período, então um boot normal não espera por ele.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=600s --retries=3 \
   CMD node -e "require('http').get('http://127.0.0.1:'+(process.env.PORT||3000)+'/health',r=>process.exit(r.statusCode<400?0:1)).on('error',()=>process.exit(1))"
 # Commit da imagem: o CI passa GIT_SHA; /health devolve em `version` (SERVICE_VERSION).
 # Por último no runner, para o SHA invalidar só esta layer.

@@ -67,6 +67,13 @@ the non-root `nextjs` user. Exposes port **3000**, with no nginx — the standal
 Migrations are fail-fast: a wrong schema aborts the boot. `RUN_MIGRATIONS=false` only
 makes sense when a dedicated job migrates and the replicas only serve.
 
+The api only listens after them, so the image healthcheck forgives failures for the first
+10 minutes (`--start-period=600s`; the first good answer ends it). A migration that needs
+longer goes through a dedicated job, or the container is marked unhealthy mid-migration.
+The trade-off: an api that hangs at boot without exiting is reported after about 11 minutes, and
+a rolling deploy waits that long. The deploy job itself polls the health URL for 5 minutes, so a
+longer migration turns the job red even when the container ends up healthy.
+
 The module boot seed replaces the old single template script: the entrypoint globs every
 installed module's own `seeds/bootstrap.js` (e.g. `identity`'s superuser) and runs each one.
 Every seed under this glob is idempotent (`onConflictDoNothing` by email) and safe on every

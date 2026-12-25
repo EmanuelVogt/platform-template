@@ -6,6 +6,7 @@ import assert from "node:assert/strict"
 import {
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -227,7 +228,8 @@ test("the command gets only existing specs, relative to apps/api, cwd apps/api",
     seen.argv,
     SPEC_PATHS.map((spec) => spec.slice("apps/api/".length))
   )
-  assert.equal(seen.cwd, join(fx.root, "apps", "api"))
+  // macOS: tmpdir() is /var/…, a symlink to /private/var/…, and the child reports the real path.
+  assert.equal(seen.cwd, realpathSync(join(fx.root, "apps", "api")))
 })
 
 test("no existing spec means nothing to verify", () => {

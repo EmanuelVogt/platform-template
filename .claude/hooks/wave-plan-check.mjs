@@ -63,8 +63,10 @@ const parseEntries = (raw) => {
 }
 
 // `- **Touches**: a, b` · `**Touches:** a, b` · `Touches:` + bullets, also
-// mid-line after `·`; the value runs to a blank line, a heading or the next
-// bold field (a bold label, never the `**` of a glob).
+// mid-line after `·`; the value runs to a blank line, a heading, the next
+// bold field (a bold label, never the `**` of a glob) or the next plain
+// `Label:` line — the prose of `Done when:` and `Tests:` names files the task
+// does not own.
 const fieldValue = (body, name) => {
   const re = new RegExp(`\\b${name}(?:\\*\\*)?:(?:\\*\\*)?\\s*(.*)$`, "m")
   const m = re.exec(body)
@@ -78,7 +80,8 @@ const fieldValue = (body, name) => {
     if (
       !line.trim() ||
       /^\s*#/.test(line) ||
-      /^\s*(?:-\s*)?\*\*[A-Za-z]/.test(line)
+      /^\s*(?:-\s*)?\*\*[A-Za-z]/.test(line) ||
+      /^\s*(?:-\s*)?[A-Z][A-Za-z ]{1,20}:(?:\s|$)/.test(line)
     )
       break
     lines.push(line)

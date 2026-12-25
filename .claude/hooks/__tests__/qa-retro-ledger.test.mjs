@@ -71,3 +71,20 @@ test("the bold `**Status:** Done` the plan template uses also fires", () => {
   })
   assert.equal(code, 2)
 })
+
+test("the route field is accepted, and a broken-vs-AC finding cannot close as preference", () => {
+  assert.equal(
+    run(
+      "routed",
+      "## QA Log\n- F1 · round 1 · broken · route: broken-vs-AC · abc1234 · → L-03\n- F2 · round 1 · taste · route: preference · → preference\n",
+      "L-03 root cause. guard: spec y\n"
+    ).code,
+    0
+  )
+  const { code, stderr } = run(
+    "misrouted",
+    "## QA Log\n- F1 · round 1 · broken · route: broken-vs-AC · abc1234 · → preference\n"
+  )
+  assert.equal(code, 2)
+  assert.match(stderr, /closed as preference/)
+})

@@ -119,3 +119,62 @@ test("wave-plan-check: malformed stdin exits 0 silently", () => {
   assert.equal(stdout, "")
   assert.equal(stderr, "")
 })
+
+const runPlan = (tasks, rows) => `# Plan
+
+## Wave Plan
+
+| Wave | Cluster | Tasks (order) | Files (Touches union) | Tier | Gate | Status |
+${rows}
+
+## Tasks
+
+${tasks}
+`
+
+const plainTask = (id, touches, tests) => `### ${id}: task
+Touches: \`${touches}\`
+Depends on: none
+Done when: the list shows the column (AC-01)
+Tests: ${tests}  ·  Gate: quick
+`
+
+test("wave-plan-check: a plain `Tests:` line naming a sibling's spec is not ownership", () => {
+  const spec = "apps/api/src/modules/order/order.repository.spec.ts"
+  withPlan(
+    runPlan(
+      plainTask(
+        "T1",
+        "apps/api/src/modules/order/order.repository.ts",
+        "none — existing: `" + spec + "` already asserts it"
+      ) +
+        "\n" +
+        plainTask("T2", spec, "unit — a wrong sort order"),
+      "| 1 | C1 | T1 | … | mid/medium | scoped | pending |\n| 1 | C2 | T2 | … | mid/medium | scoped | pending |"
+    ),
+    (file) => {
+      const { code } = runHook("wave-plan-check", {
+        tool_input: { file_path: file },
+      })
+      assert.equal(code, 0)
+    }
+  )
+})
+
+test("wave-plan-check: a fix cluster row with the cause in Status is read as its own wave", () => {
+  const repo = "apps/api/src/modules/order/order.repository.ts"
+  withPlan(
+    runPlan(
+      plainTask("T1", repo, "unit — a wrong filter") +
+        "\n" +
+        plainTask("T2", repo, "unit — the fix"),
+      "| 1 | C1 | T1 | … | mid/medium | scoped | done abc1234 |\n| 2 (last) | F1 | T2 | … | mid/medium | none — Final gate | running · fix of wave 1 · cause: plan |"
+    ),
+    (file) => {
+      const { code } = runHook("wave-plan-check", {
+        tool_input: { file_path: file },
+      })
+      assert.equal(code, 0)
+    }
+  )
+})

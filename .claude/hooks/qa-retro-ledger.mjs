@@ -58,6 +58,12 @@ const findingLines = qaLog
 const unmarked = findingLines.filter(
   (line) => !/→\s*(L-\d+|brief-error|preference)\b/.test(line)
 )
+// A finding routed as broken-vs-AC is an escaped bug: it closes with a ledger
+// line or `brief-error`, never as a preference.
+const misrouted = findingLines.filter(
+  (line) =>
+    /route:\s*broken-vs-AC\b/.test(line) && /→\s*preference\b/.test(line)
+)
 
 const lessonsPath = join(dirname(runDir), "LESSONS.md")
 const lessonLines = existsSync(lessonsPath)
@@ -77,6 +83,7 @@ for (const line of findingLines) {
 
 if (
   unmarked.length === 0 &&
+  misrouted.length === 0 &&
   missingLessons.length === 0 &&
   guardlessLessons.length === 0
 ) {
@@ -88,6 +95,12 @@ if (unmarked.length > 0) {
   const samples = unmarked.map((line) => line.trim().slice(0, 70)).join(" | ")
   problems.push(
     `${unmarked.length} QA finding(s) without a retro marker: ${samples}`
+  )
+}
+if (misrouted.length > 0) {
+  const samples = misrouted.map((line) => line.trim().slice(0, 70)).join(" | ")
+  problems.push(
+    `${misrouted.length} broken-vs-AC finding(s) closed as preference (an escaped bug closes with L-nn or brief-error): ${samples}`
   )
 }
 if (missingLessons.length > 0) {

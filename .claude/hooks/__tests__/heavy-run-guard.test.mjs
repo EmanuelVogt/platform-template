@@ -1,25 +1,127 @@
 import assert from "node:assert/strict"
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { after, describe, test } from "node:test"
+import { heavyStatement } from "../lib/heavy-command.mjs"
 import {
+  claimSlot,
   describeJobs,
   IDLE_GRACE_S,
   meminfoFreePct,
   readProcesses,
   scanJobs,
+  SLOT_GRACE_S,
+  SLOT_OWNER_GRACE_S,
+  slotHeld,
 } from "../lib/heavy-runs.mjs"
-import { runHook } from "./run-hook.mjs"
 
 const REPO = "/home/x/product"
+
+describe("heavyStatement — scoped runs are light, whole suites are heavy", () => {
+  const light = [
+    "pnpm test:locks",
+    "pnpm vitest run --project api src/modules/x/a.spec.ts",
+    "pnpm exec vitest run src/pages/x/ui/x.test.tsx",
+    "pnpm vitest related --run src/pages/x/ui/x.tsx",
+    'vitest run "src/pages/x/ui/x.test.tsx"',
+    "pnpm test --run apps/web/src/x.test.ts",
+    "pnpm test:int src/modules/x/a.int-spec.ts",
+    "npx vitest run ./src/a.spec.ts",
+    "eslint src/a.ts src/b.tsx",
+    "pnpm exec prettier --write scripts/platform/a.mjs",
+    "LOG=$(mktemp -t fc-run.XXXXXX); pnpm vitest run src/a/b.spec.ts > $LOG 2>&1; echo exit=$?",
+    "timeout 60 pnpm vitest run src/a/b.spec.ts",
+    "node --test .claude/hooks/__tests__/heavy-run-guard.test.mjs",
+    "pnpm harness:test",
+    "pnpm contract:diff",
+    "git push --no-verify origin main",
+    "git status",
+    "caffeinate -dims -t 86400",
+  ]
+  const heavy = [
+    "pnpm test",
+    "pnpm test:coverage",
+    "pnpm test:int",
+    "pnpm check",
+    "pnpm typecheck",
+    "pnpm --filter api lint",
+    "pnpm build",
+    "pnpm contract",
+    "pnpm contract:check",
+    "pnpm dev",
+    "pnpm dev:api",
+    "pnpm install",
+    "pnpm turbo lint typecheck",
+    "pnpm vitest run --changed",
+    "vitest run",
+    "vitest run --dir test",
+    "vitest --config ./vitest.integration.mts",
+    'vitest -t "renders x.ts"',
+    "pnpm vitest run --project web src/shared/test",
+    "next build",
+    "nest build",
+    "tsc -p apps/web/tsconfig.json",
+    "eslint .",
+    "prettier --check .",
+    "git push origin main",
+    `git -C ${REPO} push`,
+    "docker compose up -d",
+    "nohup caffeinate -s pnpm test",
+    "timeout 600 pnpm typecheck",
+    "pnpm vitest run src/a/b.spec.ts && pnpm typecheck",
+  ]
+  for (const command of light)
+    test(`light: ${command}`, () => assert.equal(heavyStatement(command), ""))
+  for (const command of heavy)
+    test(`heavy: ${command}`, () =>
+      assert.notEqual(heavyStatement(command), ""))
+
+  test("the heavy statement of a compound command is the one reported", () => {
+    assert.equal(
+      heavyStatement("pnpm vitest run src/a/b.spec.ts && pnpm typecheck"),
+      "pnpm typecheck"
+    )
+  })
+})
+
+describe("start slot", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "hrg-slot-"))
+  const file = path.join(dir, "slot")
+  after(() => rmSync(dir, { recursive: true, force: true }))
+  const age = (seconds) => {
+    const past = new Date(Date.now() - seconds * 1000)
+    utimesSync(file, past, past)
+  }
+
+  test("the first claim wins, another agent waits the grace out, a stale slot is reclaimed", () => {
+    assert.equal(slotHeld("a", file), false)
+    assert.equal(claimSlot("a", file), true)
+    assert.equal(claimSlot("b", file), false)
+    age(SLOT_GRACE_S - 2)
+    assert.equal(claimSlot("b", file), false)
+    age(SLOT_GRACE_S + 1)
+    assert.equal(claimSlot("b", file), true)
+  })
+
+  test("the holder's own next command does not wait the full grace, two at once still do", () => {
+    age(SLOT_GRACE_S + 1)
+    assert.equal(claimSlot("a", file), true)
+    assert.equal(claimSlot("a", file), false)
+    age(SLOT_OWNER_GRACE_S + 1)
+    assert.equal(claimSlot("b", file), false)
+    assert.equal(claimSlot("a", file), true)
+  })
+})
 
 const proc = (
   pid,
@@ -400,11 +502,20 @@ describe("live ps", () => {
     assert.equal(job.idle, false)
   })
 
-  const guard = (command) =>
-    runHook(
-      "heavy-run-guard",
-      { tool_name: "Bash", tool_input: { command } },
-      { env: { PLATFORM_HEAVY_GUARD_OFF: "" } }
+  // `--max-wait 0` turns the in-hook queue into the immediate deny asserted here
+  const guard = (command, maxWait = "0") =>
+    spawnSync(
+      process.execPath,
+      [
+        path.join(import.meta.dirname, "..", "heavy-run-guard.mjs"),
+        "--max-wait",
+        maxWait,
+      ],
+      {
+        input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }),
+        encoding: "utf8",
+        env: { ...process.env, PLATFORM_HEAVY_GUARD_OFF: "" },
+      }
     )
   const denied = (result) =>
     result.stdout !== "" &&
@@ -425,16 +536,47 @@ pnpm test --run is a word here" -- a.mjs`,
 
   test("the hook denies naming the live runner PID", async () => {
     const runner = await fakeVitest()
-    const result = runHook(
-      "heavy-run-guard",
-      {
-        tool_input: { command: "pnpm test --run apps/web/src/x.test.ts" },
-      },
-      { env: { PLATFORM_HEAVY_GUARD_OFF: "" } }
-    )
+    const result = guard("pnpm test")
     const reason = JSON.parse(result.stdout).hookSpecificOutput
       .permissionDecisionReason
     assert.match(reason, new RegExp(`PID ${runner.pid} — tests \\(vitest\\)`))
     assert.match(reason, /vitest\.mjs run/)
+    assert.match(reason, /test:locks/)
+  })
+
+  test("a scoped run and a --no-verify push never wait; a gated push does", async () => {
+    await fakeVitest()
+    for (const command of [
+      "pnpm vitest run --project web apps/web/src/x.test.ts",
+      "pnpm test:locks",
+      "git push --no-verify origin main",
+    ])
+      assert.equal(guard(command).stdout, "", command)
+    assert.ok(denied(guard("git push origin main")))
+  })
+
+  test("the queue holds the call instead of denying at once", async () => {
+    await fakeVitest()
+    const started = Date.now()
+    assert.ok(denied(guard("pnpm test", "0.05")))
+    assert.ok(Date.now() - started >= 3_000)
+  })
+
+  test("settings.json gives the hook more time than its longest wait", () => {
+    const root = path.join(import.meta.dirname, "..", "..")
+    const settings = JSON.parse(
+      readFileSync(path.join(root, "settings.json"), "utf8")
+    )
+    const hook = settings.hooks.PreToolUse.flatMap((g) => g.hooks).find((h) =>
+      h.command.includes("heavy-run-guard")
+    )
+    const source = readFileSync(
+      path.join(root, "hooks", "heavy-run-guard.mjs"),
+      "utf8"
+    )
+    const minutes = (name) =>
+      Number(new RegExp(`const ${name} = (\\d+)`).exec(source)[1])
+    const longest = minutes("WAIT_JOBS_MIN") + minutes("WAIT_PRESSURE_MIN")
+    assert.ok(hook.timeout > longest * 60)
   })
 })

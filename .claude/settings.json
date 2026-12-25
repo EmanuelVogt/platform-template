@@ -63,7 +63,8 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/heavy-run-guard.mjs\"",
-            "statusMessage": "Checking whether the machine is already busy"
+            "timeout": 900,
+            "statusMessage": "Heavy run: waiting for the machine to free up (a scoped run never waits)"
           },
           {
             "type": "command",

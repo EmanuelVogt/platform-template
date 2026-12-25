@@ -1,14 +1,22 @@
 #!/usr/bin/env node
-// PreToolUse(Bash): blocks a heavy run (test, gate, build, dev, install) while
-// the machine is already busy. Several Claude tabs coexist fine; several test
+// PreToolUse(Bash): a heavy run (a whole test suite, typecheck, lint, build, dev,
+// install, and a `git push`, whose pre-push hook runs the gate) waits its turn
+// while the machine is already busy. Several Claude tabs coexist fine; several
 // suites do not — the sibling harness this was ported from ran its box out of
 // memory with parallel vitest runs; a saturated machine also makes a gate lie
 // (a red that is only contention).
-// The decision is "deny", never "ask": a hook prompt stalls whoever waits on
-// the agent (2026-09-14: a worker's scoped gate froze a full-cycle wave on a
-// dialog nobody was there to answer, on the sibling harness). The reason goes back to the agent as the
-// tool result, with the way out: wait with `--wait`, then retry the same
-// command — the guard re-evaluates on every call.
+// Scoped runs are never gated (lib/heavy-command.mjs): `test:locks` and a runner
+// given a file run in seconds and coexist.
+// The queue lives inside the hook: the call blocks here, polling, until the
+// machine is free by the guard's own rules, then claims the start slot and
+// returns. No dialog and no round-trip — a hook "ask" stalls whoever waits on the
+// agent (2026-09-14: a worker's scoped gate froze a full-cycle wave on a dialog
+// nobody was there to answer, on the sibling harness), and a "deny" costs the agent
+// a turn and a retry it does not always make. Caps: WAIT_JOBS_MIN while a run is
+// alive (it ends), then WAIT_PRESSURE_MIN when only load or memory holds the box (dev
+// servers and Docker do not end soon); past the cap the decision is "deny", with
+// the way out in the reason. The hook's `timeout` in settings.json must stay above
+// the two caps added up: a timed-out PreToolUse hook does not block.
 // Two independent triggers:
 //   1. another heavy run alive in ANY checkout of this machine — a real
 //      runner process, by executable and CPU, never a shell that mentions one
@@ -19,7 +27,8 @@
 // the turbo daemon are long-lived by design and never count as a running heavy job;
 // starting one is still gated, because it competes with a suite in flight.
 // CLI: `node heavy-run-guard.mjs --wait [minutes]` blocks until the machine is
-// free by the same rules (exit 0) or the deadline passes (exit 1, default 10).
+// free by the same rules (exit 0) or the deadline passes (exit 1, default 10);
+// `--max-wait <minutes>` caps the in-hook queue (tests pass 0).
 // Override: `PLATFORM_HEAVY_GUARD_OFF=1` in the user's own shell environment turns the
 // guard off; typing it in front of a command does nothing.
 // Harness tooling — not app code.
@@ -27,37 +36,29 @@ import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { heavyStatement } from "./lib/heavy-command.mjs"
 import {
+  claimSlot,
   describeJobs,
   meminfoFreePct,
   readProcesses,
   scanJobs,
+  slotHeld,
 } from "./lib/heavy-runs.mjs"
-import { firstSegment, statements } from "./lib/shell-statements.mjs"
 
 const LOAD_FACTOR = 1.2
 const MEM_FREE_PCT_MIN = 25
+const WAIT_JOBS_MIN = 10
+const WAIT_PRESSURE_MIN = 2
 const WAIT_DEFAULT_MIN = 10
+const POLL_MS = 5_000
 const WAIT_POLL_MS = 15_000
 const OVERRIDE = "PLATFORM_HEAVY_GUARD_OFF"
 
-// commands that START a heavy run — the ones this guard gates
-const STARTER_CMDS = new Set([
-  "vitest",
-  "jest",
-  "playwright",
-  "tsc",
-  "eslint",
-  "turbo",
-  "prettier",
-  "next",
-  "nest",
-])
-const STARTER_PNPM =
-  /^(test(:\w+)?|typecheck|check(:\w+)?|lint(:\w+)?|build|contract(:check)?|format(:\w+)?|dev(:\w+)?|install|i|add|update|up)$/
-const STARTER_DOCKER = /^docker(-compose)?$/
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 process.on("uncaughtException", () => process.exit(0))
+process.on("unhandledRejection", () => process.exit(0))
 
 if (process.env[OVERRIDE] === "1") process.exit(0)
 
@@ -83,8 +84,8 @@ const memFreePct = () => {
 }
 
 // what keeps the machine busy right now — the single source of truth for the
-// guard and for `--wait`, so "free" means the same thing in both
-const busy = () => {
+// queue and for `--wait`, so "free" means the same thing in both
+const busy = (owner) => {
   const jobs = scanJobs(readProcesses()).filter((job) => !job.idle)
   const cores = os.cpus().length || 1
   const load = os.loadavg()[0]
@@ -94,62 +95,21 @@ const busy = () => {
     pressure.push(`load average ${load.toFixed(1)} on ${cores} cores`)
   if (memFree < MEM_FREE_PCT_MIN)
     pressure.push(`only ${memFree}% of memory free`)
-  return { jobs, pressure, free: jobs.length === 0 && pressure.length === 0 }
+  const slot = slotHeld(owner)
+  return {
+    jobs,
+    pressure,
+    slot,
+    free: jobs.length === 0 && pressure.length === 0 && !slot,
+  }
 }
 
-const describe = ({ jobs, pressure }) => {
+const describe = ({ jobs, pressure, slot }) => {
   const lines = jobs.length > 0 ? [describeJobs(jobs)] : []
   if (pressure.length > 0)
     lines.push(`  • machine under pressure: ${pressure.join(", ")}`)
+  if (slot) lines.push("  • another heavy run was just cleared to start")
   return lines.join("\n")
-}
-
-// strips `rtk` (global proxy), env prefixes and wrappers like `time`/`nice`
-const head = (tokens) => {
-  let i = 0
-  while (i < tokens.length && /^[A-Z_][A-Z0-9_]*=/.test(tokens[i])) i++
-  if (tokens[i] === "rtk") i++
-  if (["sudo", "time", "nice", "env"].includes(tokens[i])) i++
-  return { cmd: path.basename(tokens[i] ?? ""), rest: tokens.slice(i + 1) }
-}
-
-const pnpmScript = (rest) => {
-  let i = 0
-  while (i < rest.length) {
-    if (rest[i] === "--filter" || rest[i] === "-F" || rest[i] === "-C") i += 2
-    else if (
-      rest[i] === "run" ||
-      rest[i] === "exec" ||
-      rest[i] === "dlx" ||
-      /^-/.test(rest[i])
-    )
-      i++
-    else break
-  }
-  return rest[i] ?? ""
-}
-
-// the heavy statement this command would start, or '' — a compound command is
-// classified by any of its statements, each by its first pipe segment —
-// quoted text and heredoc bodies are never statements
-const starter = (line) => {
-  for (const statement of statements(line)) {
-    const tokens = firstSegment(statement).split(/\s+/).filter(Boolean)
-    if (tokens.length === 0) continue
-    const { cmd, rest } = head(tokens)
-    if (!cmd) continue
-    if (STARTER_CMDS.has(cmd)) return statement
-    if (cmd === "npx" && STARTER_CMDS.has(path.basename(rest[0] ?? "")))
-      return statement
-    if (cmd === "pnpm" || cmd === "npm" || cmd === "yarn") {
-      const script = pnpmScript(rest)
-      if (STARTER_PNPM.test(script) || STARTER_CMDS.has(script))
-        return statement
-    }
-    if (STARTER_DOCKER.test(cmd) && /\b(build|up)\b/.test(rest.join(" ")))
-      return statement
-  }
-  return ""
 }
 
 // `--wait [minutes]`: block until the machine is free by the guard's own rules
@@ -175,7 +135,52 @@ const wait = () => {
   poll()
 }
 
-const guard = () => {
+const maxWaitArg = () => {
+  const i = process.argv.indexOf("--max-wait")
+  return i === -1 ? Infinity : Number(process.argv[i + 1]) || 0
+}
+
+const deny = (heavy, state, waitedMin) => {
+  const risk =
+    state.jobs.length > 0
+      ? `Two heavy runs at once is what runs this machine out of memory. And on a contended
+machine the result is not reliable: the gate can go red for lack of CPU with nothing
+wrong in the code.`
+      : `With the machine in this state the result is not reliable: the gate can go red for lack
+of CPU with nothing wrong in the code — and this is how it runs out of memory.`
+  const waited =
+    waitedMin >= 1 ? ` — still busy after a ${waitedMin} min wait` : ""
+  const waitCmd = `node "${path.resolve(process.argv[1])}" --wait 30`
+
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason: `Heavy command blocked — the machine is busy${waited}.
+Command:
+  ${heavy.length > 120 ? `${heavy.slice(0, 120)}…` : heavy}
+Busy right now:
+${describe(state)}
+
+${risk}
+
+How to proceed:
+  1. Move on with what does not depend on this command and repeat it later: the guard
+     waits again (up to ${WAIT_JOBS_MIN} min behind a live run, ${WAIT_PRESSURE_MIN} min on load alone) and clears it by itself.
+  2. To wait longer without spending a turn: \`${waitCmd}\` in the background blocks until
+     the machine is free (exit 0); then repeat this same command.
+  3. If a pinpoint answer is enough, name the test file — \`pnpm vitest run --project api|web <file>\`
+     — or run \`pnpm test:locks\`: neither is ever blocked.
+  If it stays busy, report instead of insisting.`,
+      },
+    })
+  )
+}
+
+// the queue: poll until the machine is free AND the start slot is ours; past the
+// cap for the current kind of occupation, deny with the way out
+const guard = async () => {
   let data
   try {
     data = JSON.parse(readFileSync(0, "utf8"))
@@ -186,46 +191,33 @@ const guard = () => {
   const command = data.tool_input?.command
   if (typeof command !== "string") return
 
-  const heavy = starter(command)
+  const heavy = heavyStatement(command)
   if (!heavy) return
 
-  const state = busy()
-  if (state.free) return
-
-  const risk =
-    state.jobs.length > 0
-      ? `Two heavy runs at once is what runs this machine out of memory. And on a contended
-machine the result is not reliable: the gate can go red for lack of CPU with nothing
-wrong in the code.`
-      : `With the machine in this state the result is not reliable: the gate can go red for lack
-of CPU with nothing wrong in the code — and this is how it runs out of memory.`
-
-  const waitCmd = `node "${path.resolve(process.argv[1])}" --wait`
-
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        permissionDecision: "deny",
-        permissionDecisionReason: `Heavy command blocked — the machine is already busy.
-Command:
-  ${heavy.length > 120 ? `${heavy.slice(0, 120)}…` : heavy}
-Busy right now:
-${describe(state)}
-
-${risk}
-
-How to proceed:
-  1. Wait for it to free up: \`${waitCmd}\` blocks until the machine is free by these same
-     rules (max ${WAIT_DEFAULT_MIN} min — run it with a 600000 ms timeout or in the background). When
-     it exits 0, repeat this same command: the guard re-evaluates on every call.
-  2. While waiting, move on with what does not depend on this command.
-  3. If a pinpoint answer is enough, run a single test file instead of the suite.
-  If it is still busy after the wait, report instead of insisting.`,
-      },
-    })
-  )
+  const owner = `${data.session_id ?? process.ppid}:${data.agent_id ?? "main"}`
+  const maxWait = maxWaitArg()
+  const started = Date.now()
+  // the load average outlives the run that raised it: load alone is timed from the
+  // last poll that still saw a run, or a long wait would end in a deny
+  let lastRunAt = started
+  for (;;) {
+    const state = busy(owner)
+    if (state.free && claimSlot(owner)) return
+    const now = Date.now()
+    if (state.jobs.length > 0) lastRunAt = now
+    const waitedMin = (now - started) / 60_000
+    if (
+      waitedMin >= maxWait ||
+      (state.jobs.length > 0
+        ? waitedMin >= WAIT_JOBS_MIN
+        : (now - lastRunAt) / 60_000 >= WAIT_PRESSURE_MIN)
+    ) {
+      deny(heavy, state, Math.round(waitedMin))
+      return
+    }
+    await sleep(state.free || state.slot ? 1_000 : POLL_MS)
+  }
 }
 
 if (process.argv[2] === "--wait") wait()
-else guard()
+else await guard()

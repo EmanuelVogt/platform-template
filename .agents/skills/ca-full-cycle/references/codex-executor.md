@@ -10,8 +10,9 @@ and QA stay in Claude Code, unchanged.
 
 - **Payload** — the implement.md § 1 form, written to a file (`$TMPDIR/codex-workers/<slug>-w<w>-C<k>.md`),
   `Tier` line dropped (the tier travels as the script's argument instead), two lines first: `You run under codex exec — nobody answers questions:
-decide within the brief or stop with the card's STOPPED line.` · `Run the heavy-run guard
---wait in the foreground, never in background.`
+decide within the brief or stop with the card's STOPPED line.` · `A heavy command queues
+inside the heavy-run guard hook (the call just takes longer, up to 10 min); only after a deny run the
+guard with --wait 30, then retry. A run that names a test file is never blocked.`
 - **Dispatch** — `bash <skill dir>/scripts/codex-worker.sh <checkout> <label> <low|mid|high> <payload file>`,
   Bash with `run_in_background: true`, one per cluster, same ≤4 cap. The tier is the same
   judgement as a Claude dispatch (SKILL.md § Sub-Agent Delegation — mid always first, high escalation-only); the

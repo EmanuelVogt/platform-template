@@ -11,9 +11,14 @@
 // Matching processes are grouped into jobs by process tree, named by the root
 // PID. A job past its startup grace whose whole tree burns no CPU is an idle
 // orphan (a forgotten `vitest` in watch mode) and does not hold the machine.
+// The slot file at the end covers the gap between "cleared to start" and the
+// runner showing up in `ps` (pnpm → turbo → vitest take a moment): two waiters
+// released by the same poll never start together.
 // Ported from a sibling harness; the dated incident above happened there.
 // Harness tooling — not app code.
 import { execFileSync } from "node:child_process"
+import { readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 
 // On Linux a node process reports its main thread's name, `MainThread`, as ucomm.
@@ -216,6 +221,43 @@ const checkoutOf = (command, projectDir) => {
   if (worktree) return `worktree ${worktree[1]}`
   const root = path.basename(projectDir)
   return root && command.includes(`/${root}/`) ? "main checkout" : ""
+}
+
+export const SLOT_GRACE_S = 20
+// the agent that took the slot runs its commands one after the other: enough to
+// keep two calls of one message apart, not to stall its next command
+export const SLOT_OWNER_GRACE_S = 3
+export const slotFile = () => path.join(os.tmpdir(), "platform-heavy-run.slot")
+
+// a run cleared moments ago still holds the machine
+export const slotHeld = (owner = "", file = slotFile(), nowMs = Date.now()) => {
+  try {
+    const mine = owner !== "" && readFileSync(file, "utf8") === owner
+    const grace = mine ? SLOT_OWNER_GRACE_S : SLOT_GRACE_S
+    return (nowMs - statSync(file).mtimeMs) / 1000 < grace
+  } catch {
+    return false
+  }
+}
+
+// atomic create (`wx`); a stale slot is removed and retried once. An unwritable
+// tmp dir never blocks: the slot is a courtesy between waiters, not the guard.
+export const claimSlot = (owner, file = slotFile()) => {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      writeFileSync(file, owner, { flag: "wx" })
+      return true
+    } catch (error) {
+      if (error?.code !== "EEXIST") return true
+      if (slotHeld(owner, file)) return false
+      try {
+        unlinkSync(file)
+      } catch {
+        // a neighbour removed it first
+      }
+    }
+  }
+  return false
 }
 
 export const describeJobs = (

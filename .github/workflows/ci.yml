@@ -1,15 +1,16 @@
 name: CI
 
-# Gate leve: lint, typecheck e o journal de migrations em todo push e PR. A suíte completa
-# (builds, contrato, testes, cobertura, e2e) roda uma vez, no corte de versão
-# (`release.yml` chama `full-suite.yml`) — minutos de runner são a restrição.
-# Push ou PR que só toca documentação não dispara nada.
+# Gate leve em todo push e PR: lint, typecheck, journal de migrations, contrato, os testes
+# de conformidade e só os testes unitários que o diff alcança. A suíte completa (builds,
+# cobertura sobre unit + int + e2e) roda uma vez, no corte de versão (`release.yml` chama
+# `full-suite.yml`) — minutos de runner são a restrição.
+# Mudança só de documentação pula o gate, nunca o workflow: as imagens de `develop` são
+# construídas em todo push, porque o `release.yml` promove a imagem do commit do topo.
 on:
   push:
     branches: [main, develop]
-    paths-ignore: [CHANGELOG.md, "**/*.md", ".ca-plans/**"]
+    paths-ignore: [CHANGELOG.md]
   pull_request:
-    paths-ignore: [CHANGELOG.md, "**/*.md", ".ca-plans/**"]
 
 permissions:
   contents: read
@@ -27,8 +28,14 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       template: ${{ steps.detect.outputs.template }}
+      docs_only: ${{ steps.changes.outputs.docs_only }}
+      database: ${{ steps.changes.outputs.database }}
+      base: ${{ steps.changes.outputs.base }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # O diff do push/PR precisa do commit base; clone raso não o alcança.
+          fetch-depth: 0
       - id: detect
         run: |
           if [ -d catalog ]; then
@@ -36,14 +43,47 @@ jobs:
           else
             echo "template=false" >> "$GITHUB_OUTPUT"
           fi
+      # Sem base resolvível (branch novo, force push) nada é pulado: `base` sai vazio e o
+      # gate roda os unitários inteiros e os testes de banco.
+      - id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="${PR_BASE:-$BEFORE}"
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            {
+              echo "base="
+              echo "docs_only=false"
+              echo "database=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="$(git merge-base "$base" HEAD || echo "$base")"
+          files="$(git diff --name-only "$base" HEAD)"
+          docs_only=true
+          if printf '%s\n' "$files" | grep -qvE '(\.md$|^\.ca-plans/|^$)'; then
+            docs_only=false
+          fi
+          database=false
+          if printf '%s\n' "$files" | grep -qE '^apps/api/(drizzle/|src/db/)'; then
+            database=true
+          fi
+          {
+            echo "base=$base"
+            echo "docs_only=$docs_only"
+            echo "database=$database"
+          } >> "$GITHUB_OUTPUT"
 
   light:
-    name: Lint + typecheck
+    name: Lint + typecheck + related tests
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: detect
+    if: needs.detect.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # O journal é comparado com o da branch base; clone raso não a alcança.
+          # O journal e o `--changed` comparam com o commit base; clone raso não o alcança.
           fetch-depth: 0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -53,12 +93,62 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo lint typecheck
       - run: pnpm --filter api db:check:journal
+      # Mesmos placeholders do step homônimo de full-suite.yml (contract-env.test.mjs
+      # prende os dois a CONTRACT_ENV_DEFAULTS): o export só lê metadata de decorator.
+      - run: pnpm contract:check
+        env:
+          NODE_ENV: test
+          DATABASE_SSL: disable
+          TRUST_PROXY_HOPS: "0"
+          BREACH_CHECK_ENABLED: "false"
+          WEB_ORIGIN: http://localhost:3000
+          STORAGE_ACCESS_KEY_ID: placeholder
+          STORAGE_SECRET_ACCESS_KEY: placeholder
+          STORAGE_BUCKET: placeholder
+          STORAGE_ENDPOINT: https://placeholder.r2.example.com
+          STORAGE_REGION: placeholder
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+          REDIS_URL: redis://localhost:6379
+      # Specs que varrem o disco (conformidade da api, guards de stories do web): o grafo
+      # de imports não os liga ao arquivo alterado, então rodam sempre. Segundos, sem Docker.
+      - run: pnpm test:locks
+      # Só os unitários que importam, direta ou transitivamente, um arquivo do diff.
+      - name: Unit tests related to the change
+        env:
+          BASE: ${{ needs.detect.outputs.base }}
+        run: |
+          if [ -z "$BASE" ]; then
+            pnpm test
+          else
+            pnpm vitest run --changed "$BASE" --passWithNoTests
+          fi
+
+  # Migration aplica no boot do container: sem este job ela chegaria ao banco de staging
+  # antes de qualquer teste de integração rodar.
+  database:
+    name: Integration (migration or schema changed)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    needs: detect
+    if: needs.detect.outputs.database == 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:int
 
   images:
     name: Images (api + web)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    needs: [detect, light]
+    needs: [detect, light, database]
+    # `light` e `database` podem ser pulados (docs, sem migration); só falha ou
+    # cancelamento de um deles barra a imagem.
     if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
       github.event_name == 'push' && github.ref == 'refs/heads/develop' &&
       needs.detect.outputs.template != 'true'
     permissions:

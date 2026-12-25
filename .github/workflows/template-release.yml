@@ -74,7 +74,7 @@ jobs:
       - run: pnpm --filter api build:emit
       - run: pnpm turbo build --filter=web
       - run: pnpm turbo storybook:build --filter=web
-      # Mesmos placeholders do ci.yml e pela mesma razão: o export monta o grafo
+      # Mesmos placeholders do full-suite.yml e pela mesma razão: o export monta o grafo
       # Nest inteiro e o boot valida env fail-fast. Nenhum abre conexão.
       - run: pnpm contract:check
         env:
@@ -248,7 +248,7 @@ jobs:
       - run: pnpm coverage:floor
       # release-gate-parity.test.mjs: espelha o step de shuffle do api-e2e que
       # full-suite.yml roda no job test-coverage (CI-01/AC1) — sem ele o release taguearia
-      # sem provar a mesma independência de ordem que o CI exige a cada push.
+      # sem provar a mesma independência de ordem que o release do produto exige.
       - run: pnpm test:e2e --sequence.shuffle
 
   tag:

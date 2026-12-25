@@ -199,36 +199,146 @@ test("AD-027: nenhum comando do pre-push é ligado a Docker", () => {
   assert.deepEqual(dockerBound, [])
 })
 
-// Minutos de runner: a suíte completa roda uma vez, no release. O ci.yml roda só o
-// gate leve, e os unitários rodam uma vez só, dentro de test:coverage.
-test("GAT-06: o ci.yml roda o gate leve e não chama a suíte completa; full-suite.yml roda test-coverage após quality", () => {
-  const ciJobs = readYaml(CI_WORKFLOW_PATH).jobs
-  assert.equal(ciJobs.suite, undefined)
-  for (const job of Object.values(ciJobs)) {
-    assert.equal(job.uses, undefined, "ci.yml não chama workflow reutilizável")
-  }
-  assert.equal(ciJobs.light.needs, undefined)
-  assert.equal(ciJobs.light.if, undefined)
-  assert.deepEqual(ciJobs.light.steps.map((step) => step.run).filter(Boolean), [
+// Minutos de runner: a suíte completa roda uma vez, no release. O ci.yml roda o gate leve
+// — e a lista abaixo é exata: um comando a mais é custo por push em todo produto, um a
+// menos é um buraco na rede.
+const CI_GATE_COMMANDS = {
+  light: [
     "pnpm install --frozen-lockfile",
     "pnpm turbo lint typecheck",
     "pnpm --filter api db:check:journal",
+    "pnpm contract:check",
+    "pnpm test:locks",
+    'if [ -z "$BASE" ]; then\n  pnpm test\nelse\n  pnpm vitest run --changed "$BASE" --passWithNoTests\nfi',
+  ],
+  database: ["pnpm install --frozen-lockfile", "pnpm test:int"],
+}
+
+test("GAT-06: o ci.yml roda exatamente o gate leve e não chama a suíte completa", () => {
+  const ciJobs = readYaml(CI_WORKFLOW_PATH).jobs
+  assert.deepEqual(Object.keys(ciJobs), [
+    "detect",
+    "light",
+    "database",
+    "images",
+    "deploy-staging",
   ])
-  const { jobs } = readYaml(FULL_SUITE_PATH)
-  assert.equal(jobs["test-unit"], undefined)
-  assert.equal(jobs["test-coverage"].needs, "quality")
-  assert.ok(
-    jobs["test-coverage"].steps.some(
-      (step) => step.run === "pnpm test:coverage"
+  for (const job of Object.values(ciJobs)) {
+    assert.equal(job.uses, undefined, "ci.yml não chama workflow reutilizável")
+  }
+  for (const [name, commands] of Object.entries(CI_GATE_COMMANDS)) {
+    assert.deepEqual(
+      ciJobs[name].steps.map((step) => step.run?.trim()).filter(Boolean),
+      commands,
+      name
     )
+  }
+})
+
+test("GAT-06: nenhum step do gate leve é neutralizável — sem continue-on-error, sem if em step", () => {
+  const ciJobs = readYaml(CI_WORKFLOW_PATH).jobs
+  for (const name of Object.keys(CI_GATE_COMMANDS)) {
+    assert.equal(ciJobs[name]["continue-on-error"], undefined, name)
+    assert.equal(ciJobs[name].needs, "detect", name)
+    for (const step of ciJobs[name].steps) {
+      assert.equal(step["continue-on-error"], undefined, name)
+      assert.equal(step.if, undefined, name)
+    }
+  }
+  assert.equal(ciJobs.light.if, "needs.detect.outputs.docs_only != 'true'")
+  assert.equal(ciJobs.database.if, "needs.detect.outputs.database == 'true'")
+  assert.equal(ciJobs.light.steps[0].with["fetch-depth"], 0)
+})
+
+test("GAT-06: detect decide docs_only e database pelo diff, e sem base resolvível nada é pulado", () => {
+  const { detect } = readYaml(CI_WORKFLOW_PATH).jobs
+  assert.equal(detect.steps[0].with["fetch-depth"], 0)
+  const changes = detect.steps.find((step) => step.id === "changes")
+  assert.match(changes.run, /\(\\\.md\$\|\^\\\.ca-plans\/\|\^\$\)/)
+  assert.match(changes.run, /\^apps\/api\/\(drizzle\/\|src\/db\/\)/)
+  const noBase = changes.run.slice(0, changes.run.indexOf("exit 0"))
+  assert.match(noBase, /docs_only=false/)
+  assert.match(noBase, /database=true/)
+  assert.match(noBase, /echo "base="/)
+})
+
+test("GAT-06: full-suite.yml roda test-coverage após quality, sem job unitário à parte, e aceita dispatch manual", () => {
+  const suite = readYaml(FULL_SUITE_PATH)
+  assert.deepEqual(Object.keys(suite.on), [
+    "workflow_call",
+    "workflow_dispatch",
+  ])
+  assert.deepEqual(Object.keys(suite.jobs), [
+    "quality",
+    "tooling",
+    "test-coverage",
+  ])
+  assert.equal(suite.jobs["test-coverage"].needs, "quality")
+  assert.deepEqual(
+    suite.jobs["test-coverage"].steps.map((step) => step.run).filter(Boolean),
+    [
+      "pnpm install --frozen-lockfile",
+      "pnpm test:coverage",
+      "pnpm coverage:floor",
+      "pnpm test:e2e --sequence.shuffle",
+    ]
   )
+  const qualityRuns = suite.jobs.quality.steps
+    .map((step) => step.run)
+    .filter(Boolean)
+  for (const command of [
+    "pnpm --filter api db:check:journal",
+    "pnpm turbo storybook:build --filter=web",
+    "pnpm contract:check",
+  ]) {
+    assert.ok(qualityRuns.includes(command), command)
+  }
+})
+
+// A premissa de tirar o job `pnpm test` do release: todo projeto do run unitário
+// (vitest.config.mts) também está no run de cobertura (vitest.coverage.mts).
+test("GAT-06: os projetos de pnpm test estão todos em pnpm test:coverage", () => {
+  const projectsOf = (file) => {
+    const source = readFileSync(path.join(ROOT_DIR, file), "utf8")
+    const block = /projects:\s*\[([\s\S]*?)\n\s*\],/.exec(source)[1]
+    return [...block.matchAll(/["`]([^"`]+vitest[^"`]*)["`]/g)].map((m) =>
+      m[1].replace(/^\$\{WEB_DIR\}/, "apps/web")
+    )
+  }
+  const unit = [...projectsOf("vitest.config.mts"), "apps/web/vitest.config.ts"]
+  const coverage = projectsOf("vitest.coverage.mts")
+  for (const project of unit) {
+    assert.ok(coverage.includes(project), `${project} fora do run de cobertura`)
+  }
+})
+
+test("test:locks cobre os specs de conformidade do hook backend-conformance e os guards do web", () => {
+  const script = readJson(path.join(ROOT_DIR, "package.json")).scripts[
+    "test:locks"
+  ]
+  const hook = readFileSync(
+    path.join(ROOT_DIR, ".claude/hooks/backend-conformance.mjs"),
+    "utf8"
+  )
+  const specs = [...hook.matchAll(/"apps\/api\/(src\/[^"]+\.spec\.ts)"/g)].map(
+    (m) => m[1]
+  )
+  assert.ok(specs.length >= 9)
+  const filters = script.replace(/^vitest run /, "").split(" ")
+  for (const spec of specs) {
+    assert.ok(
+      filters.some((filter) => spec.startsWith(filter)),
+      `${spec} fora de test:locks`
+    )
+  }
+  assert.ok(filters.includes("src/shared/test"))
 })
 
 test("CI-01: .github/workflows/catalog.yml não existe mais", () => {
   assert.equal(existsSync(CATALOG_WORKFLOW_PATH), false)
 })
 
-test("CI-02: turbo lint typecheck aparece uma vez em cada workflow, e nenhum dos dois roda pnpm test à parte", () => {
+test("CI-02: turbo lint typecheck aparece uma vez em cada workflow e full-suite.yml não roda pnpm test à parte", () => {
   const suiteRuns = allRunSteps(readYaml(FULL_SUITE_PATH).jobs)
   const ciRuns = allRunSteps(readYaml(CI_WORKFLOW_PATH).jobs)
   for (const runs of [suiteRuns, ciRuns]) {
@@ -236,15 +346,11 @@ test("CI-02: turbo lint typecheck aparece uma vez em cada workflow, e nenhum dos
       runs.filter((run) => run === "pnpm turbo lint typecheck").length,
       1
     )
-    assert.equal(runs.filter((run) => run === "pnpm test").length, 0)
   }
-  assert.ok(
-    !ciRuns.some((run) => /pnpm (test|turbo build|contract)/.test(run)),
-    "o ci.yml não roda teste, build nem contrato — isso é do release"
-  )
+  assert.equal(suiteRuns.filter((run) => run === "pnpm test").length, 0)
 })
 
-test("CI-03: ci.yml e full-suite.yml pedem todos os comandos que os dois workflows originais rodavam, e nenhum a mais", () => {
+test("CI-03: ci.yml, template-ci.yml e full-suite.yml juntos ainda pedem os gates de build, cobertura e catálogo", () => {
   const runs = [
     ...allRunSteps(readYaml(CI_WORKFLOW_PATH).jobs),
     ...allRunSteps(readYaml(TEMPLATE_CI_PATH).jobs),
@@ -254,7 +360,6 @@ test("CI-03: ci.yml e full-suite.yml pedem todos os comandos que os dois workflo
     "pnpm turbo lint typecheck",
     "pnpm --filter api build:emit",
     "pnpm turbo build --filter=web",
-    "pnpm turbo storybook:build --filter=web",
     "pnpm turbo storybook:build --filter=web-next",
     "pnpm test:coverage",
     "pnpm test:scripts",
@@ -283,13 +388,32 @@ test("full-suite.yml: o build do web leva NEXT_PUBLIC_API_URL placeholder (prere
   assert.equal(step.env.NEXT_PUBLIC_API_URL, "http://localhost:3000")
 })
 
-test("CI-04: ci.yml dispara em push main/develop e pull_request, nunca em tag, e pula mudança só de documentação", () => {
+// O release promove a imagem do commit do topo de develop (release.yml, `image_sha`), e
+// só o ci.yml a constrói: o workflow não pode ser pulado por path além do CHANGELOG.md,
+// que o próprio release exclui. Docs pulam o job `light`, nunca as imagens.
+test("CI-04: ci.yml dispara em push main/develop e pull_request, nunca em tag, e só o CHANGELOG.md pula o workflow", () => {
   const { on } = readYaml(CI_WORKFLOW_PATH)
   assert.deepEqual(on.push.branches, ["main", "develop"])
   assert.equal(on.push.tags, undefined)
-  const docsOnly = ["CHANGELOG.md", "**/*.md", ".ca-plans/**"]
-  assert.deepEqual(on.push["paths-ignore"], docsOnly)
-  assert.deepEqual(on.pull_request["paths-ignore"], docsOnly)
+  assert.deepEqual(on.push["paths-ignore"], ["CHANGELOG.md"])
+  assert.equal(on.pull_request, null)
+  const release = readFileSync(
+    path.join(ROOT_DIR, ".github/workflows/release.yml"),
+    "utf8"
+  )
+  assert.ok(
+    release.includes("-- . ':(exclude)CHANGELOG.md'"),
+    "o pathspec de image_sha do release.yml tem de espelhar o paths-ignore do push"
+  )
+})
+
+test("CI-04: as imagens saem mesmo com o gate leve pulado, e nunca com ele vermelho ou cancelado", () => {
+  const { images } = readYaml(CI_WORKFLOW_PATH).jobs
+  assert.deepEqual(images.needs, ["detect", "light", "database"])
+  assert.match(images.if, /^!cancelled\(\)/)
+  assert.match(images.if, /!contains\(needs\.\*\.result, 'failure'\)/)
+  assert.match(images.if, /!contains\(needs\.\*\.result, 'cancelled'\)/)
+  assert.doesNotMatch(images.if, /docs_only/)
 })
 
 test("CI-05: só o step ADV-04 carrega if de pull_request", () => {

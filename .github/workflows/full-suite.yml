@@ -1,8 +1,11 @@
 name: Full suite
 
-# Suíte completa reutilizável: só o `release.yml` do produto a chama, antes de publicar.
-# O `ci.yml` roda o gate leve (lint + typecheck) em push e PR.
-on: workflow_call
+# Suíte completa reutilizável: o `release.yml` do produto a chama antes de publicar, e
+# `workflow_dispatch` a roda sob demanda num branch — o ensaio antes de promover, para o
+# release não ser a primeira rodada. O `ci.yml` roda só o gate leve em push e PR.
+on:
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -76,7 +79,7 @@ jobs:
       - run: pnpm --filter @workspace/eslint-config test
 
   test-coverage:
-    name: Coverage gate (api int + e2e, testcontainers)
+    name: Tests + coverage gate (unit, int, e2e, testcontainers)
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     needs: quality
     steps:

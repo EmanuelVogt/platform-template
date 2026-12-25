@@ -21,17 +21,26 @@ function stepRunning(job, command) {
 // como copier.yml não copia lib/child.mjs para o filho, o YAML é a única cópia
 // que o produto recebe. Sem este teste as duas listas divergem em silêncio e o
 // filho descobre no primeiro CI dele.
-test("o step contract:check do full-suite.yml carrega exatamente CONTRACT_ENV_DEFAULTS", () => {
-  const step = stepRunning(ci.jobs.quality, "pnpm contract:check")
-  assert.ok(step, "o job quality perdeu o step pnpm contract:check")
-  assert.deepEqual(
-    Object.fromEntries(
-      Object.entries(step.env ?? {}).map(([key, value]) => [key, String(value)])
-    ),
-    CONTRACT_ENV_DEFAULTS,
-    "o env do step divergiu de CONTRACT_ENV_DEFAULTS (scripts/platform/lib/child.mjs)"
-  )
-})
+const ciLight = parseYaml(
+  readFileSync(path.join(ROOT_DIR, ".github/workflows/ci.yml"), "utf8")
+).jobs.light
+
+for (const [label, job] of [
+  ["full-suite.yml quality", ci.jobs.quality],
+  ["ci.yml light", ciLight],
+]) {
+  test(`o step contract:check de ${label} carrega exatamente CONTRACT_ENV_DEFAULTS`, () => {
+    const step = stepRunning(job, "pnpm contract:check")
+    assert.ok(step, `${label} perdeu o step pnpm contract:check`)
+    assert.deepEqual(
+      Object.fromEntries(
+        Object.entries(step.env).map(([key, value]) => [key, String(value)])
+      ),
+      CONTRACT_ENV_DEFAULTS,
+      "o env do step divergiu de CONTRACT_ENV_DEFAULTS (scripts/platform/lib/child.mjs)"
+    )
+  })
+}
 
 test("nenhum valor de CONTRACT_ENV_DEFAULTS aponta para um serviço real", () => {
   for (const key of ["DATABASE_URL", "REDIS_URL"]) {

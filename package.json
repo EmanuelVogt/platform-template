@@ -17,6 +17,7 @@
     "prepare": "lefthook install || true",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:locks": "vitest run src/modules/module-boundaries src/modules/template-kernel-only src/openapi/ src/db/schema-completeness src/db/check-journal src/shared/kernel/errors/error-namespace src/shared/kernel/scheduling/maintenance-registry src/shared/test",
     "test:coverage": "vitest run --config vitest.coverage.mts --coverage",
     "coverage:floor": "node scripts/coverage-per-file.mjs",
     "test:int": "vitest run --config vitest.integration.mts --project api-int",

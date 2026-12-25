@@ -77,7 +77,7 @@ Repository-wide gates:
 - **Vitest 4** as the single runner over four projects — `api`, `api-int`, `api-e2e`, `web` — against real Postgres
   and Redis (testcontainers), one database clone per worker.
 - **Coverage floor of 90 %** on statements, branches, functions and lines, global and per app.
-- **Pre-push** runs `db:check:journal → typecheck → test:coverage`; CI additionally smoke-tests a kernel-only render
+- **Pre-push** runs `db:check:journal → typecheck → lint → harness`; the release runs the coverage gate; the template's CI additionally smoke-tests a kernel-only render
   and installs every catalog entry into a fresh render, running its tests.
 
 ## Kernel, catalog and updates

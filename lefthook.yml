@@ -28,7 +28,7 @@ pre-push:
     # priority 4 (não 3): deixa o espaço para catalog-typecheck, que só existe no
     # template (lefthook-local.yml) e roda depois do typecheck e antes deste. A
     # cobertura (`pnpm test:coverage`) saiu do pre-push: roda na suíte completa do
-    # release e na CI do template.
+    # release (full-suite.yml no produto, template-release.yml no template).
     lint:
       priority: 4
       run: pnpm turbo lint

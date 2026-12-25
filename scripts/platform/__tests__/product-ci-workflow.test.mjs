@@ -23,17 +23,17 @@ const tagsOf = (step) => step.with.tags.trim().split("\n")
 
 test("light gate runs on PR and push, for the product and the template alike", () => {
   assert.deepEqual(workflow.on.push.branches, ["main", "develop"])
+  assert.deepEqual(workflow.on.push["paths-ignore"], ["CHANGELOG.md"])
   assert.ok("pull_request" in workflow.on)
   assert.equal(workflow.jobs.suite, undefined)
   assert.equal(light.uses, undefined)
-  assert.equal(light.if, undefined)
   assert.ok(
     light.steps.some((step) => step.run === "pnpm turbo lint typecheck")
   )
 })
 
-test("images: develop pushes only, product only, after the light gate", () => {
-  assert.deepEqual(images.needs, ["detect", "light"])
+test("images: develop pushes only, product only, after the light gate and the database job", () => {
+  assert.deepEqual(images.needs, ["detect", "light", "database"])
   assert.match(images.if, /github\.event_name == 'push'/)
   assert.match(images.if, /github\.ref == 'refs\/heads\/develop'/)
   assert.match(images.if, /needs\.detect\.outputs\.template != 'true'/)

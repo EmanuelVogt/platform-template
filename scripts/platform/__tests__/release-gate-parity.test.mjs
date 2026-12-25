@@ -46,6 +46,13 @@ const RELEASE_PATH = path.join(
 const RELEASE_TERMINAL_JOB = "tag"
 const PULL_REQUEST_ONLY_PATTERN = /github\.event_name\s*==\s*'pull_request'/
 const GATE_COMMAND_PATTERN = /^(pnpm|pipx)\s/
+// Recortes que o gate leve do ci.yml roda por push e que o release cobre por
+// superconjunto: `pnpm test` e `pnpm test:coverage` rodam todo spec unitário e de
+// integração, então exigir o recorte no release seria rodar o mesmo teste duas vezes.
+const SUBSUMED_BY_RELEASE = new Map([
+  ["pnpm test:locks", "pnpm test"],
+  ["pnpm test:int", "pnpm test:coverage"],
+])
 
 function readWorkflow(filePath) {
   return parseYaml(readFileSync(filePath, "utf8"))
@@ -107,7 +114,10 @@ function commandsGatingTag(releaseJobs) {
 
 function findMissingCommands(ciJobs, releaseJobs) {
   const have = commandsGatingTag(releaseJobs)
-  return [...requiredCommands(ciJobs)].filter((command) => !have.has(command))
+  return [...requiredCommands(ciJobs)].filter(
+    (command) =>
+      !have.has(command) && !have.has(SUBSUMED_BY_RELEASE.get(command))
+  )
 }
 
 function matrixDimensions(jobs, jobName) {
@@ -134,8 +144,9 @@ function findMissingMatrixDimensions(ciJobs, releaseJobs) {
   return missing
 }
 
-// Os jobs da suíte completa moraram no ci.yml; hoje vêm do workflow reutilizável que o
-// ci.yml chama — a paridade cobre os dois arquivos.
+// O que o template certifica antes de uma tag é a união de três arquivos: o gate leve
+// (ci.yml), a suíte completa que o release do produto chama (full-suite.yml) e os gates
+// template-only (template-ci.yml).
 const ciWorkflow = readWorkflow(CI_PATH)
 const ci = {
   ...ciWorkflow,
@@ -200,7 +211,7 @@ test("GT10: a premissa do guard continua válida — há job de matriz com web_s
   )
 })
 
-test("GT10: todo comando que o ci.yml roda em push:main também é rodado por um job do template-release.yml que gateia a tag", () => {
+test("GT10: todo comando de gate de ci.yml, full-suite.yml e template-ci.yml também é rodado por um job do template-release.yml que gateia a tag", () => {
   const missing = findMissingCommands(ci.jobs, release.jobs)
   assert.deepEqual(
     missing,

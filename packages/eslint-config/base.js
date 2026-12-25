@@ -7,6 +7,7 @@ import globals from "globals"
 import tseslint from "typescript-eslint"
 
 import { noExistenceOnlyAssert } from "./rules/no-existence-only-assert.js"
+import { noRawInternalAnchor } from "./rules/no-raw-internal-anchor.js"
 import { noRawUi } from "./rules/no-raw-ui.js"
 import { srOnlyRequiresPositionedAncestor } from "./rules/sr-only-requires-positioned-ancestor.js"
 
@@ -15,6 +16,7 @@ import { srOnlyRequiresPositionedAncestor } from "./rules/sr-only-requires-posit
 export const platformPlugin = {
   rules: {
     "no-existence-only-assert": noExistenceOnlyAssert,
+    "no-raw-internal-anchor": noRawInternalAnchor,
     "no-raw-ui": noRawUi,
     "sr-only-requires-positioned-ancestor": srOnlyRequiresPositionedAncestor,
   },

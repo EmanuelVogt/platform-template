@@ -161,6 +161,25 @@ describe("platform/no-raw-ui — alcance por caminho", () => {
   })
 })
 
+describe("platform/no-raw-internal-anchor — alcance por caminho", () => {
+  const RULE = "platform/no-raw-internal-anchor"
+
+  it("resolve error em um .tsx de widget do web", async () => {
+    const rules = await severities(
+      WEB_CONFIG,
+      "src/widgets/sidebar/ui/sidebar.tsx"
+    )
+    assert.equal(severityOf(rules, RULE), 2)
+  })
+
+  it("não resolve em shared/ui nem em teste", async () => {
+    const kit = await severities(WEB_CONFIG, "src/shared/ui/link/link.tsx")
+    const test = await severities(WEB_CONFIG, WEB_TEST_FILE)
+    assert.equal(severityOf(kit, RULE), undefined)
+    assert.equal(severityOf(test, RULE), undefined)
+  })
+})
+
 describe("inline lint suppression is forbidden", () => {
   it("keeps reporting a rule an inline directive tries to switch off", async () => {
     const eslint = new ESLint({

@@ -71,6 +71,7 @@ export const reactConfig = tseslint.config(
     ],
     plugins: { platform: platformPlugin },
     rules: {
+      "platform/no-raw-internal-anchor": "error",
       "platform/no-raw-ui": "error",
     },
   },

@@ -4,6 +4,24 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v9.2.0
+
+People wait less for a change: staging images build beside the CI gate instead of after it, and `ca-full-cycle` stops holding work back while a check runs. No check on a product's push or release was removed.
+
+### Changes
+
+1. **Staging images build in parallel with the gate.** In `ci.yml`, `images` is now one job per image (`api`, `web`) that starts right after `detect` and publishes only `:sha-<commit>`. `deploy-staging` waits for `light`, `database` and both images, moves `:staging` to that commit and calls the webhook, so a red gate still never reaches staging. The cost: a push with a red gate now spends the image build minutes too. The check `Images (api + web)` became `Image (api)` and `Image (web)`.
+2. **`ca-full-cycle` 1.5.0: the next wave starts while the previous one is verified.** The wave verifier works in a detached worktree of its own; the pipeline runs at most one wave ahead, and keeps the old barrier for P0 runs, Exclusive waves and waves with a deviation or a flaky test (`references/implement.md` § 3).
+3. **The last wave has no verifier when the Reviewer runs.** The Reviewer reads the same tree, now also checks that no promised file was dropped, and aims a mutant at that wave. P0 runs, an Exclusive last wave and runs with a waived Reviewer keep the verifier.
+4. **The Final gate runs while the Reviewer reads.** Mutants and probes still wait for the gate to finish (`references/cards/reviewer.md`).
+5. **Small gaps are fixed inline.** Up to 2 files and 20 lines, already pinned down by a verdict, outside P0 and sensitive areas; a weak test or a surviving mutant always goes back to a worker, and the next independent reader re-checks the fix (`references/implement.md` § Small gap).
+
+Template repository only: the release gates start together and only the tag waits for all of them; `template-ci.yml` checks the catalog entries the diff reaches (`scripts/platform/ci-catalog-scope.mjs`) and leaves the matrices to a release already running on the same commit.
+
+### Child migration steps (copier update from v9.1.0)
+
+1. `grep -rn "Images (api + web)" .github` — no hit expected; a ruleset or workflow that names that check must name `Image (api)` and `Image (web)` instead.
+
 ## v9.1.0
 
 `ca-full-cycle` can close a low-risk run without the independent Reviewer, so a screen adjustment no longer pays for a review sized for a payment flow.

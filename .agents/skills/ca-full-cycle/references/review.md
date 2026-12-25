@@ -7,9 +7,9 @@ never prompted, QA is never skipped on the pipeline's own judgement.
 ## 1. The Reviewer — always, fresh, author ≠ reviewer
 
 After the last wave closes, set `Status: Review` in `plan.md` and dispatch ONE fresh
-Reviewer. Tier: **high/high by default** (high/xhigh for P0) — with
-no human plan gate upstream, this is the only deep independent read before a person sees the work;
-mid/medium only for a light (≤3-task) non-P0 run. It runs alone, nothing in flight.
+Reviewer. Tier: **mid/high by default, high/xhigh for a P0 run** (SKILL.md § _Sub-Agent
+Delegation_) — with no human plan gate upstream, this is the only deep independent read before a
+person sees the work. It runs alone, nothing in flight.
 
 ```
 Review feature <slug> — checkout <abs path>, branch <branch>. Card first, whole:
@@ -24,8 +24,7 @@ Tier: <high|mid>/<effort> — <reason>. Return: compact verdict per the card, �
 The card holds the process (AC evidence check, self-run Final gate, discrimination sensor,
 single write of `review.md`, scope containment). The orchestrator only routes the outcome:
 
-- **PASS with no commit after the Final gate** → non-P0: set `Status: QA` in `plan.md`, go to
-  § 2.
+- **PASS with no commit after the Final gate** → set `Status: QA` in `plan.md`, go to § 2.
 - **PASS reached after fix rounds** → one closing gate first (the orchestrator, directly,
   log-on-disk): the Final gate's scope over the fix range — the whole suite again only when the
   plan chose a full Final gate. Green → `Status: QA`; red → the failures are new gaps and the
@@ -35,15 +34,16 @@ single write of `review.md`, scope containment). The orchestrator only routes th
   included, every fix cluster a new `running` row in the Wave Plan), then **resume the same
   Reviewer** with the fix range — it re-checks gap rows only; the closing gate above replaces its
   Final-gate re-run. Bounded to 3 fix→re-review rounds, then escalate with the verdict.
-- **Every fix round names its cause — one tag on the fix cluster's Wave Plan row**, written when
+- **Every fix round names its cause — one tag in the Status cell of the fix's Wave Plan row**
+  (plan.md § _Template_ shows both forms: a fresh fix cluster and a resumed worker), written when
   the round is dispatched, for wave-verifier rounds and QA fixes alike: `brief` (the AC was
   imprecise or wrong) · `plan` (wrong decomposition, a missing `Touches`, the wrong proof) ·
   `worker` (the task was clear and the code is wrong) · `test` (a weak or flaky test) · `review`
   (the gap was not real — a verifier or the Reviewer over-reached). The tally is what the budget
   escalation below presents.
 - **Run budget: 5 fix rounds, counted across every wave and the Review.** The bounds of 3 per
-  wave and per Review still hold; the run's fifth round is a Rule-1 escalation whatever its
-  source. Present the cause tally and the open gaps, and the user picks: continue, re-plan what
+  wave and per Review still hold; a sixth round is never dispatched — it is a Rule-1 escalation
+  whatever its source. Present the cause tally and the open gaps, and the user picks: continue, re-plan what
   is left, or amend the brief. A run that keeps failing is usually wrong upstream, and one more
   fix dispatch will not find that. QA rounds are outside this budget — the human owns that loop.
 - **`Trim:` lines in a verdict are never a FAIL.** They name tests the Reviewer judged redundant
@@ -91,6 +91,7 @@ Setup: [commands/state needed once, if any]
 1. [user action] → expected: [observable outcome]        (AC-01)
 2. …
 Not in this run: [Out of Scope, one line — resets expectations before they become findings]
+Checks: [what ran — Final gate scoped|full, closing gate — and what was skipped, with the reason]
 Reply "qa ok" to close, or the item numbers that failed + what you saw.
 ```
 
@@ -134,13 +135,15 @@ the retro closes — three outputs, written with the fix, never deferred:
 Findings routed as scope (§ 3 row 2) or preference (row 3) take no retro. Every QA Log finding
 line carries a closing marker:
 `- F<n> · round <k> · <finding> · route: <broken-vs-AC | new-behavior | preference> · <fix commits> · → <L-nn | brief-error | preference>`.
-A `Status: Done` with an unmarked finding line is an unfinished retro — the `qa-retro-ledger.mjs`
-hook blocks it.
+`brief-error` closes a finding whose AC was itself wrong (nothing to guard — the brief is amended);
+a `route: broken-vs-AC` line closes with `L-nn` or `brief-error`, never `preference`. A
+`Status: Done` with an unmarked or mis-marked finding line is an unfinished retro — the
+`qa-retro-ledger.mjs` hook blocks it.
 
 ## 4. Closeout — on "qa ok"
 
-1. Any fix commit since the Final gate → ONE closing gate, at the Final gate's scope over the fix
-   range (log-on-disk); red →
+1. Any fix commit since the last gate run (Final or closing) → ONE closing gate, at the Final
+   gate's scope over the range not yet gated (log-on-disk); red →
    back to § 3, the finding is real.
 2. `plan.md` header → `Status: Done` (after step 4 for a UI run); `review.md` QA Log closed with the final round, every
    finding line carrying its § 3.5 marker.

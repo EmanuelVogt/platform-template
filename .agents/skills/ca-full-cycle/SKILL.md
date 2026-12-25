@@ -22,7 +22,7 @@ One human gate before code, one human loop after it. Everything between runs alo
 The human's job is to make the problem understood (Research) and to judge the result (QA). The
 pipeline's job is everything else — including every QA step an agent can execute itself; the
 human keeps only what strictly needs a person or where their opinion is the acceptance
-([review.md](references/review.md) § 2). The pipeline — and it never stops in the middle to ask whether it may continue.
+([review.md](references/review.md) § 2). The pipeline never stops in the middle to ask whether it may continue.
 
 ## Critical Rules (read before acting)
 
@@ -187,7 +187,7 @@ ADR-governed rules — and goes up only after that same cluster failed at mid (v
 DONE-with-gaps) or when the plan marks it **P0** (auth, payments, money movement,
 data integrity, or a rule the product's own domain doc marks critical); name the trigger in the dispatch line (`escalation: …`).
 Contract regen and other mechanics are low. P0 also raises the Reviewer to high; otherwise the
-Reviewer runs mid. Twice failed at one tier → one tier up.
+Reviewer runs mid. Twice failed at one rung → one rung up (the ladder below).
 
 **Effort is the second axis, chosen with the model on every dispatch** — passed as `effort`
 (low/medium/high/xhigh/max) next to `model`; written `<tier>/<effort>` in plans, payloads and the
@@ -201,12 +201,13 @@ half):
 | low    | pinpoint scout; low-tier mechanics (rename, fixture, codegen); a mid cluster that copies an existing pattern with no decision left (copy/label tweak, a field threaded through known layers) |
 | medium | the default mid cluster; module-map scout; wave verifier                                                                                                                                     |
 | high   | a mid cluster with a real decision inside it — a cross-module change, a non-trivial query, a rule with several branches; every high-tier dispatch; Reviewer                                  |
-| xhigh  | P0 only (Reviewer, a P0 cluster after its first failure) — never otherwise                                                                                                                   |
+| xhigh  | first dispatch: the Reviewer of a P0 run, nothing else; otherwise only reached as a rung of the ladder below                                                                                 |
 | max    | never pre-emptive — only the last rung below, named in the dispatch line                                                                                                                     |
 
-**Escalation climbs one rung at a time, effort before model**: `mid/medium → mid/high →
-high/high → high/xhigh → high/max`. "One tier up" in the strike rules means the next rung; a
-cluster that started above a rung skips it. The plan's `Tier:` field and the dispatch's `Tier:`
+**Escalation climbs one rung at a time, effort before model**: `low/low → mid/medium →
+mid/high → high/high → high/xhigh → high/max`. "One tier up" in the strike rules means the next
+rung; a cluster that started above a rung skips it. The 3-attempt bound per task still ends the
+climb: most clusters see one rung, never the whole ladder. The plan's `Tier:` field and the dispatch's `Tier:`
 line carry both halves, with one clause of why.
 
 **Harness mapping (Claude Code):** workers/verifiers/Reviewer dispatch as

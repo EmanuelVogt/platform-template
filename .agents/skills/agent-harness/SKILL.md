@@ -28,7 +28,7 @@ A session's cost grows with the square of its turns: every turn re-sends the con
   The knowledge is the `repo-discovery` skill; `.claude/agents/repo-scout.md` is the Claude Code
   mechanism.
 - **Gates go to `shell-runner`** (`.claude/agents/shell-runner.md`): full log to a file, exit code
-  and failures verbatim back. A worker's own scoped gate runs directly.
+  and failures verbatim back. A worker, a wave verifier and the Reviewer run their own gates directly.
 - **Template updates run in `template-updater`** (`.claude/agents/template-updater.md`), which stops
   at a green branch in its own worktree; the caller merges.
 - **Read run artifacts by section**, never whole (`offset`/`limit` or grep): `DECISIONS.md` and a

@@ -13,7 +13,7 @@ mapped; a scout is dispatched here only for the Touches audit below.
 
 A brief can be bigger than any one plan should be. Before authoring tasks, check: do the ACs
 decompose into **independently shippable slices** — each a coherent subset a user could QA on its
-own? If yes AND a single plan would blow its caps (~20 tasks or ~10 kB) or weld unrelated
+own? If yes AND a single plan would pass ~20 tasks or weld unrelated
 verticals into one epic, **segment**: sequential `plan-01.md`, `plan-02.md`…, each a complete
 pipeline of its own — waves → wave verifiers → Reviewer → QA loop → `Status: Done` — before the
 next segment's plan is authored. Write the map into `research.md` § Segments (segment · AC ids ·
@@ -40,7 +40,7 @@ Depends on: [task IDs | none]
 Exclusive: [yes only for: migration, contract/codegen regen, lockfile/root config, shared dist]
 Done when: [binary, testable criteria; name the AC ids it delivers]
 Tests: [unit | integration | e2e | none] — [the wrong implementation it catches | why none]  ·  Gate: [scoped command from Gate Commands]
-Tier: [low | mid | high]/[low | medium | high | xhigh] — one clause of why (SKILL.md § effort)
+Tier: [low | mid | high]/[low | medium | high | xhigh] — one clause of why (SKILL.md § _Sub-Agent Delegation_)
 Rollback: [Exclusive tasks only — the undo (down-migration, regen from the previous contract,
 lockfile revert); when the 3-strike bound trips, the escalation hands the user this, not just the failure]
 ```
@@ -86,7 +86,7 @@ Most mid-run ownership stops are files no task had listed.
   none.
 - **Exclusive task** = a wave of its own, alone.
 
-Algorithm (condensed from the parent; it is the same one):
+Algorithm:
 
 1. `level(T) = 0` if no deps, else `1 + max(level of deps)`; one wave per level, in order.
 2. Exclusive tasks leave their level → own wave, placed right before the first dependent wave.
@@ -126,8 +126,7 @@ repo can select tests by changed files or affected packages; **full** — build 
 e2e included — when the diff can break what a scoped run cannot see (a P0 run, shared or core
 code, root config, a migration, a contract/codegen change, a cross-package change), or when the
 repo has no reliable way to select related tests. Judgement raises scoped to full, never the
-reverse mid-run; a project rule that names its own Final gate wins over this default — here,
-the rows of `dev-workflow` § Verification.
+reverse mid-run; a project rule that names its own Final gate wins over this default.
 
 ## Template: `.ca-plans/[feature]/plan.md`
 
@@ -156,7 +155,7 @@ single resume point; write every transition the moment it happens
 
 | Wave | Cluster | Tasks (order) | Files (Touches union) | Tier | Gate | Status |
 | 1 | C1 | T1 → T2 → T3 | … | mid/high | scoped | pending |
-| 2 (exclusive) | C3 | T7 | … | high/high | full-unit | pending |
+| 2 (exclusive) | C3 | T7 | … | mid/high | full-unit | pending |
 | 3 (last) | C4 | T8 → T9 | … | mid/medium | none — Final gate | pending |
 
 Cross-check: [pass — N clusters, no shared files, exclusives alone, every AC claimed]
@@ -170,16 +169,18 @@ Cross-check: [pass — N clusters, no shared files, exclusives alone, every AC c
 
 Statuses (`pending → running → done <hash> | stopped <reason>`) live in the Wave Plan table —
 `running` and the wave's start HEAD are written in the pre-dispatch edit; hashes, close status and
-the wave's dispatch metrics (tokens/duration from the completion notifications — the run report's
-raw data) at wave close; a wave closed without them is an unfinished close. A fix cluster's row
-names its origin and cause: `fix · wave 2 · cause: plan` (review.md § 1). The orchestrator is the only writer of `.ca-plans/` during Implement.
+the wave's dispatch metrics (tokens/duration from the completion notifications) at wave close.
+A fresh fix cluster is a new row with the next free wave number, its origin and cause in the
+Status cell: `| 4 | F1 | T10 | … | mid/medium | scoped | running · fix of wave 2 · cause: plan |`;
+a fix by resuming the owning worker adds no row — append ` · fix · cause: worker` to that
+cluster's Status (review.md § 1). The orchestrator is the only writer of `.ca-plans/` during Implement.
 
 ## 4. Proceed
 
 - **4+ tasks** → one chat line — "plan: N tasks, W waves, C clusters (tiers: …) — dispatching
   wave 1" — then [implement.md](implement.md).
 - **≤3 tasks** → light path: the task list IS the plan (still written to `plan.md`, waves
-  collapsed to one); the planning window implements inline — [implement.md](implement.md)
+  collapsed to one — an Exclusive task still gets its own wave row); the planning window implements inline — [implement.md](implement.md)
   § _Light path_.
 - Planning surfaces a hole in the brief (an AC that cannot be made precise, a contradiction) →
   that is a Rule-1 escalation: one pointed question to the user, fold the answer into

@@ -42,8 +42,8 @@ only file you write. Read whole: this card, `research.md`. Ranged: `plan.md` `##
 3. **Final gate, once, yourself** — the exact `final` command the payload carries, scoped or full
    as the plan chose (plan.md § 3 owns what each is made of: never add or drop a command
    yourself). The scope was Plan's judgement and you audit it: a scoped gate over a diff that touches shared or core code, root config, a
-   migration, a contract or more than one package → gap (**under-gated**) — say so and run the
-   full gate instead. Run with the log-on-disk pattern: log to a file, read back exit code +
+   migration, a contract or more than one package → gap (**under-gated**): run the command you
+   were given, name the gap, and the orchestrator re-dispatches the gate at full scope. Run with the log-on-disk pattern: log to a file, read back exit code +
    failing lines (`grep`/`tail`), never the log whole. Non-zero → gap — and never re-run a red
    Final gate hoping for green: intermittent red is itself a flaky finding, ranked like any gap;
    a suite that must be retried to pass cannot anchor anything this skill promises. Full gate: compare

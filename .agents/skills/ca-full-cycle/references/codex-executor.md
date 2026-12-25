@@ -33,8 +33,8 @@ decide within the brief or stop with the card's STOPPED line.` · `Run the heavy
 - **Resume / fix rounds** (`gate-failed`, verifier gaps) while Codex is healthy: a new
   `codex-worker.sh` run, fresh label, payload = the original + the blocker and the previous summary
   pasted first. Strikes and tier escalation count as in implement.md § 4 — the second failure at a tier
-  re-runs at the next tier up (mid → high); a failure past high goes to a Claude
-  worker at high.
+  re-runs at the next tier up (mid → high; Codex takes no effort setting, so the effort half of
+  the ladder is skipped); a failure past high goes to a Claude worker at high/high.
 - **Record** in `plan.md`'s header `Executor: Codex` — on a fallback, `Executor: Codex → Claude
 from wave <w> (<limit|auth-lock|failed>)`, one edit, and one chat line to the user.
 
@@ -54,12 +54,13 @@ ONE ready-to-paste block for a fresh Claude Code window (suggest `/clear` or a n
 Resume ca-full-cycle for feature <slug> at Review — checkout <abs path>, branch <branch>.
 Read .ca-plans/<slug>/research.md whole (ACs + proofs) and plan.md "## Wave Plan".
 Implement ran in <Codex CLI | Cursor | …>, not here — no wave-verifier evidence in this window.
-Commit range: <first>..HEAD. Final gate: `<cmd>` — last run <green | red: what failed>.
+Commit range: <first>..HEAD. Final gate: `<cmd>` — not run here. Wave gates: <green | red: what failed>.
 Pre-run test count: <n>. P0: <yes|no>. Light (≤3 tasks): <yes|no>.
 Known flaky: <file:line list | none>. Plan deviations: <one line | none>.
 Dispatch the fresh Reviewer per references/review.md § 1, then run QA.
 ```
 
 Every field is something only the executing window knows — without them the Reviewer starts blind
-and re-derives from git what was already in hand. Never hand back a run whose gate is red without
-saying so on the `Final gate` line: a silent red ships a stale green to the human.
+and re-derives from git what was already in hand. Never hand back a run whose wave gate is red without
+saying so on the `Wave gates` line: a silent red ships a stale green to the human. The Final gate
+is the Reviewer's, once (SKILL.md § _What to test, when to gate_).

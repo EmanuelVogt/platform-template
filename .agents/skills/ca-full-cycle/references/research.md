@@ -152,7 +152,7 @@ stories to open.
 
 **Status:** Research | Confirmed
 **Base:** [HEAD hash at confirmation — resume diffs against it to spot Context Map drift]
-**P0:** yes/no — [auth, payments, money movement, availability/booking, data integrity — or "no"]
+**P0:** yes/no — [auth, payments, money movement, data integrity, a rule the domain doc marks critical — or "no"]
 
 ## Problem
 

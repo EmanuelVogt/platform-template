@@ -42,8 +42,8 @@ Storybook links are what the gate and QA show; a PNG is a fallback for a screen 
    `Design ref: .ca-plans/<slug>/design/proposal.stories.tsx#AC-<nn>` and `Stories:`.
 5. **Build.** Workers deliver the stories in `Stories:` (`UI/`, `Widgets/`, `Layouts/`,
    `Screens/<slice>/<Page>`) and the sibling `.md`, plus the catalog:
-   [stories.md](references/stories.md). Checks: `pnpm test` (story coverage, `.md` coverage,
-   catalog freshness), `pnpm lint` (`platform/no-raw-ui`, active once `shared/ui` holds a
+   [stories.md](references/stories.md). Checks: `pnpm vitest run --project web src/shared/test` (story coverage, `.md` coverage,
+   catalog freshness — the same guards `pnpm test` runs), `pnpm lint` (`platform/no-raw-ui`, active once `shared/ui` holds a
    component), `pnpm design:proposals` (a throwing proposal fails before the gate).
 6. **QA.** The QA script lists each `Screens/<slice>/<Page>` story. The reviewer compares it
    with the approved PNG; divergence is a finding.

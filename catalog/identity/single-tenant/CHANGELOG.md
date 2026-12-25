@@ -4,6 +4,12 @@ Formato [keep a changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 [semver](https://semver.org/lang/pt-BR/). Toda versão que leva código lista os advisories
 (`docs/advisories/ADV-*.md`) que carrega.
 
+## [4.1.2]
+
+### Fixed
+
+- An e-mail taken by another account at the same moment now answers 409 (`EmailAlreadyInUseError`) instead of 500, both when creating a user and when confirming an e-mail change. The unique-violation check read `code` only on the outer error, but drizzle wraps the driver error in `cause`; both places now use the kernel's `isUniqueViolation`. Carries `ADV-20261225-01`.
+
 ## [4.1.1]
 
 ### Fixed

@@ -16,6 +16,7 @@ import {
   type SQL,
 } from "drizzle-orm"
 
+import { isUniqueViolation } from "../../../../shared/kernel/database/pg-errors"
 import {
   buildListingClauses,
   escapeLike,
@@ -532,14 +533,4 @@ export class DrizzleUserRepository implements UserRepository {
       createdByUserId: row.createdByUserId,
     })
   }
-}
-
-/** Violação de unique constraint do Postgres (pg error code 23505). */
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "23505"
-  )
 }

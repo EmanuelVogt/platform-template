@@ -384,6 +384,30 @@ describe("Fluxo de troca de e-mail (int)", () => {
     ).toBe(true)
   })
 
+  it("caso 5b: e-mail tomado entre o pedido e a confirmação → EmailAlreadyInUseError, troca segue pendente", async () => {
+    const user = await seedActiveUser(usersRepo, hasher)
+    const token = tokenGen.generate()
+    vi.spyOn(tokenGen, "generate").mockReturnValueOnce(token)
+    await ctx.run(authedStore(user.props.id), () =>
+      requestEmailChange.execute({
+        currentPassword: PASSWORD,
+        newEmail: "disputado@example.com",
+      })
+    )
+    await seedActiveUser(usersRepo, hasher, "disputado@example.com")
+
+    await expect(
+      ctx.run(
+        { ...authedStore(user.props.id), actor: null, extensions: new Map() },
+        () => confirmEmailChange.execute({ token: token.raw })
+      )
+    ).rejects.toBeInstanceOf(EmailAlreadyInUseError)
+
+    const after = await usersRepo.findById(user.props.id)
+    expect(after?.props.email).toBe("user@example.com")
+    expect(after?.props.pendingEmail).toBe("disputado@example.com")
+  })
+
   it("caso 6: token inválido/expirado → InvalidEmailChangeTokenError", async () => {
     await expect(
       ctx.run(authedStore("anon"), () =>

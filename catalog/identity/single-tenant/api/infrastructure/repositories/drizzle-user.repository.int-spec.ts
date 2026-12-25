@@ -11,6 +11,7 @@ import { makeTestLogger } from "../../../../../test/setup/test-logger"
 import { TransactionManager } from "../../../../shared/kernel/transactional/transaction-manager"
 import { User } from "../../domain/entities/user.entity"
 import { VerificationToken } from "../../domain/entities/verification-token.entity"
+import { EmailAlreadyInUseError } from "../../domain/errors"
 import { users } from "../tables/user.table"
 
 import { DrizzleUserRepository } from "./drizzle-user.repository"
@@ -54,6 +55,15 @@ describe("DrizzleUserRepository (int)", () => {
     expect(found).not.toBeNull()
     expect(found?.props.email).toBe("alice@example.com")
   })
+
+  it("insert com e-mail já gravado lança EmailAlreadyInUseError", async () => {
+    await repo.insert(makeUser("alice@example.com"))
+
+    await expect(
+      repo.insert(makeUser("alice@example.com"))
+    ).rejects.toBeInstanceOf(EmailAlreadyInUseError)
+  })
+
   it("findByEmail retorna null para e-mail inexistente", async () => {
     expect(await repo.findByEmail("ninguem@example.com")).toBeNull()
   })

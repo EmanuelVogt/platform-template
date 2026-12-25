@@ -351,8 +351,9 @@ describe("ConfirmEmailChangeUseCase", () => {
 
   describe("colisão de e-mail (unique violation 23505)", () => {
     it("e-mail tomado entre pedido e confirmação lança EmailAlreadyInUseError", async () => {
-      const pgUniqueError = Object.assign(new Error("unique violation"), {
-        code: "23505",
+      // Forma real: o drizzle embrulha o erro do driver em `cause`.
+      const pgUniqueError = new Error("Failed query", {
+        cause: Object.assign(new Error("unique violation"), { code: "23505" }),
       })
       const t = makeDeps({
         users: {

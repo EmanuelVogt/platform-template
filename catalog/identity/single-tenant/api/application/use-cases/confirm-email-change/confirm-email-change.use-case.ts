@@ -2,6 +2,7 @@ import { Inject } from "@nestjs/common"
 
 import { CLOCK, type Clock } from "../../../../../shared/kernel/clock/clock"
 import { RequestContext } from "../../../../../shared/kernel/context/request-context"
+import { isUniqueViolation } from "../../../../../shared/kernel/database/pg-errors"
 import { Traced } from "../../../../../shared/kernel/tracing/traced.decorator"
 import { Transactional } from "../../../../../shared/kernel/transactional/transactional.decorator"
 import { UseCase } from "../../../../../shared/kernel/use-case/use-case.decorator"
@@ -136,14 +137,4 @@ export class ConfirmEmailChangeUseCase implements UseCaseContract<
       deviceCookieMaxAgeSeconds: session.deviceCookieMaxAge,
     }
   }
-}
-
-/** Violação de unique constraint do Postgres (pg error code 23505). */
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "23505"
-  )
 }

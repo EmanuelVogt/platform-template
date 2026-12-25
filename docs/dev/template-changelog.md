@@ -4,6 +4,25 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v9.3.0
+
+Keeping a product current and starting work in it take fewer steps: one command updates an installed module, one prepares a checkout or a worktree, and non-breaking template versions are applied together.
+
+### Changes
+
+1. **`pnpm platform module update <name>` does the update.** It used to print a pointer to a nine-step manual routine. It now replaces the files the product never touched, three-way merges the ones it edited, adds new `.env` keys, applies only the new migrations, regenerates the contract, runs the module's tests and moves the lock. On a conflict it stops with exit 16 and the lock unchanged; `--continue` resumes, `--dry-run` shows the plan (`scripts/platform/lib/commands/update.mjs`, `port-module-update` skill).
+2. **New `pnpm dev:setup`.** Writes the `.env` files, installs, brings up Postgres and Redis and migrates. In a git worktree it gives the api and the web their own ports, database, Redis index and cookie prefix on the main checkout's containers (`scripts/dev-setup.mjs`, `docs/dev/local-environment.md`). On the Next shell, `pnpm dev` in a worktree now listens on that port instead of always 3001.
+3. **Template updates group the non-breaking versions.** `pnpm platform status` and the session hook print the update cycles: a major alone, the minors and patches between two majors in one jump. The `template-update` routine follows them and repeats the final gate only when something was committed after the last green one.
+4. **At most one template release a week**, except a security fix or a defect that stops a product (`docs/dev/template-update.md`).
+5. **QA hands over the running app, not Storybook links (#142).** The orchestrator leaves the feature running on the local dev host and gives one URL per screen; stories and screenshots stay as its own evidence (`ca-full-cycle` `references/review.md` § 2, `design-loop`).
+6. **The full suite runs its jobs in parallel.** In `full-suite.yml`, `test-coverage` no longer waits for `quality`; a release still needs both. A red `quality` now also spends the coverage minutes.
+7. **A `[locale]` product is no longer stuck on a red test (#140).** `module-boundaries` does not require a route file listed in `.platform-deleted`, and `root-layout.test.tsx` keeps the real `next/navigation` under its mock.
+8. **`module add` no longer fails in a repository with an `origin`.** Installing an entry that ships a migration ran `db:check:journal` before the migration was in the lock, and the check refused it (exit 9). The lock is now written first (`scripts/platform/lib/migrations.mjs`).
+
+### Child migration steps (copier update from v9.2.0)
+
+None — copier update is enough.
+
 ## v9.2.0
 
 People wait less for a change: staging images build beside the CI gate instead of after it, and `ca-full-cycle` stops holding work back while a check runs. No check on a product's push or release was removed.

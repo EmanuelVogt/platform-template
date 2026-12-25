@@ -15,6 +15,7 @@ People wait less for a change: staging images build beside the CI gate instead o
 3. **The last wave has no verifier when the Reviewer runs.** The Reviewer reads the same tree, now also checks that no promised file was dropped, and aims a mutant at that wave. P0 runs, an Exclusive last wave and runs with a waived Reviewer keep the verifier.
 4. **The Final gate runs while the Reviewer reads.** Mutants and probes still wait for the gate to finish (`references/cards/reviewer.md`).
 5. **Small gaps are fixed inline.** Up to 2 files and 20 lines, already pinned down by a verdict, outside P0 and sensitive areas; a weak test or a surviving mutant always goes back to a worker, and the next independent reader re-checks the fix (`references/implement.md` § Small gap).
+6. **`heavy-run-guard` queues instead of denying, and scoped runs never wait.** A runner given a file and `pnpm test:locks` pass at once, even with a suite running; a whole suite, typecheck, lint, build, install or `git push` waits inside the hook (up to 10 min behind a live run, then 2 min on load alone) and only then is denied (`.claude/hooks/heavy-run-guard.mjs`, `lib/heavy-command.mjs`). A `git push` is new to the list: its pre-push gate competes like any other.
 
 Template repository only: the release gates start together and only the tag waits for all of them; `template-ci.yml` checks the catalog entries the diff reaches (`scripts/platform/ci-catalog-scope.mjs`) and leaves the matrices to a release already running on the same commit.
 

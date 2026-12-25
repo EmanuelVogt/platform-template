@@ -19,7 +19,9 @@ pre-push:
     # tem branch protection, e § No pull requests dispensa o fluxo de PR).
     platform-scripts:
       priority: 5
-      run: node --test scripts/platform/__tests__/*.test.mjs
+      # sem o `unset`, um push a partir de worktree exporta GIT_DIR e o `git add` de
+      # uma fixture escreve no índice do repositório real
+      run: unset $(git rev-parse --local-env-vars) && node --test scripts/platform/__tests__/*.test.mjs
 
 pre-commit:
   commands:

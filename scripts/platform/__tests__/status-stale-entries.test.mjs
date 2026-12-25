@@ -48,7 +48,7 @@ async function printed(cwd) {
   return chunks.join("")
 }
 
-test("lista a entrada cujo lock está abaixo do catálogo e nomeia port-module-update", async () => {
+test("lista a entrada cujo lock está abaixo do catálogo e nomeia module update", async () => {
   const { root, product } = makeProduct({
     lock: {
       audit: { version: "1.0.0" },
@@ -71,7 +71,7 @@ test("lista a entrada cujo lock está abaixo do catálogo e nomeia port-module-u
     const out = await printed(product)
     const line = out.split("\n").find((l) => l.startsWith("entries:"))
     assert.match(line, /audit 1\.0\.0 -> 1\.1\.0/)
-    assert.match(line, /port-module-update/)
+    assert.match(line, /module update/)
     assert.match(line, /identity\/single-tenant 1\.0\.0 -> 2\.0\.0/)
   } finally {
     rmSync(root, { recursive: true, force: true })

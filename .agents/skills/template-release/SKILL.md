@@ -19,6 +19,12 @@ when it touches a path **outside** `copier.yml`'s `_exclude` (kernel, `.claude/`
 `docs/platform/`, `scripts/platform/__tests__/`, `template-release.yml` or other excluded paths
 ships nothing to products — no version for it alone.
 
+**At most one release a week.** Between releases, changes pile up in the open changelog section.
+Out of turn only for a security fix or a defect that stops a product from working — the user says
+which. Every version costs each product an update cycle, a major a cycle of its own: hold a
+breaking change for a release that already has one, and ship a script in
+`scripts/platform/migrations/` for each step a script can do.
+
 ## Steps
 
 1. **Start from a clean local `main`** that has every commit to release

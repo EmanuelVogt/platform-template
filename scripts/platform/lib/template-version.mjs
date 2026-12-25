@@ -133,6 +133,32 @@ export function computeTemplateStatus({ commit, tags }) {
   }
 }
 
+// Um ciclo de `copier update` por item: um major vai sozinho (é o único que pode pedir
+// passo de migração manual, `lintChildMigrationSteps`), e minors/patches seguidos entram num salto
+// só, para o último deles. A entrada já vem em ordem ascendente.
+export function updateCycles(behind) {
+  const cycles = []
+  let open = false
+  for (const tag of behind) {
+    const { minor, patch } = parseSemverTag(tag)
+    const isMajor = minor === 0 && patch === 0
+    if (isMajor || !open) cycles.push([tag])
+    else cycles.at(-1).push(tag)
+    open = !isMajor
+  }
+  return cycles
+}
+
+function formatCycles(behind) {
+  return updateCycles(behind)
+    .map((tags) =>
+      tags.length > 1
+        ? `${tags.at(-1)} (covers ${tags.slice(0, -1).join(", ")})`
+        : tags[0]
+    )
+    .join(" → ")
+}
+
 // Extraída do hook (T7) para ser pura e testável: assume `status.behind.length > 0`,
 // já garantido pelo chamador.
 export function buildTemplateBehindReport({
@@ -143,8 +169,15 @@ export function buildTemplateBehindReport({
     status.aheadBy > 0
       ? ` (installed from a commit ${status.aheadBy} past that tag)`
       : ""
+  const cycles =
+    status.behind.length > 1
+      ? [
+          `update cycles (one copier update each): ${formatCycles(status.behind)}`,
+        ]
+      : []
   const lines = [
     `template behind: installed ${status.installed}${ahead}, latest ${status.latest} — ${status.behind.length} tag(s): ${status.behind.join(", ")}`,
+    ...cycles,
     'propose the update before other work: dispatch Agent(subagent_type: "template-updater", model: "sonnet") — it runs the template-update skill in a worktree and returns the report; merge its branch on DONE (pnpm platform status for the full picture)',
   ]
   for (const advisory of pendingKernelAdvisories) {
@@ -164,5 +197,8 @@ export function formatTemplateStatus(source, status) {
   const head = `template: ${source} installed=${installedLabel} latest=${latest ?? "(desconhecida)"}`
   if (!installed || !latest) return head
   if (behind.length === 0) return `${head} — atualizado`
-  return `${head} — ${behind.length} versão(ões) atrás: ${behind.join(", ")}`
+  const line = `${head} — ${behind.length} versão(ões) atrás: ${behind.join(", ")}`
+  return behind.length > 1
+    ? `${line}\nupdate cycles: ${formatCycles(behind)}`
+    : line
 }

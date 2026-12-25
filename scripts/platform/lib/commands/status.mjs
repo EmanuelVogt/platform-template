@@ -174,7 +174,7 @@ function formatStaleEntries(staleEntries) {
   const list = staleEntries
     .map((e) => `${e.name} ${e.installed} -> ${e.available}`)
     .join(", ")
-  return `entries: ${staleEntries.length} defasada(s) vs. o catálogo do seu kernel — ${list} (skill port-module-update)`
+  return `entries: ${staleEntries.length} defasada(s) vs. o catálogo do seu kernel — ${list} (pnpm platform module update <nome>)`
 }
 
 function formatAdvisoryEntry(a) {

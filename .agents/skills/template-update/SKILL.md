@@ -1,6 +1,6 @@
 ---
 name: template-update
-description: Bring a child product up to date with platform-template: copier update one tag at a time, migration steps, stale catalog entries and advisories. Use when the session hook or `pnpm platform status` says it is behind, or when asked to update/sync the template.
+description: Bring a child product up to date with platform-template: copier update one cycle at a time, migration steps, stale catalog entries and advisories. Use when the session hook or `pnpm platform status` says it is behind, or when asked to update/sync the template.
 ---
 
 # Template Update
@@ -17,8 +17,8 @@ skill runs them in order and stops at the same place every time:
 
 | Layer                                  | Tool                                      | Unit             |
 | -------------------------------------- | ----------------------------------------- | ---------------- |
-| Kernel, harness, handbooks, CI, Docker | `copier update --vcs-ref <tag>`           | one template tag |
-| Installed catalog entries              | `port-module-update` skill                | one entry        |
+| Kernel, harness, handbooks, CI, Docker | `copier update --vcs-ref <tag>`           | one cycle        |
+| Installed catalog entries              | `pnpm platform module update <entry>`     | one entry        |
 | Retroactive fixes on entries           | `docs/advisories/ADV-*.md` + `APPLIED.md` | one advisory     |
 
 Push, release and deploy are the user's acts (`.agents/skills/dev-workflow/SKILL.md`); this routine
@@ -70,7 +70,9 @@ follows the steps below itself.
    harness: it is never a small task. Branch from the local default branch, inside a worktree:
    `git worktree add .worktrees/template-update-<target> -b chore/template-update-<target> <default-branch>`.
    Everything below runs inside that worktree.
-2. **One tag per cycle.** For each tag behind, in ascending order:
+2. **One cycle at a time**, in the order `pnpm platform status` prints (`update cycles:`): a major
+   goes alone; the minors and patches between two majors are one jump to the last of them. For each
+   cycle, `<tag>` being its last tag:
    1. `copier update --trust --vcs-ref <tag>` (add `--pretend --diff` first when the tag
       is a major bump, to read the blast radius before touching the disk).
    2. **Resolve conflicts** — inline `<<<<<<<` markers and `*.rej` files. The rules are in
@@ -81,7 +83,8 @@ follows the steps below itself.
       `catalog/<entry>@x.y.z` tag), rewrite it to the requested tag and say so in the report.
       That is the only sanctioned hand edit of `_commit`; any other mismatch is `BLOCKED`.
    4. **Read the child migration steps** — `docs/dev/template-changelog.md` just arrived
-      updated; run the `### Child migration steps` of that version verbatim (codemods,
+      updated; run the `### Child migration steps` of every version
+      the cycle covers, ascending, verbatim (codemods,
       dependency removals, `pnpm install`, journal re-stamp). A version without that
       section has no manual step.
       A platform file the product deleted on purpose and that came back is not a conflict:
@@ -91,19 +94,23 @@ scripts/platform/apply-deleted.mjs` does it now.
    5. `pnpm install`, then `pnpm skills:sync` (the skills are symlinks relinked by copier's
       post-task; re-run it if `.claude/skills` shows broken links).
    6. **Gate** — `pnpm check`, `pnpm test`, `pnpm --filter api db:check:journal`. A red
-      gate is fixed inside the cycle, never carried to the next tag.
+      gate is fixed inside the cycle, never carried to the next one. A jump whose conflict or red gate
+      cannot be traced to one version: drop the cycle's uncommitted work in this worktree and redo it
+      one tag at a time.
    7. **Commit** — `chore(template): update to <tag>`, the contract regen (if
       `pnpm contract` changed `openapi.json` or `packages/api-client`) in its own commit.
 3. **Catalog entries.** `pnpm platform status` prints an `entries:` line naming each installed
    entry behind the catalog at your kernel tag (`pnpm platform module list` shows `lock=` vs
-   `catalog=`) — each one goes through the `port-module-update` skill, one entry per commit
+   `catalog=`) — `pnpm platform module update <entry>`
+   for each one, dependencies first (`port-module-update` skill when it stops), one entry per commit
    (`chore(catalog): port <entry> to <version>`).
 4. **Advisories.** The pending list is in the session-start context or in
    `pnpm platform status`; for each: `pnpm platform advisory detect <id>`, apply the `fix`
    declared in the advisory's frontmatter when affected, append the ledger line to
    `docs/advisories/APPLIED.md` (`- ADV-YYYYMMDD-NN — YYYY-MM-DD — <commit>`). One commit
    per advisory.
-5. **Final gate** — `pnpm check` and `pnpm test` on the whole branch; the pre-push gate is in `dev-workflow` § Gates.
+5. **Final gate** — only when step 3 or 4 committed something after the last cycle's green gate:
+   `pnpm check` and `pnpm test` on the whole branch; the pre-push gate is in `dev-workflow` § Gates.
 6. **Report** — the agent returns the compact report in its card's format and stops at
    the green branch; the caller writes the report in the product locale (see below), merges locally into
    the default branch and closes the worktree per `.agents/skills/dev-workflow/SKILL.md`; the push is the user's.
@@ -136,7 +143,7 @@ platform files**.
 
 ## Report
 
-What the user reads, in the product locale: installed → target, one line per tag applied, the
+What the user reads, in the product locale: installed → target, one line per cycle applied, the
 conflicts and the side taken on each (platform-file edits found in the product are the
 headline), entries ported, advisories applied, the gate results with numbers, and what is
 left for them — the push, any platform-file edit that needs an upstream PR. A `.rej`
@@ -146,8 +153,8 @@ resolved by hand is named file by file.
 
 - `copier update` refuses a dirty tree, including untracked files — commit or stop.
 - `.copier-answers.yml` moves with the update; it is part of the cycle's commit.
-- Skipping tags (straight to latest) merges several versions' diffs at once and makes a
-  conflict impossible to attribute to a changelog entry — one tag per cycle, even when
-  it is slower.
+- Jumping over a major merges several breaking diffs at once and makes a conflict impossible to
+  attribute to a changelog entry — never skip one. Only non-majors, whose manual steps are
+  commands by rule, share a cycle.
 - `docs/dev/template-changelog.md` is the template's own truth about versions; the
   product's `package.json` version never tells where it is — `_commit` does.

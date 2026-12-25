@@ -15,6 +15,7 @@ import {
   readTemplateOrigin,
   stableTagsFromLsRemote,
   TemplateUnreachableError,
+  updateCycles,
 } from "../lib/template-version.mjs"
 
 const LS_REMOTE = [
@@ -103,6 +104,29 @@ test("formatTemplateStatus states up to date, behind, or unknown", () => {
     ),
     /latest=\(desconhecida\)$/
   )
+})
+
+test("updateCycles: major sozinho, minors e patches seguidos num salto só", () => {
+  assert.deepEqual(
+    updateCycles(["v4.2.0", "v4.3.0", "v5.0.0", "v6.0.0", "v6.0.1", "v6.1.0"]),
+    [["v4.2.0", "v4.3.0"], ["v5.0.0"], ["v6.0.0"], ["v6.0.1", "v6.1.0"]]
+  )
+  assert.deepEqual(updateCycles([]), [])
+})
+
+test("status e hook imprimem os ciclos só quando há mais de uma tag atrás", () => {
+  const status = {
+    installed: "v4.1.0",
+    aheadBy: 0,
+    latest: "v5.0.0",
+    behind: ["v4.2.0", "v4.3.0", "v5.0.0"],
+  }
+  const cycles = "v4.3.0 (covers v4.2.0) → v5.0.0"
+  assert.ok(formatTemplateStatus("src", status).includes(cycles))
+  assert.ok(buildTemplateBehindReport({ status }).includes(cycles))
+  const one = { ...status, behind: ["v5.0.0"] }
+  assert.doesNotMatch(formatTemplateStatus("src", one), /cycles/)
+  assert.doesNotMatch(buildTemplateBehindReport({ status: one }), /cycles/)
 })
 
 test("buildTemplateBehindReport keeps the behind message alone when there is no pending kernel advisory (FEED-02)", () => {

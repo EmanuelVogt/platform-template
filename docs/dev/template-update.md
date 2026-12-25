@@ -19,6 +19,13 @@ visible.
   same advisory ledger as a catalog entry defect, under `module: kernel`, matched to the
   product's installed template version regardless of its `.platform-modules.lock`.
 
+## How often a tag comes out
+
+At most one release a week: changes pile up in the open changelog section and ship together. Only a
+security fix or a defect that stops a product from working goes out sooner. A breaking change waits
+for a release that already has one, and carries a script in `scripts/platform/migrations/` for every
+step a script can do.
+
 ## Cadence (recommended, never enforced)
 
 | Advisory kind | Recommended cadence |
@@ -50,4 +57,5 @@ and a human decides when to run the update, through the `template-update` skill.
 - `pnpm platform status` — versions behind, pending advisories, cadence.
 - `pnpm platform template migrate` — runs every migration script between the installed
   and target version.
-- `pnpm platform module update <name>` — see the `port-module-update` skill.
+- `pnpm platform module update <name>` — takes an installed entry to the catalog version;
+  `--dry-run` shows what would change (`port-module-update` skill for the conflicts).

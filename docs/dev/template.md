@@ -89,7 +89,7 @@ To see what would change without touching the disk: `copier update --pretend --d
 
 ### The agent routine
 
-The `template-update` skill owns it (one tag per cycle; `pnpm platform status` for the state).
+The `template-update` skill owns it (one cycle per major, one for the non-majors between two majors; `pnpm platform status` for the state).
 The conflict rule is the ownership table above: platform path → template side; generated
 files and lockfiles → regenerate. Push, tag and deploy stay the user's acts.
 
@@ -145,10 +145,10 @@ Format, ledger (`docs/advisories/APPLIED.md`) and detection: [`docs/advisories/R
 
 ### Porting an entry update
 
-`module update` always refuses to copy; follow the `port-module-update` skill: it reads the
-lock, resolves the entry's diff between the installed version and the catalog HEAD, applies
-on its own every file the product has not touched since installation, and stops at the ones
-the product has already modified — there the port is manual.
+`pnpm platform module update <name>` compares the installed version, the catalog's and the file in the
+product: it replaces what the product never touched, three-way merges what it edited and stops, with
+the lock unchanged, on what it cannot decide (`--continue` resumes). `--dry-run` shows the plan. The
+`port-module-update` skill covers the decisions.
 
 ### Recipe: `/docs` protected by login
 

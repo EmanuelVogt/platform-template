@@ -15,7 +15,7 @@ A brief can be bigger than any one plan should be. Before authoring tasks, check
 decompose into **independently shippable slices** — each a coherent subset a user could QA on its
 own? If yes AND a single plan would pass ~20 tasks or weld unrelated
 verticals into one epic, **segment**: sequential `plan-01.md`, `plan-02.md`…, each a complete
-pipeline of its own — waves → wave verifiers → Reviewer → QA loop → `Status: Done` — before the
+pipeline of its own — waves → wave verifiers → Reviewer (or its waiver) → QA loop → `Status: Done` — before the
 next segment's plan is authored. Write the map into `research.md` § Segments (segment · AC ids ·
 status), one line each.
 
@@ -113,7 +113,7 @@ From the Context Map's discovered commands (never invented): **quick** (scoped u
 (quick + only the e2e/integration specs the task touched), **wave** (typecheck + lint + unit of the
 wave's touched areas, only for a wave a later wave builds on — the last wave is `none`;
 `full-unit` variant only for a wave that touched shared code — mark it in the wave table),
-**final** (the run's one complete gate, at the Reviewer; never per task, never per wave), and
+**final** (the run's one complete gate, at the Reviewer, or run by the orchestrator when it is waived; never per task, never per wave), and
 **closing** (only for commits that land after the Final gate: the Final gate's scope over the fix
 range).
 
@@ -143,6 +143,7 @@ single resume point; write every transition the moment it happens
 **Started:** [ISO datetime, at slug creation]
 **Pre-run tests:** [passed/skipped counts + the list/collect command that produced them — Implement pre-flight]
 **Brief:** `.ca-plans/[feature]/research.md`
+**Reviewer:** [yes | waived — one clause of why (SKILL.md § _When the Reviewer is waived_)]
 
 ## Gate Commands
 

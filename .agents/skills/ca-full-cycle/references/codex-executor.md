@@ -57,10 +57,11 @@ Implement ran in <Codex CLI | Cursor | …>, not here — no wave-verifier evide
 Commit range: <first>..HEAD. Final gate: `<cmd>` — not run here. Wave gates: <green | red: what failed>.
 Pre-run test count: <n>. P0: <yes|no>. Light (≤3 tasks): <yes|no>.
 Known flaky: <file:line list | none>. Plan deviations: <one line | none>.
-Dispatch the fresh Reviewer per references/review.md § 1, then run QA.
+Reviewer: <yes | waived — reason, from the plan header>.
+Close per references/review.md § 1 (§ 1a when waived), then run QA.
 ```
 
 Every field is something only the executing window knows — without them the Reviewer starts blind
 and re-derives from git what was already in hand. Never hand back a run whose wave gate is red without
 saying so on the `Wave gates` line: a silent red ships a stale green to the human. The Final gate
-is the Reviewer's, once (SKILL.md § _What to test, when to gate_).
+runs in the Claude Code window, once (SKILL.md § _What to test, when to gate_).

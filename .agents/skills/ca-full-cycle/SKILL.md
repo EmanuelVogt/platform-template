@@ -52,9 +52,10 @@ orchestrator reads its current phase reference whole.
    planning window (light path) — and rules 5–6 still hold.
 5. **Verification is structural, never prompted.** A fresh **wave verifier** closes every wave of
    a clustered run (delivery check + one discrimination mutant, plus the wave gate when a later
-   wave builds on it); a fresh, independent **Reviewer** closes every feature (author ≠ reviewer,
-   evidence-or-zero). Which closes a run gets is fixed by its shape (§ _Sizing_), never by how
-   confident anyone feels, and none is offered as a question. Declared limit: the wave verifier anchors on the plan, the Reviewer on the brief — a
+   wave builds on it); a fresh, independent **Reviewer** closes the feature (author ≠ reviewer,
+   evidence-or-zero) unless Plan waived it in writing (§ _When the Reviewer is waived_). Which
+   closes a run gets is fixed at Plan by its shape and risk, never mid-run by how confident anyone
+   feels, and none is offered as a question. Declared limit: the wave verifier anchors on the plan, the Reviewer on the brief — a
    wrong plan is caught by the brief-anchored close; a wrong brief is caught only by human QA.
    That is what QA is for.
 6. **Artifacts in English, chat in the user's language.** Everything under `.ca-plans/` plus
@@ -66,10 +67,24 @@ orchestrator reads its current phase reference whole.
 
 No ceremony table — the task count decides, after Plan:
 
-| Plan size            | Implement                                                                        | Wave verifier                                                                                                                  | Reviewer                  |
-| -------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| **≤3 tasks** (light) | Inline in the planning window, per-task cycle, gates via the log-on-disk pattern | None — one wave, and the Reviewer reads the same tree. One, after the last task, when the run is P0 or holds an Exclusive task | Always — mid (high on P0) |
-| **4+ tasks**         | Workers, one per cluster, waves in parallel                                      | One per wave; the last wave's verifier runs no gate                                                                            | Always — mid (high on P0) |
+| Plan size            | Implement                                                                        | Wave verifier                                                                                                                  | Reviewer                    |
+| -------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| **≤3 tasks** (light) | Inline in the planning window, per-task cycle, gates via the log-on-disk pattern | None — one wave, and the Reviewer reads the same tree. One, after the last task, when the run is P0 or holds an Exclusive task | Mid (high on P0), or waived |
+| **4+ tasks**         | Workers, one per cluster, waves in parallel                                      | One per wave; the last wave's verifier runs no gate                                                                            | Mid (high on P0), or waived |
+
+### When the Reviewer is waived
+
+Plan decides once and writes it in the `plan.md` header with one clause of why:
+`**Reviewer:** yes | waived — <why the risk does not justify it>`. No line means yes.
+
+**Never waived** when the run is P0 or touches any of: permissions, money, data integrity, a
+migration or schema, the HTTP contract, shared or core code, root config, more than one package,
+or an Exclusive task. Outside that list, waive it when a wrong result would be visible at QA and
+cheap to undo — a screen adjustment, a column, a filter, copy.
+
+**After Plan a waiver can only be revoked, never granted.** The Reviewer comes back when the diff
+reaches anything on the list, a worker reports a `SPEC_DEVIATION` or a spec-precision gap, a
+fix round was needed, or the Final gate is red. What still runs without it: review.md § 1a.
 
 ## What to test, when to gate
 
@@ -99,7 +114,7 @@ buys nothing. Each run has one job:
 - **quick/full** (worker, per task) — the development loop, scoped to the task's files.
 - **wave** (wave verifier) — a barrier, so the next wave starts on a sound base. The last wave has
   no successor and runs none: the Final gate reads the same tree.
-- **final** (Reviewer, once) — the run's one complete gate. Plan picks its scope: scoped to what
+- **final** (Reviewer, or the orchestrator on a waived run; once) — the run's one complete gate. Plan picks its scope: scoped to what
   the branch diff can break, or the full suite when the risk asks for it.
 - **closing** — only for commits that landed after the Final gate, at the Final gate's scope over
   the fix range.

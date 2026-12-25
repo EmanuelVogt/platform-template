@@ -1,12 +1,13 @@
 # Review + QA — independent close, human judgement
 
 Two closes, in order: the **Reviewer** (AI, fresh, independent — the last machine check) and
-**QA** (the human — the first human contact since the brief). Neither is optional; the Reviewer is
-never prompted, QA is never skipped on the pipeline's own judgement.
+**QA** (the human — the first human contact since the brief). The Reviewer runs unless Plan waived
+it (SKILL.md § _When the Reviewer is waived_) and is never prompted; QA is never skipped on the
+pipeline's own judgement.
 
-## 1. The Reviewer — always, fresh, author ≠ reviewer
+## 1. The Reviewer — fresh, author ≠ reviewer
 
-After the last wave closes, set `Status: Review` in `plan.md` and dispatch ONE fresh
+Waived in the `plan.md` header → § 1a instead. Otherwise, after the last wave closes, set `Status: Review` in `plan.md` and dispatch ONE fresh
 Reviewer. Tier: **mid/high by default, high/xhigh for a P0 run** (SKILL.md § _Sub-Agent
 Delegation_) — with no human plan gate upstream, this is the only deep independent read before a
 person sees the work. It runs alone, nothing in flight.
@@ -53,6 +54,22 @@ single write of `review.md`, scope containment). The orchestrator only routes th
 - **A verdict ending in `HANDOFF:` is not final** — dispatch a continuation Reviewer with the
   evidence-file path (card § _Turn budget_); never route a partial verdict to QA.
 
+## 1a. Close without a Reviewer — waived runs only
+
+The orchestrator, directly, after the last wave closes (`Status: Review`):
+
+1. **Waiver check.** `git diff --name-only <first>^..HEAD` against the never-waived list, plus the
+   summaries for deviations and fix rounds. Any hit → revoke: write `Reviewer: yes — <reason>` in
+   the header and go to § 1.
+2. **Final gate, once**, log-on-disk, at the scope Plan chose. Red → revoke, go to § 1.
+3. **Evidence per AC**, by its declared proof (reviewer card, step 1). An AC with no evidence →
+   revoke, go to § 1. No mutants: the author probing its own tests proves little.
+4. **Write `review.md`**: `Reviewer: waived — <reason>`, the evidence rows, the gate exit, the
+   commit range, an empty `## QA Log`. Then `Status: QA`, § 2.
+
+The QA handoff says it in the `Checks:` line: no independent review ran, and why. A broken-vs-AC
+finding at QA revokes the waiver: a fresh Reviewer closes the run after the fix.
+
 ## 2. QA handoff — the human returns
 
 **Agent QA first (standing user rule, 2026-09-25).** Every QA step the orchestrator can execute
@@ -80,7 +97,7 @@ stories or screenshots only when the user asks for them in that feature. Mobile 
 not a print (`probe:overflow`, element measurements) still run.
 
 Announce completion in ONE compact block (user's language): what shipped (per AC, one line), the
-Reviewer's verdict line, then the **QA script** — generated from the ACs, not from the
+Reviewer's verdict line (or the waiver and its reason), then the **QA script** — generated from the ACs, not from the
 implementation. An AC whose declared proof is `qa` has no other evidence — the Reviewer left its
 row `qa — pending` — so it is always covered here, by the agent's own evidence or by a step of
 the script, and its row is closed in the QA Log:
@@ -91,7 +108,7 @@ Setup: [commands/state needed once, if any]
 1. [user action] → expected: [observable outcome]        (AC-01)
 2. …
 Not in this run: [Out of Scope, one line — resets expectations before they become findings]
-Checks: [what ran — Final gate scoped|full, closing gate — and what was skipped, with the reason]
+Checks: [what ran — Final gate scoped|full, closing gate — and what was skipped, with the reason; a waived Reviewer is named here]
 Reply "qa ok" to close, or the item numbers that failed + what you saw.
 ```
 

@@ -101,7 +101,7 @@ card's log-on-disk pattern — the log stays on disk, only the grepped ≤30 lin
 a dispatch here would pay an agent spin-up per gate to return the same lines. Then Review,
 directly: a light run is one wave, and the Reviewer's delivery check, Final gate and sensor read
 the same tree a wave verifier would. A P0 run, or one holding an Exclusive task, gets one wave
-verifier after the last task first. Everything else (test integrity, atomic
+verifier after the last task first. Reviewer waived → review.md § 1a. Everything else (test integrity, atomic
 commits, ownership honesty) holds unchanged.
 
 ## Git protocol (shared checkout — binding for workers and the light path alike)

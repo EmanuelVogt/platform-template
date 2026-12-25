@@ -117,7 +117,7 @@ Casing table by kind and file naming: back in `../backend-architecture/SKILL.md`
 - Prettier = the single formatter, no style debate.
 - ESLint: `typescript-eslint` strictTypeChecked + stylisticTypeChecked, `import-x` (order, no-cycle), `unused-imports`; front adds react/react-hooks/jsx-a11y.
 - **Suppressing lint is forbidden** — no `eslint-disable` in any form, no turning a rule off in the file. The shared config sets `noInlineConfig`, so an inline directive is ignored and reported rather than honoured. Conflict with a mandatory framework pattern → escalate to the user, never suppress inline.
-- CI blocks merge on lint/typecheck error (`ci.yml`: `light`); the release also stops on a red harness or eslint-config test (`full-suite.yml`: `tooling`). Format is enforced by the pre-commit hook; the template's own `format.yml` is not shipped to products.
+- CI goes red on a lint/typecheck error (`ci.yml`: `light`); the release also stops on a red harness or eslint-config test (`full-suite.yml`: `tooling`). Format is enforced by the pre-commit hook; the template's own `format.yml` is not shipped to products.
 
 ## PR / scope
 

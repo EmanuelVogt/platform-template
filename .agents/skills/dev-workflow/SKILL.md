@@ -16,17 +16,20 @@ the hooks resolve it (`PLATFORM_MAIN_BRANCH`, then `origin/HEAD`, then whichever
 
 ## Verification
 
-The one rule for what to run locally; every other skill points here. No test runs on a push —
-CI is lint and typecheck, the full suite waits for the release (§ Gates) — so the local run is
-the only test a change gets before then. It is sized to the change, by risk and reach: what it
-can break, who consumes it, what is already green since the last edit.
+The one rule for what to run locally; every other skill points here. A push gets a light net
+only — lint, typecheck, contract, the conformance specs and the unit tests the diff reaches — and
+integration, e2e and coverage wait for the release (§ Gates). The local run covers that gap,
+sized by risk and reach: what the change can break, who consumes it, what is already green
+since the last edit.
 
-| The change                                                                                                 | Run locally                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Copy, label, styling, a doc, a comment                                                                     | Nothing — or the one test that asserts that text                                                              |
-| Logic in one module or slice: a column, a filter, a rule                                                   | `pnpm vitest run --project api\|web <paths>` over the touched files and their direct consumers                |
-| Migration, schema, repository                                                                              | The row above + `pnpm --filter api db:check:journal` + `pnpm test:int <path>` for the touched `*.int-spec.ts` |
-| HTTP contract, permission, money, data integrity, shared or kernel code, root config, a change across apps | `pnpm check` + `pnpm test`; `pnpm test:coverage` (Docker) when persistence or an e2e flow is in reach         |
+| The change                                                                                    | Run locally                                                                                                       |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Copy, label, styling, a comment, prose in a doc                                               | Nothing — or the one test that asserts that text                                                                  |
+| Logic in one module or slice: a column, a filter, a rule                                      | `pnpm vitest run --changed` (every unit test the edit reaches); a `shared/ui` or page file adds `pnpm test:locks` |
+| A skill, a hook or an agent file under `.agents/` or `.claude/`                               | `pnpm harness:test`                                                                                               |
+| Migration, schema, repository                                                                 | The logic row + `pnpm --filter api db:check:journal` + `pnpm test:int` (Docker) — every int spec, not only yours  |
+| HTTP contract (a route, a DTO, a Zod schema)                                                  | `pnpm contract:check` + the logic row for `api` and `web`                                                         |
+| Permission, money, data integrity, shared or kernel code, root config, env, a dependency bump | `pnpm check` + `pnpm test`; `pnpm test:coverage` (Docker) when persistence or an e2e flow is in reach             |
 
 The rows are guidance, not a fixed gate: judgement moves a change up a row whenever its reach is
 wider than it looks.
@@ -121,7 +124,7 @@ and fails on the first failing step. Coverage runs in the release full suite, no
 Self-installs on `pnpm install` (`prepare` script). Emergency escape: `git push --no-verify`
 (the prod build still typechecks).
 
-**CI.** `.github/workflows/ci.yml` runs the light gate (`light`: lint, typecheck, migrations journal) on every PR and push, and nothing when only docs changed; on push to `develop` it then builds the images and redeploys staging. The full suite runs once, at the release: `release.yml` calls `full-suite.yml` (`quality`, `tooling`, `test-coverage`) before tagging, only from the `production` branch. Template-only gates (`catalog:*`, `test:scripts`, `template:smoke`) live in `template-ci.yml`, which a product does not receive.
+**CI.** `.github/workflows/ci.yml` runs the light gate on every PR and push to the default branch: `light` (lint, typecheck, migrations journal, `contract:check`, `test:locks`, then `vitest --changed` — only the unit tests the diff reaches) and, when a migration or `src/db/` changed, `database` (`pnpm test:int`). A change of only `.md` or `.ca-plans/` files skips both jobs. On push to `develop` it then builds the images and redeploys staging — always, docs included: the release promotes the image of the top commit. The full suite runs at the release: `release.yml` calls `full-suite.yml` (`quality`, `tooling`, `test-coverage`) before tagging, only from the `production` branch; `gh workflow run full-suite.yml --ref develop` rehearses it before promoting. Template-only gates (`catalog:*`, `test:scripts`, `template:smoke`) live in `template-ci.yml`, which a product does not receive.
 
 A **local commit triggers neither gate.** What to run before asking for review: § Verification.
 

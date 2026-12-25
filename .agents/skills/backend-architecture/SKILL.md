@@ -182,7 +182,7 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
 
 One mould: filesystem sweep, a sanity `it` on the glob, offenders `toEqual([])`, an allowlist with a reason per entry
 and a dead-entry `it`; a new spec lives next to the code it guards; bypassing one without a justified allowlist entry
-fails the PR. The gates are in `dev-workflow` § Gates; `pnpm test:coverage` runs one Vitest process over the four projects
+fails CI (`pnpm test:locks`, on every push). The gates are in `dev-workflow` § Gates; `pnpm test:coverage` runs one Vitest process over the four projects
 (`api`, `api-int`, `api-e2e`, `web`) against real Postgres and Redis (Docker). e2e snapshots the exported `openapi.json`; a public facade gets a
 shape snapshot. In Claude Code the harness enforces this earlier: `backend-protocol` refuses an `apps/api` edit until the
 agent has loaded this handbook and blocks the write-time subset of the rules below on production `.ts` (not specs or tests); `backend-conformance` runs the

@@ -11,7 +11,8 @@ testcontainers. Vitest `projects` runs every app test; `pnpm test:scripts` (node
 Code rules: [`code-quality`](../code-quality/SKILL.md).
 
 What to run for a change, and when: [`dev-workflow`](../dev-workflow/SKILL.md) § Verification.
-`pnpm test:coverage` (Docker up) is the gate of the release, not of every local change or push.
+`pnpm test:coverage` (Docker up) is the gate of the release, not of every local change or push;
+`pnpm test:locks` runs the conformance specs and the web guards alone, in seconds.
 
 ## What counts as proof
 
@@ -188,7 +189,7 @@ One bar, 90 on every metric: a global threshold plus a 90 per glob (`apps/api/sr
 lowered to make a gate pass; the way past a red gate is covering the code. `packages/api-client/src/**`
 (the HTTP transport) carries the same 90 glob. `pnpm test` stays the Docker-free inner loop.
 
-The globs are aggregates, so `pnpm coverage:floor` (the CI step right after `pnpm test:coverage`) runs `scripts/coverage-per-file.mjs` over the
+The globs are aggregates, so `pnpm coverage:floor` (the release step right after `pnpm test:coverage`) runs `scripts/coverage-per-file.mjs` over the
 `json-summary` report: every file needs 80 statements/functions/lines and 70 branches. Files under
 that floor sit in its commented `ALLOWLIST` with their current numbers as a ratchet — raise the
 entry when you cover more, delete it once the file clears the default floor, never add one to pass.

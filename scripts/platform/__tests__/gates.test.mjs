@@ -262,7 +262,7 @@ test("GAT-06: detect decide docs_only e database pelo diff, e sem base resolvív
   assert.match(noBase, /echo "base="/)
 })
 
-test("GAT-06: full-suite.yml roda test-coverage após quality, sem job unitário à parte, e aceita dispatch manual", () => {
+test("GAT-06: full-suite.yml roda os três jobs em paralelo, sem job unitário à parte, e aceita dispatch manual", () => {
   const suite = readYaml(FULL_SUITE_PATH)
   assert.deepEqual(Object.keys(suite.on), [
     "workflow_call",
@@ -273,7 +273,8 @@ test("GAT-06: full-suite.yml roda test-coverage após quality, sem job unitário
     "tooling",
     "test-coverage",
   ])
-  assert.equal(suite.jobs["test-coverage"].needs, "quality")
+  for (const job of Object.values(suite.jobs))
+    assert.equal(job.needs, undefined)
   assert.deepEqual(
     suite.jobs["test-coverage"].steps.map((step) => step.run).filter(Boolean),
     [

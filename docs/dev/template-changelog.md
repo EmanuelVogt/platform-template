@@ -14,6 +14,8 @@ Failures that used to pass unnoticed now show up: a transaction Postgres aborted
 2. **`@Transactional` without a registered manager always rejects (#108).** `NODE_ENV=test` no longer turns it into a plain call. Only the unit setup opts in, through `allowTransactionalPassThrough()` (`apps/api/test/setup/unit-env.ts`), so unit specs that load that file need no change. An integration spec that builds a `TransactionManager` by hand and never registers it now fails. The error is a rejected promise, no longer a synchronous throw.
 3. **New lint rule `platform/no-raw-internal-anchor` (#119).** It flags `<a href>` to an internal path, and an `href` held in a variable without `target="_blank"` or `download`, in `src/**/*.tsx` outside `shared/ui`, tests, specs and the kernel's error and not-found pages. External URLs, `mailto:`, `tel:` and `#anchor` stay free.
 4. **A long boot migration no longer marks the api container unhealthy (#100).** The api image healthcheck uses `--start-period=600s` instead of `25s`. The first good answer ends the period, so a normal boot takes the same time; an api that hangs at boot without exiting is reported after about 11 minutes instead of 2, and a rolling deploy waits that long (`docs/dev/deploy.md`).
+5. **A write transaction no longer pretends to commit after a swallowed query error.** Postgres aborts the transaction at the first failed query and answers `COMMIT` with a silent rollback, so `run` used to resolve, fire `onCommit` and save nothing. The root now runs a `SELECT 1` before `COMMIT` in write transactions and rejects with `25P02` (`transaction-manager.ts`). Code that expects a query to fail inside a transaction wraps it in `requires_new`.
+6. **`identity` 4.1.2: a duplicate e-mail under concurrency answers 409, not 500** (`ADV-20261225-01`).
 
 ### Child migration steps (copier update from v9.3.0)
 
@@ -21,7 +23,9 @@ Failures that used to pass unnoticed now show up: a transaction Postgres aborted
 2. `pnpm test:int` — a spec that fails with `@Transactional sem TransactionManager registrado` was running without a transaction. Use `withTestDb`, or call `txm.onModuleInit()` right after building the manager. If it then fails for another reason, the old green was hiding a defect: look at the code before changing the assertion.
 3. A product with its own vitest `setupFiles` for unit specs calls `allowTransactionalPassThrough()` (`shared/kernel/transactional/pass-through`) in that file.
 4. A product with its own api Dockerfile, or a healthcheck set in the orchestrator, raises the start period there: the platform image does not reach it.
-5. Look for IO inside a transaction that is not in `onCommit` (an HTTP call, an e-mail, a push to an array declared outside the body): it can now run up to 3 times. `grep -rnE "@Transactional|([tT]xm?|[tT]xManager|[tT]ransactionManager)\.run\(" apps/api/src/modules` lists the candidates.
+5. `pnpm platform module update identity` — brings identity 4.1.2 (skip if it is not installed).
+6. Look for a query error caught inside a transaction without being thrown again: it used to lose the whole write in silence and now fails with `current transaction is aborted`. Move the risky query to `requires_new`, or use `onConflictDoNothing`.
+7. Look for IO inside a transaction that is not in `onCommit` (an HTTP call, an e-mail, a push to an array declared outside the body): it can now run up to 3 times. `grep -rnE "@Transactional|([tT]xm?|[tT]xManager|[tT]ransactionManager)\.run\(" apps/api/src/modules` lists the candidates.
 
 ## v9.3.0
 

@@ -3,7 +3,7 @@ name: ca-full-cycle
 description: End-to-end feature pipeline with one human gate before code: Research, then autonomous Plan, Implement, Review, and a human QA loop. Use for "full cycle", "research this and implement it", "QA findings", "resume full-cycle".
 license: CC-BY-4.0
 metadata:
-  version: 1.4.1
+  version: 1.5.0
   based-on: TLC Spec-Driven 3.2.0 by Felipe Rodrigues (github.com/felipfr), CC-BY-4.0. Keeps the wave/cluster delegation model, the tier-per-dispatch economics and the independent-verification stance; trims four phase gates down to one, adds a per-wave verifier and closes with a human QA loop.
 ---
 
@@ -48,11 +48,12 @@ orchestrator reads its current phase reference whole.
 3. **One atomic, pathspec-limited commit per task.** Never batch tasks into one commit.
 4. **The orchestrator never implements a clustered plan.** From 4 tasks up, Implement is delegated
    to workers — one per cluster, all clusters of a wave in parallel; pulling a cluster into the
-   planning window is a violation, not a shortcut. A plan of **≤3 tasks** runs inline in the
+   planning window is a violation, not a shortcut. The one exception is a small gap a verdict
+   already pinned down ([implement.md](references/implement.md) § _Small gap_). A plan of **≤3 tasks** runs inline in the
    planning window (light path) — and rules 5–6 still hold.
-5. **Verification is structural, never prompted.** A fresh **wave verifier** closes every wave of
-   a clustered run (delivery check + one discrimination mutant, plus the wave gate when a later
-   wave builds on it); a fresh, independent **Reviewer** closes the feature (author ≠ reviewer,
+5. **Verification is structural, never prompted.** A fresh **wave verifier** closes every wave a
+   later one builds on (delivery check, one discrimination mutant, the wave gate), and the last wave
+   only where the Reviewer is not enough (a P0 run, an Exclusive last wave, a waived Reviewer); a fresh, independent **Reviewer** closes the feature (author ≠ reviewer,
    evidence-or-zero) unless Plan waived it in writing (§ _When the Reviewer is waived_). Which
    closes a run gets is fixed at Plan by its shape and risk, never mid-run by how confident anyone
    feels, and none is offered as a question. Declared limit: the wave verifier anchors on the plan, the Reviewer on the brief — a
@@ -70,7 +71,7 @@ No ceremony table — the task count decides, after Plan:
 | Plan size            | Implement                                                                        | Wave verifier                                                                                                                  | Reviewer                    |
 | -------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
 | **≤3 tasks** (light) | Inline in the planning window, per-task cycle, gates via the log-on-disk pattern | None — one wave, and the Reviewer reads the same tree. One, after the last task, when the run is P0 or holds an Exclusive task | Mid (high on P0), or waived |
-| **4+ tasks**         | Workers, one per cluster, waves in parallel                                      | One per wave; the last wave's verifier runs no gate                                                                            | Mid (high on P0), or waived |
+| **4+ tasks**         | Workers, one per cluster, waves in parallel                                      | One per wave, except the last: the Reviewer closes it (P0, Exclusive last wave, a waived Reviewer: kept, without a gate)                                                                            | Mid (high on P0), or waived |
 
 ### When the Reviewer is waived
 
@@ -112,7 +113,8 @@ meets a risk the plan missed writes the test and says so in its summary.
 buys nothing. Each run has one job:
 
 - **quick/full** (worker, per task) — the development loop, scoped to the task's files.
-- **wave** (wave verifier) — a barrier, so the next wave starts on a sound base. The last wave has
+- **wave** (wave verifier) — proves the base the next wave builds on, while that wave starts
+  (before it, where implement.md § 3 keeps the barrier). The last wave has
   no successor and runs none: the Final gate reads the same tree.
 - **final** (Reviewer, or the orchestrator on a waived run; once) — the run's one complete gate. Plan picks its scope: scoped to what
   the branch diff can break, or the full suite when the risk asks for it.
@@ -185,14 +187,14 @@ the phase the status names.
 ## Sub-Agent Delegation
 
 The window that ran Research and Plan is the orchestrator — the most expensive context in the
-session. During Implement it dispatches, collects, records; it never edits code, never runs a test
+session. During Implement it dispatches, collects, records; outside a small-gap fix it never edits code, never runs a test
 itself (a worker pays a large warm-up before its first edit, which is why clusters are vertical slices, not single tasks).
 
 | Role              | Does                                                                                                                                                                                     | Tier per dispatch                                                                  | Card / contract                                             |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | **Scout**         | Maps code during Research and audits Touches during Plan: returns `file:line` + one-line facts, never file content, ≤1.5 kB                                                              | low/low for a pointed question, mid/medium for a module map                        | contract in the payload                                     |
 | **Worker**        | Executes ONE cluster: tasks in order, the tests the plan names, scoped gate logged to disk, atomic commit each                                                                           | low/low mechanics · **mid always first**, effort by cluster · high escalation-only | [cards/worker.md](references/cards/worker.md)               |
-| **Wave verifier** | Closes a wave, alone: checks delivery against the plan, kills one mutant on the wave's riskiest tested task, runs the wave gate itself when a later wave builds on it, returns PASS/gaps | mid/medium · high/high for a P0/exclusive wave                                     | [cards/wave-verifier.md](references/cards/wave-verifier.md) |
+| **Wave verifier** | Closes a wave, beside the next one: checks delivery against the plan, kills one mutant on the wave's riskiest tested task, runs the wave gate itself when a later wave builds on it, returns PASS/gaps | mid/medium · high/high for a P0/exclusive wave                                     | [cards/wave-verifier.md](references/cards/wave-verifier.md) |
 | **Reviewer**      | Closes the feature, fresh and independent: AC evidence check, Final gate, discrimination sensor, `review.md`                                                                             | mid/high default · high/xhigh for a P0 feature                                     | [cards/reviewer.md](references/cards/reviewer.md)           |
 
 **Tier is judgement per dispatch, never hard-coded** — passed as `model` on every call (Claude

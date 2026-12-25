@@ -54,8 +54,8 @@ function outOfRange(lock, dep) {
     : undefined
 }
 
-// An installed dependency outside the range is never installed over: it needs a port
-// (`port-module-update`), not `--with-deps`.
+// An installed dependency outside the range is never installed over: it needs
+// `module update`, not `--with-deps`.
 export function resolveDeps({ catalogRoot, manifest, lock, withDeps = false }) {
   const outdated = []
   const note = (dep) => {

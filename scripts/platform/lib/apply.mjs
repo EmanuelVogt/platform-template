@@ -76,11 +76,24 @@ function appendEnvMissingKeys(filePath, moduleName, envVars) {
   const missing = envVars.filter((envVar) => !existingKeys.has(envVar.name))
   if (missing.length === 0) return
 
-  const hasMarker = content.includes(`# ${moduleName}`)
-  const lines = hasMarker
-    ? missing.map((envVar) => `${envVar.name}=${envVar.example ?? ""}`)
-    : envBlockLines(moduleName, missing, (envVar) => envVar.example)
-  appendLines(filePath, lines)
+  // Dentro do bloco do módulo, quando ele já existe: `removeEnvBlock` só apaga o que está nele.
+  const lines = content.split("\n")
+  const marker = lines.indexOf(`# ${moduleName}`)
+  if (marker === -1) {
+    appendLines(
+      filePath,
+      envBlockLines(moduleName, missing, (envVar) => envVar.example)
+    )
+    return
+  }
+  let end = marker + 1
+  while (end < lines.length && /^[A-Za-z0-9_]+=/.test(lines[end])) end++
+  lines.splice(
+    end,
+    0,
+    ...missing.map((envVar) => `${envVar.name}=${envVar.example ?? ""}`)
+  )
+  writeFileSync(filePath, lines.join("\n"), "utf8")
 }
 
 // Um `.env` ausente (worktree novo) nasce como cópia do `.env.example`: só com as chaves do
@@ -95,6 +108,14 @@ function seedEnvFromExample(envPath, envExamplePath) {
 export function writeEnv({ envExamplePath, envPath, moduleName, envVars }) {
   if (!envVars || envVars.length === 0) return
   appendEnvExampleBlock(envExamplePath, moduleName, envVars)
+  seedEnvFromExample(envPath, envExamplePath)
+  appendEnvMissingKeys(envPath, moduleName, envVars)
+}
+
+// Numa atualização o bloco do módulo já existe: só entram as chaves que a versão nova trouxe.
+export function updateEnv({ envExamplePath, envPath, moduleName, envVars }) {
+  if (!envVars || envVars.length === 0) return
+  appendEnvMissingKeys(envExamplePath, moduleName, envVars)
   seedEnvFromExample(envPath, envExamplePath)
   appendEnvMissingKeys(envPath, moduleName, envVars)
 }

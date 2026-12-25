@@ -18,14 +18,14 @@ Dependency graph: acyclic, from each `module.json` `dependsOn`. `resolveDeps` (`
 - `pnpm platform module add <name>` — fresh install: resolves the catalog entry and its deps, copies `api/`/`web/`/`parity/` into the child, writes `.platform-modules.lock` (with per-file sha256), regenerates the module registry, generates migrations, regenerates the contract, and runs the api/web tests. Options: `--variant`, `--catalog-ref`, `--with-deps`, `--no-web-react`, `--web-root`, `--force`, `--dry-run`, `--skip-tests`, `--rollback`.
 - `pnpm platform module adopt <name>` — for a module already vendored by hand (files copied outside the CLI): writes the lock entry only (files list + sha256, `migrations: []`) so tooling knows about it. Does **not** copy files, run migrations, regenerate the registry, or run tests.
 - `pnpm platform module list` — prints each installed module as `<name>[/<variant>]: lock=<lock version> catalog=<current catalog version>`, so a stale install is visible at a glance.
-- `pnpm platform module update <name>` — intentional stub. It prints a message pointing at the `port-module-update` skill and exits 0; it does no diffing itself.
+- `pnpm platform module update <name>` — takes an installed entry to the catalog version: replaces what the product never touched, three-way merges what it edited, applies only the new migrations, then contract, tests and lock. Stops with exit 16 on files it cannot decide; `--continue` resumes. Options: `--dry-run`, `--catalog-ref`, `--base-ref`, `--web-root`, `--skip-tests`.
 - `pnpm platform advisory detect <id>` — runs the advisory's declared detection command against the child repo and reports affected/not affected.
 
 ## When to use which
 
 - Never installed before → `module add`.
 - Files already sitting in the tree from a manual copy, just need the lock to catch up → `module adopt`.
-- Already installed and the catalog has a newer version → the `port-module-update` skill (`module update` deliberately stops short and points here — see that skill for the full procedure).
+- Already installed and the catalog has a newer version → `module update`; the `port-module-update` skill covers the conflicts.
 - Just checking what's installed and whether it's behind → `module list`.
 
 ## Advisories

@@ -12,6 +12,7 @@ import {
 } from "./lib/commands/release.mjs"
 import { statusCommand } from "./lib/commands/status.mjs"
 import { templateMigrateCommand } from "./lib/commands/template-migrate.mjs"
+import { updateCommand } from "./lib/commands/update.mjs"
 
 const commands = new Map()
 
@@ -32,6 +33,7 @@ const BOOLEAN_FLAGS = new Set([
   "offline",
   "json",
   "push",
+  "continue",
 ])
 
 export function parseArgs(argv) {
@@ -62,13 +64,6 @@ export function parseArgs(argv) {
   return { command, positionals, options }
 }
 
-function updateCommand(name) {
-  process.stdout.write(
-    `module update ainda não é automatizado — use a skill \`port-module-update\` para portar ${name} manualmente (o port é tarefa de agente por design); a rotina completa de atualização do produto é a skill \`template-update\`.\n`
-  )
-  return EXIT_CODES.OK
-}
-
 registerCommand("module", async ({ positionals, options, deps }) => {
   const [sub, name] = positionals
   if (["add", "adopt", "update"].includes(sub) && !name) {
@@ -85,7 +80,7 @@ registerCommand("module", async ({ positionals, options, deps }) => {
     case "list":
       return listCommand({ options, ...deps })
     case "update":
-      return updateCommand(name)
+      return updateCommand({ name, options, ...deps })
     default:
       process.stderr.write(
         `subcomando desconhecido: module ${sub ?? "(nenhum)"}\n`
@@ -157,7 +152,8 @@ comandos:
                                     instala uma entrada do catálogo
   module adopt <nome>               registra no lock uma entrada já presente
   module list                       lista as entradas instaladas e disponíveis
-  module update <nome>              aponta a skill port-module-update
+  module update <nome> [--dry-run] [--continue]
+                                    leva a entrada à versão do catálogo, com merge de três vias
   status [--offline] [--json]       versão do template e das entradas, advisories pendentes
   advisory detect <id>              roda o detector de um advisory
   feedback <rascunho.md> [--submit] valida e envia um relato de defeito ao upstream

@@ -500,13 +500,14 @@ test("module list imprime a versão do lock e a versão HEAD do catálogo", asyn
   assert.match(output, /alpha: lock=1\.0\.0 catalog=1\.0\.0/)
 })
 
-test("module update imprime a instrução da skill port-module-update", async () => {
-  const { result: exitCode, output } = await captureOutput("stdout", () =>
-    run(["module", "update", "alpha"])
+test("module update recusa um módulo que não está no lock", async () => {
+  const cwd = mkdtempSync(path.join(tmpdir(), "cli-update-"))
+  const { result: exitCode, output } = await captureOutput("stderr", () =>
+    run(["module", "update", "alpha"], { cwd })
   )
 
-  assert.equal(exitCode, EXIT_CODES.OK)
-  assert.match(output, /port-module-update/)
+  assert.equal(exitCode, EXIT_CODES.USAGE_ERROR)
+  assert.match(output, /module add alpha/)
 })
 
 test("advisory detect executa o comando detect e retorna exit 1 quando afetado", async () => {

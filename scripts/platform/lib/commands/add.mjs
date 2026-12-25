@@ -44,7 +44,7 @@ import {
   resolveDeps,
 } from "../plan.mjs"
 
-function defaultRun(command, args, options) {
+export function defaultRun(command, args, options) {
   const result = spawnSync(command, args, { encoding: "utf8", ...options })
   return {
     status: result.status ?? 0,
@@ -58,7 +58,7 @@ function defaultRun(command, args, options) {
 // árvore copiada. Três estados, e a diferença importa: a tag, `null` (perguntamos
 // e não existe) e a chave ausente (não foi possível perguntar, ou o lock é
 // anterior a esta checagem).
-function resolveEntryTag(entryTags, manifest) {
+export function resolveEntryTag(entryTags, manifest) {
   if (entryTags === undefined) return undefined
   return (entryTags.get(entryTagSlug(manifest)) ?? []).includes(
     manifest.version
@@ -67,7 +67,13 @@ function resolveEntryTag(entryTags, manifest) {
     : null
 }
 
-function reportEntryTags({ plans, catalog, remote, entryTags, options }) {
+export function reportEntryTags({
+  plans,
+  catalog,
+  remote,
+  entryTags,
+  options,
+}) {
   if (entryTags === undefined) {
     process.stderr.write(
       `não foi possível listar as tags de entrada em ${remote} — instalando sem verificar a proveniência\n`
@@ -101,7 +107,7 @@ function registryEntry(manifest) {
   }
 }
 
-function buildRegistryEntries(
+export function buildRegistryEntries(
   catalogRoot,
   lockModules,
   known,
@@ -239,6 +245,48 @@ function runRollback({
   return EXIT_CODES.OK
 }
 
+// Contrato regenerado e os testes de cada módulo tocado — o fim comum de `add` e `update`.
+export function regenerateAndTest({ modules, options, cwd, run, hint }) {
+  // Um worktree não tem o `apps/api/.env` ignorado pelo git, e o `add` só acrescenta ao
+  // .env as vars do módulo: o contrato precisa de placeholders para o boot validar.
+  const contractResult = withEnvDefaults(run, CONTRACT_ENV_DEFAULTS)(
+    "pnpm",
+    ["contract"],
+    { cwd }
+  )
+  if (contractResult.status !== 0) {
+    process.stderr.write(`contrato falhou — ${hint}\n`)
+    return EXIT_CODES.TEST_FAILURE
+  }
+  if (options["skip-tests"]) return EXIT_CODES.OK
+
+  for (const { name, files } of modules) {
+    const testResult = run(
+      "pnpm",
+      ["vitest", "run", "--project", "api", `apps/api/src/modules/${name}`],
+      { cwd }
+    )
+    if (testResult.status !== 0) {
+      process.stderr.write(`testes falharam em ${name} — ${hint}\n`)
+      return EXIT_CODES.TEST_FAILURE
+    }
+
+    const webRoot = webRootFor(name, options["web-root"])
+    if (!files.some((file) => file.startsWith(path.join(cwd, webRoot))))
+      continue
+    const webResult = run(
+      "pnpm",
+      ["vitest", "run", "--project", "web", webRoot],
+      { cwd }
+    )
+    if (webResult.status !== 0) {
+      process.stderr.write(`testes web falharam em ${name} — ${hint}\n`)
+      return EXIT_CODES.TEST_FAILURE
+    }
+  }
+  return EXIT_CODES.OK
+}
+
 export async function addCommand({
   name,
   options,
@@ -308,7 +356,7 @@ export async function addCommand({
     }
     if (err instanceof OutOfRangeDepsError) {
       process.stderr.write(
-        `${err.message} — porte a versão instalada com a skill \`port-module-update\`; \`--with-deps\` não sobrescreve o que já está instalado\n`
+        `${err.message} — atualize-a antes com \`pnpm platform module update\`; \`--with-deps\` não sobrescreve o que já está instalado\n`
       )
       return EXIT_CODES.MISSING_DEPS
     }
@@ -443,16 +491,18 @@ export async function addCommand({
     })
 
     for (const plan of plans) {
-      const migrations = generateForModule(cwd, plan.manifest, {
+      generateForModule(cwd, plan.manifest, {
         catalogEntryRoot: plan.entryRoot,
         run,
-      })
-      lock = persistEntry({
-        lockPath,
-        lock,
-        name: plan.moduleName,
-        entry: { ...plan.entryBase, migrations },
-        childRoot: cwd,
+        record: (migrations) => {
+          lock = persistEntry({
+            lockPath,
+            lock,
+            name: plan.moduleName,
+            entry: { ...plan.entryBase, migrations },
+            childRoot: cwd,
+          })
+        },
       })
     }
   } catch (err) {
@@ -461,59 +511,17 @@ export async function addCommand({
     return EXIT_CODES.MIGRATION_FAILURE
   }
 
-  // Um worktree não tem o `apps/api/.env` ignorado pelo git, e o `add` só acrescenta ao
-  // .env as vars do módulo: o contrato precisa de placeholders para o boot validar.
-  const contractResult = withEnvDefaults(run, CONTRACT_ENV_DEFAULTS)(
-    "pnpm",
-    ["contract"],
-    { cwd }
-  )
-  if (contractResult.status !== 0) {
-    process.stderr.write(
-      `contrato falhou — arquivos mantidos, use --rollback\n`
-    )
-    return EXIT_CODES.TEST_FAILURE
-  }
-
-  if (!options["skip-tests"]) {
-    for (const plan of plans) {
-      const testResult = run(
-        "pnpm",
-        [
-          "vitest",
-          "run",
-          "--project",
-          "api",
-          `apps/api/src/modules/${plan.moduleName}`,
-        ],
-        { cwd }
-      )
-      if (testResult.status !== 0) {
-        process.stderr.write(
-          `testes falharam em ${plan.moduleName} — arquivos mantidos, use --rollback\n`
-        )
-        return EXIT_CODES.TEST_FAILURE
-      }
-
-      const planWebRoot = webRootFor(plan.moduleName, options["web-root"])
-      const webCopied = plan.files.some((file) =>
-        file.to.startsWith(path.join(cwd, planWebRoot))
-      )
-      if (webCopied) {
-        const webResult = run(
-          "pnpm",
-          ["vitest", "run", "--project", "web", planWebRoot],
-          { cwd }
-        )
-        if (webResult.status !== 0) {
-          process.stderr.write(
-            `testes web falharam em ${plan.moduleName} — arquivos mantidos, use --rollback\n`
-          )
-          return EXIT_CODES.TEST_FAILURE
-        }
-      }
-    }
-  }
+  const checked = regenerateAndTest({
+    modules: plans.map((plan) => ({
+      name: plan.moduleName,
+      files: plan.files.map((file) => file.to),
+    })),
+    options,
+    cwd,
+    run,
+    hint: "arquivos mantidos, use --rollback",
+  })
+  if (checked !== EXIT_CODES.OK) return checked
 
   process.stdout.write(`${name}@${manifest.version} instalado\n`)
   return EXIT_CODES.OK

@@ -92,7 +92,12 @@ function runStep(run, step, args, options) {
 export function generateForModule(
   child,
   manifest,
-  { catalogEntryRoot, run = defaultRun } = {}
+  {
+    catalogEntryRoot,
+    run = defaultRun,
+    label = "baseline",
+    record = () => {},
+  } = {}
 ) {
   const options = { cwd: child }
 
@@ -107,7 +112,7 @@ export function generateForModule(
   // de schema não gera baseline nem consome índice, e qualquer conta a partir daí erra
   // o alvo de todos os customs seguintes (issue #11 — SQL de segurança gravado fora do
   // journal, stub vazio dentro). A fonte da verdade é o que o drizzle registrou no journal.
-  const baselineName = `${manifest.name}_baseline`
+  const baselineName = `${manifest.name}_${label}`
   let seenEntries = journalEntries(child).length
   runStep(
     run,
@@ -178,6 +183,9 @@ export function generateForModule(
     generated.push(`${created[0].tag}.sql`)
   }
 
+  // O `db:check:journal` só aceita número < 1000 numa migration que o lock conhece: sem gravar
+  // antes, todo produto com `origin` (onde a regra roda contra a base) era recusado aqui.
+  record(generated)
   runStep(
     run,
     "journal",

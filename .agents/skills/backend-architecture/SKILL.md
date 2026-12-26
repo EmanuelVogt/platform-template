@@ -116,7 +116,9 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   because Postgres has already aborted it: wrap the part that may fail in `requires_new`. `READ COMMITTED` by default; `REPEATABLE READ` for conditional read-then-write without a
   pessimistic lock; `SERIALIZABLE` rarely. `onCommit` is for cache, metric or webhook — never a domain event.
   `outsideTransaction()` alone reaches the root executor and throws inside a transaction: a record that must survive
-  rollback is written outside, a success record inside. The manager stamps actor, correlation and origin on the
+  rollback is registered with `onRollback(cb)`, a success record is written inside. `onRollback` callbacks get the error and
+  run once, after the root ends and outside any transaction; a retried attempt's never run, and those of an undone
+  `requires_new` run however the root ends. They die with the process, so what may never be lost is written before the transaction opens. The manager stamps actor, correlation and origin on the
   physical transaction for a trigger-based audit trail. `transactional-coverage` fails an undeclared use case.
   **No IO inside a transaction.** `@NonTransactional("reason")` throws when called with a transaction active. Two
   patterns: (1) external read, then transactional write — do the IO in a `@NonTransactional` use case, then open a
@@ -155,10 +157,11 @@ a composition-root slot (the `DatabaseModule.forRoot` schema), a kernel port or 
   (`event-handler-conformance` spec). Guarantees: **at-least-once** with backoff (`min(2^n s, 1h)` + jitter) and a
   dead-letter table after `OUTBOX_MAX_ATTEMPTS` (default 14, past the 1h cap; the `outbox.dead_letters` gauge counts
   the table); a handler gets `OUTBOX_HANDLER_TIMEOUT_MS` (default 30s) and a timeout is an ordinary failure; a missing
-  listener is not success; no global ordering and only **best-effort FIFO per aggregate** (rows are claimed oldest-due
-  first and sorted per aggregate inside a batch; a retry backoff on one event does not hold back later events of the
-  same aggregate, so a consumer needing strict order carries its own sequence); a wake-up drains batches until one comes
-  back short; dispatch starts at `onApplicationBootstrap`, after the listeners are registered; the lease is set and
+  listener is not success; no global ordering, but **strict FIFO per aggregate** (`aggregate_type` + `aggregate_id`): only the
+  oldest unpublished row by `seq` is claimable, across replicas and retries, so a failing event **holds back** the later
+  ones of its aggregate until it succeeds or is dead-lettered. Pick an `aggregateId` no wider than the order you need. `seq`
+  is taken at insert: two concurrent transactions on one aggregate are ordered only if they lock it. A replayed dead letter
+  goes to the end of the queue. A wake-up drains batches until one comes back empty; dispatch starts at `onApplicationBootstrap`, after the listeners are registered; the lease is set and
   renewed per row on the Postgres clock and every publish/retry/dead-letter write is conditional on the lease token
   (a late worker cannot clobber a re-claimed row); dispatcher logs carry the event's `correlationId`; published rows and
   `processed_events` are purged by kernel jobs; `outbox:replay` (compiled: `node dist/db/outbox-replay`) refuses events

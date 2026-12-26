@@ -56,24 +56,24 @@ Each architectural rule has a spec next to the code it guards. The specs share o
 offenders `toEqual([])`, allowlist with a reason per entry — and a violation without an allowlist entry fails CI.
 The rules are documented in [`backend-architecture`](/.agents/skills/backend-architecture/SKILL.md) and [`frontend-architecture`](/.agents/skills/frontend-architecture/SKILL.md).
 
-| Concern          | Rule and enforcement                                                                                                                                                        |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Layer boundaries | `module-boundaries` resolves every production import; cross-module imports are limited to another module's `api/facades`, `api/events` and `*.module.ts`                    |
-| Authorization    | every route declares exactly one access mode; no declaration defaults to authenticated, a missing policy provider returns 403 (`authz-coverage`)                            |
-| Transactions     | every use case carries `@Transactional`, `@ReadOnly` or `@NonTransactional("reason")` (`transactional-coverage`); Postgres is reached only through `TransactionManager`     |
-| Event delivery   | transactional outbox: publishing outside a transaction throws; at-least-once with backoff, dead-letter, per-aggregate FIFO, replay; direct `EventEmitter.emit` is forbidden |
-| Idempotency      | `Idempotency-Key` store with request hash and response snapshot; a repeated payload replays the stored response, a different payload under the same key is rejected         |
-| Request context  | `RequestContext` over AsyncLocalStorage carries correlation/causation, actor and tenant; every dispatcher (HTTP, outbox, job) opens one                                     |
-| HTTP contract    | Zod schemas generate the DTOs, `openapi.json` and the typed client; CI fails on an uncommitted `openapi.json`, so an API change surfaces as a type error in the front end   |
-| Errors           | every error renders as RFC 7807 `application/problem+json` with `correlationId`; responses carry no stack, SQL or path (`error-namespace`)                                  |
-| Maintenance jobs | `@MaintenanceJob` takes a Postgres advisory lock; a duplicate name or `lockId` fails at boot (`maintenance-registry`)                                                       |
-| Database schemas | one Postgres schema per module; a table missing from the aggregator fails `schema-completeness`, a migration dated before the journal head fails `db:check:journal`         |
-| Observability    | pino JSON logs with correlation, causation, tenant and actor ids; OpenTelemetry auto-instrumentation with `trace_id` in log lines; PII redacted at every depth              |
+| Concern          | Rule and enforcement                                                                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layer boundaries | `module-boundaries` resolves every production import; cross-module imports are limited to another module's `api/facades`, `api/events` and `*.module.ts`                           |
+| Authorization    | every route declares exactly one access mode; no declaration defaults to authenticated, a missing policy provider returns 403 (`authz-coverage`)                                   |
+| Transactions     | every use case carries `@Transactional`, `@ReadOnly` or `@NonTransactional("reason")` (`transactional-coverage`); Postgres is reached only through `TransactionManager`            |
+| Event delivery   | transactional outbox: publishing outside a transaction throws; at-least-once with backoff, dead-letter, strict per-aggregate FIFO, replay; direct `EventEmitter.emit` is forbidden |
+| Idempotency      | `Idempotency-Key` store with request hash and response snapshot; a repeated payload replays the stored response, a different payload under the same key is rejected                |
+| Request context  | `RequestContext` over AsyncLocalStorage carries correlation/causation, actor and tenant; every dispatcher (HTTP, outbox, job) opens one                                            |
+| HTTP contract    | Zod schemas generate the DTOs, `openapi.json` and the typed client; CI fails on an uncommitted `openapi.json`, so an API change surfaces as a type error in the front end          |
+| Errors           | every error renders as RFC 7807 `application/problem+json` with `correlationId`; responses carry no stack, SQL or path (`error-namespace`)                                         |
+| Maintenance jobs | `@MaintenanceJob` takes a Postgres advisory lock; a duplicate name or `lockId` fails at boot (`maintenance-registry`)                                                              |
+| Database schemas | one Postgres schema per module; a table missing from the aggregator fails `schema-completeness`, a migration dated before the journal head fails `db:check:journal`                |
+| Observability    | pino JSON logs with correlation, causation, tenant and actor ids; OpenTelemetry auto-instrumentation with `trace_id` in log lines; PII redacted at every depth                     |
 
 Repository-wide gates:
 
-- **TypeScript** `strict` plus `noUncheckedIndexedAccess`, `noImplicitOverride` and `exactOptionalPropertyTypes` on
-  both apps; `any` and `eslint-disable` are lint errors.
+- **TypeScript** `strict` plus `noUncheckedIndexedAccess` and `noImplicitOverride` on both apps; `any` in production
+  code and `eslint-disable` anywhere are reported by lint.
 - **Vitest 4** as the single runner over four projects — `api`, `api-int`, `api-e2e`, `web` — against real Postgres
   and Redis (testcontainers), one database clone per worker.
 - **Coverage floor of 90 %** on statements, branches, functions and lines, global and per app.

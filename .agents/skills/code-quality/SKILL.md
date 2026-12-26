@@ -79,7 +79,7 @@ Casing table by kind and file naming: back in `../backend-architecture/SKILL.md`
 - **`any` is forbidden** (ESLint error in production code; test files relax `no-explicit-any` and the `no-unsafe-*` rules). `unknown` + narrowing.
 - `unknown` at external boundaries (parse, IO); `never` in exhaustive checks.
 - `type` by default; `interface` only for declaration merging.
-- `as` only at a boundary or after narrowing. Never `as any` / `as unknown as X`.
+- `as` only at a boundary or after narrowing. Never `as any` / `as unknown as X` (lint catches the `any`; the double cast is caught in review only).
 - Discriminated unions to model state/shape, **never** error control flow (use throw).
 - Inference for locals; annotate the return type of exported functions.
 - Readonly on props, config, selector returns.

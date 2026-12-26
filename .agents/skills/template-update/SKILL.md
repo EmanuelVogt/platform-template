@@ -15,11 +15,11 @@ installed one, applied in order.
 A product receives platform changes through three channels, each with its own tool; this
 skill runs them in order and stops at the same place every time:
 
-| Layer                                  | Tool                                      | Unit             |
-| -------------------------------------- | ----------------------------------------- | ---------------- |
-| Kernel, harness, handbooks, CI, Docker | `copier update --vcs-ref <tag>`           | one cycle        |
-| Installed catalog entries              | `pnpm platform module update <entry>`     | one entry        |
-| Retroactive fixes on entries           | `docs/advisories/ADV-*.md` + `APPLIED.md` | one advisory     |
+| Layer                                  | Tool                                      | Unit         |
+| -------------------------------------- | ----------------------------------------- | ------------ |
+| Kernel, harness, handbooks, CI, Docker | `copier update --vcs-ref <tag>`           | one cycle    |
+| Installed catalog entries              | `pnpm platform module update <entry>`     | one entry    |
+| Retroactive fixes on entries           | `docs/advisories/ADV-*.md` + `APPLIED.md` | one advisory |
 
 Push, release and deploy are the user's acts (`.agents/skills/dev-workflow/SKILL.md`); this routine
 ends at a local branch that passes the gates.
@@ -136,7 +136,8 @@ platform files**.
 - **Lockfiles and generated files** (`pnpm-lock.yaml`, `openapi.json`,
   `packages/api-client/src/generated/**`) → never merge by hand; take either side and
   regenerate (`pnpm install`, `pnpm contract`).
-- **Migrations** → a kernel `0000_`/`0001_` that "was born in the past" of the product's
+- **Migrations** → a new `NNNN_kernel_*` that conflicts in `_journal.json` or a snapshot is left as it is and
+  settled by `pnpm platform template migrate --target <tag>`, never by hand; a kernel `0000_`/`0001_` that "was born in the past" of the product's
   journal is re-stamped (`docs/dev/template.md` § Migrations); product migrations keep
   `1000_` (`pnpm --filter api db:generate:product <name>`).
 - **`AGENTS.md`/`CLAUDE.md`** → template side; `CLAUDE.md` stays the symlink.

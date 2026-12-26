@@ -4,6 +4,27 @@ Version truth = git tag + this entry (AD-006); `package.json` is not bumped on
 release. Each version lists the contract-breaking changes and the steps for the child
 to apply on `copier update`.
 
+## v11.0.0
+
+The event queue now keeps the order it promises: events of one record are delivered in the order they were written, even when one fails or several replicas run. Major because an event that keeps failing now holds back the later ones of the same record, and because the update brings a database migration.
+
+### Changes
+
+1. **The outbox delivers in strict order per aggregate (#86).** `_kernel.outbox` gains a `seq` identity column (`kernel_outbox_seq` migration) and the dispatcher claims only the oldest unpublished event of each `aggregate_type` + `aggregate_id` (`outbox.dispatcher.ts`). A retry in backoff, a second replica or two events in the same millisecond no longer reorder them. The cost: a failing event holds back its aggregate until it succeeds or is dead-lettered, a few hours with the default `OUTBOX_MAX_ATTEMPTS`. Other aggregates are not affected. Bulk replay of dead letters keeps their original order.
+2. **A stalled LISTEN connection no longer holds back the outbox poll (#102).** The poll reconnects and dispatches in parallel.
+3. **`TransactionManager.onRollback(cb)` (#109).** The place for a record that must survive a rollback, such as the audit of a failed attempt. It gets the error and runs once, after the transaction ends and with its connection released. Attempts that are retried do not fire it.
+4. **A public route can name its own idempotency scope (#120).** `@Idempotent({ ttlHours, anonymousScope: (req) => ... })` replaces the IP, which many people share behind a NAT or proxy. An authenticated actor still wins, an empty value falls back to the IP, and only a hash is stored (`idempotent.decorator.ts`).
+5. **`main.ts` and `src/db/**`count for coverage (#116).** Only the process shells`db/migrate.ts`and`db/seed.ts` stay out (`vitest.coverage.mts`).
+6. **The docs stop claiming `exactOptionalPropertyTypes` (#113).** The flag stays off on purpose: turning it on would break the types of five catalog entries and of product code. `code-quality` also says that `as unknown as` is caught in review, not by lint.
+
+### Child migration steps (copier update from v10.0.0)
+
+1. Leave the conflicts in `apps/api/drizzle/migrations/meta/` as copier wrote them, resolve the others, then run `pnpm install && pnpm platform template migrate --target v11.0.0`. It restores the product's journal and snapshots and regenerates the kernel migration at the end of the product's chain. It refuses to run while the schema has a change without a migration.
+2. `pnpm --filter api db:check:journal && pnpm test:int` — proves the chain and the new column.
+3. Look at the `aggregateId` of each event (`grep -rn "aggregateId:" apps/api/src/modules`): events that share one now wait for each other. An id wider than the order you need, such as the tenant, lets one failing event stop everything under it; use the record's own id.
+4. The migration numbers every row of `_kernel.outbox` with the table locked. On a large outbox, deploy outside peak hours.
+5. `pnpm test:coverage && pnpm coverage:floor` — a product with its own scripts in `apps/api/src/db/` now sees them in the report: cover them.
+
 ## v10.0.0
 
 Failures that used to pass unnoticed now show up: a transaction Postgres aborted is tried again, an integration test can no longer run `@Transactional` without a transaction, and a link that reloads the whole app is a lint error. Major because the last two can turn a product red until it is fixed.

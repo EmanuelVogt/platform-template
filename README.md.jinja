@@ -17,7 +17,7 @@ code review.
 | Layer boundaries are real       | `module-boundaries.spec.ts` resolves every production import; across modules only `api/facades`, `api/events` and `*.module.ts` are legal targets                        |
 | Authorization is fail-closed    | every route declares exactly one access mode; no declaration → authenticated, no policy provider → 403; `authz-coverage` fails an undeclared route                       |
 | Transactions are declared       | `@Transactional` / `@ReadOnly` / `@NonTransactional("reason")` on every use case (`transactional-coverage`); the pool is private to the kernel, the executor lives in ALS |
-| Events cannot be lost           | transactional outbox: publishing outside a transaction throws; at-least-once, backoff, dead-letter, best-effort FIFO per aggregate, replay; direct `EventEmitter.emit` is forbidden |
+| Events cannot be lost           | transactional outbox: publishing outside a transaction throws; at-least-once, backoff, dead-letter, strict FIFO per aggregate, replay; direct `EventEmitter.emit` is forbidden |
 | Mutations are idempotent        | `@Idempotent` routes keep an `Idempotency-Key` store with request hash and response snapshot — same payload replays, different payload is rejected; the key is optional on the wire and the web transport sends one per mutation |
 | Context is never a parameter    | `RequestContext` over AsyncLocalStorage carries correlation/causation, actor and tenant; every dispatcher opens one                                                      |
 | The HTTP contract has one truth | Zod → DTOs → `openapi.json` → generated client (`@platform/api-client`); CI fails on an uncommitted contract; a change breaks on the front, never silently in the API    |

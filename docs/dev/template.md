@@ -16,7 +16,7 @@ history. Never edit that file by hand.
 | Composition root                                                                                               | **product** (receives the installed entries)                                          | `apps/api/src/app.module.ts`, `apps/api/src/platform-modules.ts` (generated), `apps/api/src/db/schema.ts` |
 | Installed catalog entry                                                                                        | product (copied; owner from `module add` on)                                          | `apps/api/src/modules/<entry>`                                                                            |
 | Business modules                                                                                               | product                                                                               | `apps/api/src/modules/<your-module>`                                                                      |
-| Kernel migrations                                                                                              | platform                                                                              | `apps/api/drizzle/migrations/0000_*`, `0001_*`                                                            |
+| Kernel migrations                                                                                              | platform                                                                              | `apps/api/drizzle/migrations/*_kernel_*`                                                                  |
 | Entry migrations                                                                                               | generated in the product by `module add`                                              | `apps/api/drizzle/migrations` (generated)                                                                 |
 | Business migrations                                                                                            | product                                                                               | `apps/api/drizzle/migrations` from `1000_` on                                                             |
 | HTTP contract and generated client                                                                             | platform (mechanism) / product (routes)                                               | `openapi.json`, `packages/api-client`                                                                     |
@@ -48,7 +48,7 @@ history. Never edit that file by hand.
 | Composition root                                                                                               | **product** (receives the installed entries)                                          | `apps/api/src/app.module.ts`, `apps/api/src/platform-modules.ts` (generated), `apps/api/src/db/schema.ts` |
 | Installed catalog entry                                                                                        | product (copied; owner from `module add` on)                                          | `apps/api/src/modules/<entry>`                                                                            |
 | Business modules                                                                                               | product                                                                               | `apps/api/src/modules/<your-module>`                                                                      |
-| Kernel migrations                                                                                              | platform                                                                              | `apps/api/drizzle/migrations/0000_*`, `0001_*`                                                            |
+| Kernel migrations                                                                                              | platform                                                                              | `apps/api/drizzle/migrations/*_kernel_*`                                                                  |
 | Entry migrations                                                                                               | generated in the product by `module add`                                              | `apps/api/drizzle/migrations` (generated)                                                                 |
 | Business migrations                                                                                            | product                                                                               | `apps/api/drizzle/migrations` from `1000_` on                                                             |
 | HTTP contract and generated client                                                                             | platform (mechanism) / product (routes)                                               | `openapi.json`, `packages/api-client`                                                                     |
@@ -164,8 +164,9 @@ module. A product that needs the login back:
 
 ## Migrations
 
-- Kernel: `apps/api/drizzle/migrations/0000_kernel_baseline.sql` (+ snapshot) and
-  `0001_kernel_outbox_notify.sql`; `NNNN_kernel_<slug>` numbering continues from there.
+- Kernel: `NNNN_kernel_<slug>` in `apps/api/drizzle/migrations`. One that arrives after the product has
+  migrations of its own collides with them in the journal and the snapshots: never merge those by hand —
+  `pnpm platform template migrate` regenerates it at the end of the product's chain.
 - Catalog entries never bring numbered table SQL: tables come as TS
   (`infrastructure/tables/**`) and manual steps (trigger, function) in
   `migrations/custom/NN_<slug>.sql`; the product generates the real migration on

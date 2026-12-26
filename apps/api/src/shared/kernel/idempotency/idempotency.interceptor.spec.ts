@@ -302,6 +302,54 @@ describe("IdempotencyInterceptor — escopo da chave", () => {
     expect(firstReserve(reserved).scope).toBe("_:a-1")
   })
 
+  describe("anonymousScope da rota", () => {
+    const byHeader: IdempotentOptions = {
+      ttlHours: 24,
+      anonymousScope: (req) => req.headers["x-invite"]?.toString(),
+    }
+    const invite = (token: string | undefined) => ({
+      ip: "203.0.113.7",
+      headers: { "idempotency-key": "k-1", "x-invite": token },
+    })
+
+    async function scopesOf(
+      tokens: (string | undefined)[],
+      actorId?: string
+    ): Promise<string[]> {
+      const { interceptor, ctx, reserved } = makeInterceptor({
+        metadata: byHeader,
+      })
+      for (const token of tokens) {
+        await ctx.run(makeStore("t-1"), async () => {
+          if (actorId) ctx.setActor({ id: actorId, kind: "user" })
+          await firstValueFrom(
+            interceptor.intercept(makeExecutionContext(invite(token)), next)
+          )
+        })
+      }
+      return reserved.map((r) => r.scope)
+    }
+
+    it("separa dois anônimos atrás do mesmo IP e repete para o mesmo", async () => {
+      const [a, b, again] = await scopesOf(["conv-a", "conv-b", "conv-a"])
+      expect(a).not.toBe(b)
+      expect(again).toBe(a)
+    })
+
+    it("grava o hash, nunca o valor cru", async () => {
+      const [scope] = await scopesOf(["conv-a"])
+      expect(scope).toMatch(/^t-1:anon:[0-9a-f]{64}$/)
+    })
+
+    it.each([undefined, ""])("valor %j volta ao IP", async (token) => {
+      expect(await scopesOf([token])).toEqual(["t-1:ip:203.0.113.7"])
+    })
+
+    it("com ator autenticado o ator vence", async () => {
+      expect(await scopesOf(["conv-a"], "a-1")).toEqual(["t-1:a-1"])
+    })
+  })
+
   it("fora de um escopo de request o escopo usa os placeholders", async () => {
     const { interceptor, reserved } = makeInterceptor()
     await firstValueFrom(interceptor.intercept(makeExecutionContext(), next))

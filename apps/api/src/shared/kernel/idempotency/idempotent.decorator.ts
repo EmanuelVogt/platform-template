@@ -1,10 +1,19 @@
 import { applyDecorators, SetMetadata } from "@nestjs/common"
 import { ApiHeader } from "@nestjs/swagger"
 
+import type { Request } from "express"
+
 export const IDEMPOTENT_METADATA = "kernel:idempotent"
 
 export type IdempotentOptions = {
   ttlHours: number
+  /**
+   * Quem é o chamador numa rota pública (ex.: o token do convite). Sem isto o
+   * escopo anônimo é o IP, que muita gente divide atrás de um NAT ou proxy. Só
+   * vale sem ator autenticado; vazio ou nulo volta ao IP. Roda antes da
+   * validação do DTO: trate `req.body` como `unknown`.
+   */
+  anonymousScope?: (req: Request) => string | null | undefined
 }
 
 /**

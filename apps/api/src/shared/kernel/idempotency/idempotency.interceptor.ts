@@ -103,6 +103,17 @@ function hashRequest(req: Request): string {
   return createHash("sha256").update(canonical).digest("hex")
 }
 
+// Anônimo cai no IP: sem isso todo chamador sem ator dividiria um único bucket e
+// uma chave qualquer bloquearia a requisição de outra pessoa. O escopo da rota
+// vai em hash porque pode ser um segredo (token de convite) e fica na tabela.
+function anonymousPrincipal(req: Request, opts: IdempotentOptions): string {
+  const scope = opts.anonymousScope?.(req)
+  if (!scope) {
+    return `ip:${req.ip ?? "_"}`
+  }
+  return `anon:${createHash("sha256").update(scope).digest("hex")}`
+}
+
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
   private readonly log: AppLogger
@@ -154,9 +165,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
     const requestHash = hashRequest(req)
     const ctx = this.ctx.tryGet()
-    // Anônimo cai no IP: sem isso todo chamador sem ator dividiria um único
-    // bucket e uma chave qualquer bloquearia a requisição de outra pessoa.
-    const principal = ctx?.actor?.id ?? `ip:${req.ip ?? "_"}`
+    const principal = ctx?.actor?.id ?? anonymousPrincipal(req, opts)
     const scope = `${ctx?.tenantId ?? "_"}:${principal}`
     const queryStart = req.originalUrl.indexOf("?")
     const path =

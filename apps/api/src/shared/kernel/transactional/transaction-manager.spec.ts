@@ -179,3 +179,151 @@ describe("TransactionManager: nova tentativa na raiz", () => {
     expect(h.opened).toHaveLength(2)
   })
 })
+
+describe("TransactionManager: onRollback", () => {
+  function recorder(): {
+    seen: unknown[]
+    record: (err: unknown) => void
+  } {
+    const seen: unknown[] = []
+    return { seen, record: (err) => void seen.push(err) }
+  }
+
+  it("roda depois do rollback, fora da transação, com o erro que a desfez", async () => {
+    const h = makeHarness()
+    const failure = pgError("23505")
+    const seen: { err: unknown; inTx: boolean }[] = []
+
+    await expect(
+      h.txm.run(() => {
+        h.txm.onRollback((err) => {
+          seen.push({ err, inTx: h.txm.isInTransaction() })
+        })
+        return Promise.reject(failure)
+      })
+    ).rejects.toBe(failure)
+
+    expect(seen).toEqual([{ err: failure, inTx: false }])
+  })
+
+  it("não roda quando a transação commita", async () => {
+    const h = makeHarness()
+    const { seen, record } = recorder()
+
+    await h.txm.run(() => {
+      h.txm.onRollback(record)
+      return Promise.resolve()
+    })
+
+    expect(seen).toEqual([])
+  })
+
+  it("tentativa reexecutada não dispara; a última dispara uma vez", async () => {
+    const h = makeHarness()
+    const { seen, record } = recorder()
+
+    await expect(
+      h.txm.run(() => {
+        h.txm.onRollback(record)
+        return Promise.reject(pgError("40001"))
+      })
+    ).rejects.toMatchObject({ code: "40001" })
+
+    expect(h.opened).toHaveLength(3)
+    expect(seen).toHaveLength(1)
+  })
+
+  it.each([
+    { outer: "commita", outerFails: false },
+    { outer: "também falha", outerFails: true },
+  ])(
+    "requires_new desfeito dispara uma vez, com o erro dele, quando a raiz $outer",
+    async ({ outerFails }) => {
+      const h = makeHarness()
+      const inner = new Error("inner")
+      const { seen, record } = recorder()
+      let duringRoot = -1
+
+      const run = h.txm.run(async () => {
+        await h.txm
+          .run(
+            () => {
+              h.txm.onRollback(record)
+              return Promise.reject(inner)
+            },
+            { propagation: "requires_new" }
+          )
+          .catch(() => undefined)
+        duringRoot = seen.length
+        if (outerFails) throw new Error("outer")
+      })
+      await run.catch(() => undefined)
+
+      expect(duringRoot).toBe(0)
+      expect(seen).toEqual([inner])
+    }
+  )
+
+  it("requires_new que terminou bem dispara se a raiz for desfeita", async () => {
+    const h = makeHarness()
+    const outer = new Error("outer")
+    const { seen, record } = recorder()
+
+    await expect(
+      h.txm.run(async () => {
+        await h.txm.run(
+          () => {
+            h.txm.onRollback(record)
+            return Promise.resolve()
+          },
+          { propagation: "requires_new" }
+        )
+        throw outer
+      })
+    ).rejects.toBe(outer)
+
+    expect(seen).toEqual([outer])
+  })
+
+  it("falha do callback é logada e não troca o erro do chamador", async () => {
+    const h = makeHarness()
+    const failure = new Error("original")
+    const { seen, record } = recorder()
+
+    await expect(
+      h.txm.run(() => {
+        h.txm.onRollback(() => {
+          throw new Error("hook")
+        })
+        h.txm.onRollback(record)
+        return Promise.reject(failure)
+      })
+    ).rejects.toBe(failure)
+
+    expect(seen).toEqual([failure])
+    expect(h.lines).toEqual([
+      expect.objectContaining({ msg: "transaction.on_rollback_failed" }),
+    ])
+  })
+
+  it("fora de uma transação, ou depois que ela terminou, lança", async () => {
+    const h = makeHarness()
+    expect(() => {
+      h.txm.onRollback(() => undefined)
+    }).toThrow(/onRollback exige/)
+
+    let late: Promise<void> = Promise.resolve()
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await h.txm.run(() => {
+      late = gate.then(() => {
+        h.txm.onRollback(() => undefined)
+      })
+      return Promise.resolve()
+    })
+    release()
+    await expect(late).rejects.toThrow()
+  })
+})

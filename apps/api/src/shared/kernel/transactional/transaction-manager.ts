@@ -25,6 +25,7 @@ import {
   newTxScope,
   runInTxScope,
   type OnCommitCallback,
+  type OnRollbackCallback,
   type TxIsolation,
   type TxScope,
 } from "./transaction-context"
@@ -114,7 +115,7 @@ export class TransactionManager implements OnModuleInit {
    * Com transação ativa lança em qualquer ambiente: uma segunda conexão pedida
    * de dentro de uma tx esgota o pool. A saída é gravar na própria tx
    * (`getExecutor`), abrir `requires_new` (SAVEPOINT, mesma conexão) ou adiar
-   * com `onCommit`.
+   * com `onCommit`/`onRollback`.
    */
   outsideTransaction(): DrizzleExecutor {
     if (hasActiveTransaction()) {
@@ -135,6 +136,23 @@ export class TransactionManager implements OnModuleInit {
     }
     if (scope.closed) throw new TransactionClosedError()
     scope.onCommit.push(cb)
+  }
+
+  /**
+   * Empilha callback para o caso de o escopo atual ser desfeito: o lugar do
+   * registro que precisa sobreviver ao rollback (ex.: auditoria da tentativa
+   * que falhou). Roda uma vez, fora de qualquer transação e com a conexão já
+   * devolvida, então `outsideTransaction()` e `run` funcionam dentro dele.
+   * Tentativa que será reexecutada (40001/40P01) não dispara; `requires_new`
+   * desfeito dispara quando a raiz terminar, com commit ou rollback.
+   */
+  onRollback(cb: OnRollbackCallback): void {
+    const scope = currentTxScope()
+    if (!scope) {
+      throw new Error("onRollback exige uma transação aberta")
+    }
+    if (scope.closed) throw new TransactionClosedError()
+    scope.onRollback.push(cb)
   }
 
   /**
@@ -163,10 +181,15 @@ export class TransactionManager implements OnModuleInit {
     if (existing) return this.runSavepoint(existing, fn)
 
     for (let attempt = 1; ; attempt += 1) {
+      const scope = newTxScope(this.db, {
+        isolation: opts.isolation,
+        readOnly: opts.readOnly,
+      })
       try {
-        return await this.runRoot(fn, opts)
+        return await this.runRoot(scope, fn)
       } catch (err) {
         if (attempt >= MAX_ATTEMPTS || !isTransientTransactionError(err)) {
+          await this.runOnRollback(scope.onRollback, err)
           throw err
         }
         this.log.warn("transaction.retry", { attempt, err })
@@ -174,11 +197,7 @@ export class TransactionManager implements OnModuleInit {
     }
   }
 
-  private async runRoot<T>(fn: () => Promise<T>, opts: TxOptions): Promise<T> {
-    const scope = newTxScope(this.db, {
-      isolation: opts.isolation,
-      readOnly: opts.readOnly,
-    })
+  private async runRoot<T>(scope: TxScope, fn: () => Promise<T>): Promise<T> {
     let result: T
     try {
       result = await this.db.transaction(
@@ -230,12 +249,21 @@ export class TransactionManager implements OnModuleInit {
           if (scope.rollbackOnly) throw new TransactionRollbackOnlyError()
           return value
         })
+      } catch (err) {
+        // Já desfeito, qualquer que seja o fim da tx externa: entra nas duas
+        // filas do pai, e só uma delas roda.
+        for (const cb of scope.onRollback) {
+          parent.onCommit.push(() => cb(err))
+          parent.onRollback.push(() => cb(err))
+        }
+        throw err
       } finally {
         scope.closed = true
       }
       // O savepoint ainda morre se a tx externa der rollback — defere os
-      // onCommit ao COMMIT real do escopo pai em vez de disparar aqui.
+      // callbacks ao fim real do escopo pai em vez de disparar aqui.
       parent.onCommit.push(...scope.onCommit)
+      parent.onRollback.push(...scope.onRollback)
       return nested
     } finally {
       release()
@@ -266,6 +294,20 @@ export class TransactionManager implements OnModuleInit {
       } catch (err) {
         // Pós-commit: a tx já persistiu. Falha de hook não desfaz o commit.
         this.log.error("transaction.on_commit_failed", { err })
+      }
+    }
+  }
+
+  private async runOnRollback(
+    callbacks: OnRollbackCallback[],
+    cause: unknown
+  ): Promise<void> {
+    for (const cb of callbacks) {
+      try {
+        await cb(cause)
+      } catch (err) {
+        // O chamador precisa receber o erro que desfez a tx, não o do hook.
+        this.log.error("transaction.on_rollback_failed", { err })
       }
     }
   }

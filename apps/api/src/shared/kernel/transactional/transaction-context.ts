@@ -4,6 +4,9 @@ import type { DrizzleRootExecutor } from "../../infra/database/drizzle.provider"
 
 export type OnCommitCallback = () => Promise<void> | void
 
+/** Recebe o erro que desfez o escopo onde o callback foi registrado. */
+export type OnRollbackCallback = (err: unknown) => Promise<void> | void
+
 export type TxIsolation =
   | "read uncommitted"
   | "read committed"
@@ -13,6 +16,7 @@ export type TxIsolation =
 export type TxScope = {
   executor: DrizzleRootExecutor
   onCommit: OnCommitCallback[]
+  onRollback: OnRollbackCallback[]
   /** Nível da tx física; um join não consegue endurecê-lo. */
   isolation: TxIsolation
   readOnly: boolean
@@ -31,6 +35,7 @@ export function newTxScope(
   return {
     executor,
     onCommit: [],
+    onRollback: [],
     isolation: init.isolation ?? "read committed",
     readOnly: init.readOnly ?? false,
     rollbackOnly: false,

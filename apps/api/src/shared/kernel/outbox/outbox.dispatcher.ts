@@ -22,8 +22,10 @@ import {
   isNull,
   lt,
   lte,
+  notExists,
   sql,
 } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 
 import { env } from "../../config/env"
 import { DedicatedClientFactory } from "../../infra/database/dedicated-client.factory"
@@ -76,6 +78,10 @@ function holdsLease(eventId: string, token: string) {
     sql`${LEASE_TOKEN} = ${token}`
   )
 }
+
+// Linha pendente mais antiga do mesmo aggregate: enquanto existir (em backoff ou
+// em voo noutra réplica), as seguintes não são claimáveis.
+const earlier = alias(outbox, "earlier")
 
 type ClaimedRow = { row: OutboxRow; token: string }
 
@@ -155,8 +161,9 @@ export class OutboxDispatcher
 
   private async start(): Promise<void> {
     this.ready = true
-    await this.ensureListening()
+    const listening = this.ensureListening()
     void this.dispatchPending()
+    await listening
   }
 
   private observeDeadLetters(): void {
@@ -200,9 +207,9 @@ export class OutboxDispatcher
 
   async poll(): Promise<void> {
     // O poll é a rede do LISTEN: cobre tanto o NOTIFY perdido quanto a
-    // reconexão do canal (ensure() é no-op se o client já está de pé).
-    await this.ensureListening()
-    await this.dispatchPending()
+    // reconexão do canal (ensure() é no-op se o client já está de pé). Em
+    // paralelo: um LISTEN pendurado não pode segurar a própria rede.
+    await Promise.all([this.ensureListening(), this.dispatchPending()])
   }
 
   @MaintenanceJob("outbox.purge")
@@ -266,8 +273,9 @@ export class OutboxDispatcher
   // tx. At-least-once = lease (nextAttemptAt) + markIfNew do consumer. Envolver
   // tudo numa tx única reteria o lock FOR UPDATE durante o IO de handler (R17)
   // — proibido. Crash entre claim e emit → lease expira → re-claim → markIfNew
-  // dedupe. Um wake-up drena: repete batches até um vir curto, e um NOTIFY que
-  // chega no meio pede mais uma volta (`rewake`) em vez de ser descartado.
+  // dedupe. Um wake-up drena: repete batches até um vir vazio (cada batch traz só
+  // a cabeça de cada aggregate, então batch curto não significa fila vazia), e um
+  // NOTIFY que chega no meio pede mais uma volta (`rewake`) em vez de se perder.
   private async dispatchPending(): Promise<void> {
     if (this.stopped) {
       return
@@ -292,7 +300,7 @@ export class OutboxDispatcher
       let claimed: number
       do {
         claimed = await this.runBatch()
-      } while (claimed >= BATCH_SIZE && !this.stopped)
+      } while (claimed > 0 && !this.stopped)
     } while (this.consumeRewake() && !this.stopped)
   }
 
@@ -317,15 +325,25 @@ export class OutboxDispatcher
               // now() do PG, não Date do JS: Date trunca pra ms e uma linha
               // inserida no mesmo ms (default now() com µs) ficaria invisível
               // pro claim — o insert commitou antes, logo now() daqui é maior.
-              lte(outbox.nextAttemptAt, sql`now()`)
+              lte(outbox.nextAttemptAt, sql`now()`),
+              notExists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(earlier)
+                  .where(
+                    and(
+                      eq(earlier.aggregateType, outbox.aggregateType),
+                      eq(earlier.aggregateId, outbox.aggregateId),
+                      isNull(earlier.publishedAt),
+                      lt(earlier.seq, outbox.seq)
+                    )
+                  )
+              )
             )
           )
-          // Mais antigo-devido primeiro: ordenar por aggregate primeiro deixava
-          // os aggregates de id alto esperando enquanto os de id baixo
-          // enchiam todo batch. A ordem por aggregate é reconstruída abaixo,
-          // dentro do batch (best-effort — .agents/skills/backend-architecture/SKILL.md
-          // § Communication and asynchronous work).
-          .orderBy(asc(outbox.nextAttemptAt), asc(outbox.occurredAt))
+          // Mais antigo-devido primeiro: ordenar por aggregate deixaria os de id
+          // alto esperando enquanto os de id baixo enchem todo batch.
+          .orderBy(asc(outbox.nextAttemptAt), asc(outbox.seq))
           .limit(BATCH_SIZE)
           .for("update", { skipLocked: true })
 
@@ -348,13 +366,6 @@ export class OutboxDispatcher
           return token === undefined ? [] : [{ row, token }]
         })
       })
-
-      // FIFO-local: dentro do batch, cada aggregate sai em ordem de occurred_at.
-      claimed.sort(
-        (a, b) =>
-          a.row.aggregateId.localeCompare(b.row.aggregateId) ||
-          a.row.occurredAt.getTime() - b.row.occurredAt.getTime()
-      )
 
       // Fase 2 (fora de tx): emite os handlers e marca published por linha.
       for (const { row, token } of claimed) {

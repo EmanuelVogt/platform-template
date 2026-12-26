@@ -8,6 +8,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest"
 
 import { parseEnv } from "../../config/env"
@@ -20,6 +21,7 @@ import {
 } from "../../test/int/db"
 import { makeTestLogger } from "../../test/int/logger"
 import { fakeLogger } from "../../test/unit/logger"
+import { mockOf } from "../../test/unit/mock-of"
 import { DomainEvent } from "../events/domain-event.base"
 import { TransactionManager } from "../transactional/transaction-manager"
 
@@ -738,18 +740,18 @@ describe("Outbox (integração)", () => {
     expect(after[0]?.publishedAt).toBeNull()
   })
 
-  it("FIFO-por-aggregate intra-batch: mesma aggregate em ordem de occurred_at", async () => {
+  it("FIFO por aggregate: sai na ordem de escrita, mesmo com occurred_at empatado", async () => {
     const arrivals: string[] = []
     emitter.on("fifo.event", (env: EventEnvelope) => {
       arrivals.push(env.eventId)
     })
-    const base = new Date("2026-01-01T00:00:00.000Z").getTime()
+    const at = new Date("2026-01-01T00:00:00.000Z").getTime()
     const rows = [
-      { id: "A-3", agg: "agg-A", at: base + 3000 },
-      { id: "B-1", agg: "agg-B", at: base + 1000 },
-      { id: "A-1", agg: "agg-A", at: base + 1000 },
-      { id: "B-2", agg: "agg-B", at: base + 2000 },
-      { id: "A-2", agg: "agg-A", at: base + 2000 },
+      { id: "A-z", agg: "agg-A", at },
+      { id: "B-1", agg: "agg-B", at },
+      { id: "A-y", agg: "agg-A", at },
+      { id: "B-2", agg: "agg-B", at },
+      { id: "A-x", agg: "agg-A", at },
     ]
     for (const r of rows) {
       await db.insert(outbox).values({
@@ -775,7 +777,7 @@ describe("Outbox (integração)", () => {
     await dispatcher.poll()
 
     const aOrder = arrivals.filter((id) => id.startsWith("A-"))
-    expect(aOrder).toEqual(["A-1", "A-2", "A-3"])
+    expect(aOrder).toEqual(["A-z", "A-y", "A-x"])
   })
 
   it("purgePublished remove published>30d, preserva recente e unpublished", async () => {
@@ -1099,6 +1101,121 @@ describe("Outbox (integração)", () => {
       await dispatcher.runBatch()
 
       expect(received).toContain("high-1")
+    })
+
+    it("evento em backoff segura os seguintes do mesmo aggregate, e só dele", async () => {
+      const received: string[] = []
+      let failing = true
+      emitter.on("rb.event", (env: EventEnvelope) => {
+        if (env.eventId === "x-1" && failing) throw new Error("explodiu")
+        received.push(env.eventId)
+      })
+      await db.insert(outbox).values([pending("x-1"), pending("x-2")])
+      await db.insert(outbox).values([
+        pending("other-id", { aggregateId: "b" }),
+        // Mesmo id noutro tipo é outro aggregate.
+        pending("other-type", { aggregateType: "u" }),
+      ])
+
+      await dispatcher.poll()
+      expect(received.sort()).toEqual(["other-id", "other-type"])
+
+      failing = false
+      received.length = 0
+      await db
+        .update(outbox)
+        .set({ nextAttemptAt: new Date(0) })
+        .where(eq(outbox.eventId, "x-1"))
+      await dispatcher.poll()
+      expect(received).toEqual(["x-1", "x-2"])
+    })
+
+    it("dead letter libera o aggregate", async () => {
+      const received: string[] = []
+      emitter.on("rb.event", (env: EventEnvelope) => {
+        if (env.eventId === "x-1") throw new Error("explodiu")
+        received.push(env.eventId)
+      })
+      await db
+        .insert(outbox)
+        .values([
+          pending("x-1", { attempts: MAX_ATTEMPTS - 1 }),
+          pending("x-2"),
+        ])
+
+      await dispatcher.poll()
+
+      expect(received).toEqual(["x-2"])
+    })
+
+    it("outra réplica não entrega o seguinte enquanto o primeiro está em voo", async () => {
+      let release!: () => void
+      let entered!: () => void
+      const blocked = new Promise<void>((r) => {
+        release = r
+      })
+      const started = new Promise<void>((r) => {
+        entered = r
+      })
+      const received: string[] = []
+      emitter.on("rb.event", (async (env: EventEnvelope) => {
+        received.push(env.eventId)
+        if (env.eventId === "x-1") {
+          entered()
+          await blocked
+        }
+      }) as (env: EventEnvelope) => void)
+      await db.insert(outbox).values(pending("x-1"))
+      const replica = new OutboxDispatcher(
+        db,
+        dedicatedClients,
+        emitter,
+        ctx,
+        txm,
+        loggerFactory
+      )
+
+      const polling = dispatcher.poll()
+      await started
+      await db.insert(outbox).values(pending("x-2"))
+      expect(await replica.runBatch()).toBe(0)
+      expect(received).toEqual(["x-1"])
+
+      release()
+      await polling
+      expect(received).toEqual(["x-1", "x-2"])
+    })
+
+    it("LISTEN pendurado não segura o dispatch do poll", async () => {
+      const received: string[] = []
+      emitter.on("rb.event", (env: EventEnvelope) => {
+        received.push(env.eventId)
+      })
+      let reconnect!: () => void
+      const stalled = new Promise<void>((r) => {
+        reconnect = r
+      })
+      const hung = new OutboxDispatcher(
+        db,
+        mockOf<DedicatedClientFactory>({
+          create: vi.fn(async () => {
+            await stalled
+            throw new Error("banco parado")
+          }),
+        }),
+        emitter,
+        ctx,
+        txm,
+        loggerFactory
+      )
+      await db.insert(outbox).values(pending("net-1"))
+
+      const polling = hung.poll()
+      await waitUntil(() => received.length > 0, "dispatch com LISTEN parado")
+
+      expect(received).toEqual(["net-1"])
+      reconnect()
+      await polling
     })
 
     it("o orçamento padrão de retry alcança o teto de 1h do backoff", () => {

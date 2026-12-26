@@ -1,5 +1,14 @@
-import { eq } from "drizzle-orm"
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { asc, eq, isNull } from "drizzle-orm"
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
 
 import { outbox, outboxDead } from "../shared/kernel/outbox/outbox.table"
 import {
@@ -13,6 +22,7 @@ import {
   replayByEventId,
   replayDeadSince,
   replaySince,
+  runReplay,
 } from "./outbox-replay"
 
 import type { DrizzleDb } from "../shared/infra/database/drizzle.provider"
@@ -190,5 +200,111 @@ describe("outbox-replay (integração)", () => {
       .map((r) => r.eventId)
       .sort()
     expect(dead).toEqual(["dd-old", "dd-red"])
+  })
+  it("replayDeadSince devolve à fila na ordem em que os eventos ocorreram", async () => {
+    const dead = (eventId: string, occurredAt: string) => ({
+      eventId,
+      eventName: "x.event",
+      eventVersion: 1,
+      aggregateId: "a",
+      aggregateType: "t",
+      payload: envelope(eventId),
+      correlationId: "c",
+      occurredAt: new Date(occurredAt),
+      attempts: 14,
+    })
+    await db
+      .insert(outboxDead)
+      .values([
+        dead("late", "2026-01-03T00:00:00Z"),
+        dead("early", "2026-01-01T00:00:00Z"),
+        dead("mid", "2026-01-02T00:00:00Z"),
+      ])
+
+    await replayDeadSince(db, new Date("2026-01-01"))
+
+    const rows = await db.select().from(outbox).orderBy(asc(outbox.seq))
+    expect(rows.map((r) => r.eventId)).toEqual(["early", "mid", "late"])
+  })
+
+  describe("runReplay (argumentos da CLI)", () => {
+    let printed: string[]
+
+    beforeEach(async () => {
+      printed = []
+      for (const method of ["info", "error"] as const) {
+        vi.spyOn(console, method).mockImplementation((line: string) => {
+          printed.push(line)
+        })
+      }
+      const row = {
+        eventName: "x.event",
+        eventVersion: 1,
+        aggregateId: "a",
+        aggregateType: "t",
+        correlationId: "c",
+        occurredAt: new Date("2026-02-01T00:00:00Z"),
+        attempts: 3,
+      }
+      await db.insert(outbox).values({
+        ...row,
+        eventId: "cli-live",
+        payload: envelope("cli-live"),
+        publishedAt: new Date(),
+      })
+      await db
+        .insert(outboxDead)
+        .values({ ...row, eventId: "cli-dead", payload: envelope("cli-dead") })
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    async function pendingIds(): Promise<string[]> {
+      const rows = await db
+        .select()
+        .from(outbox)
+        .where(isNull(outbox.publishedAt))
+      return rows.map((r) => r.eventId)
+    }
+
+    it.each([
+      { arg: "--event-id=cli-live", requeued: ["cli-live"] },
+      { arg: "--since=2026-01-01", requeued: ["cli-live"] },
+      { arg: "--dead-since=2026-01-01", requeued: ["cli-dead"] },
+    ])("$arg reenfileira $requeued", async ({ arg, requeued }) => {
+      expect(await runReplay(db, ["node", "outbox-replay", arg])).toBe(0)
+      expect(await pendingIds()).toEqual(requeued)
+      expect(printed.join()).toContain("1 reenfileirado(s)")
+    })
+
+    it("event-id de dead letter volta à fila e sai do outbox_dead", async () => {
+      expect(await runReplay(db, ["--event-id=cli-dead"])).toBe(0)
+      expect(await pendingIds()).toEqual(["cli-dead"])
+      expect(await db.select().from(outboxDead)).toEqual([])
+    })
+
+    it("event-id desconhecido reenfileira zero", async () => {
+      expect(await runReplay(db, ["--event-id=nope"])).toBe(0)
+      expect(await pendingIds()).toEqual([])
+      expect(printed.join()).toContain("0 reenfileirado(s)")
+    })
+
+    it("event-id publicado e já redigido é recusado", async () => {
+      await db
+        .update(outbox)
+        .set({ payload: { ...envelope("cli-live"), link: "[REDACTED]" } })
+        .where(eq(outbox.eventId, "cli-live"))
+      await expect(
+        runReplay(db, ["--event-id=cli-live"])
+      ).rejects.toBeInstanceOf(RedactedReplayError)
+    })
+
+    it("sem argumento mostra o uso, sai com 1 e não toca na fila", async () => {
+      expect(await runReplay(db, ["node", "outbox-replay"])).toBe(1)
+      expect(await pendingIds()).toEqual([])
+      expect(printed.join()).toContain("uso:")
+    })
   })
 })

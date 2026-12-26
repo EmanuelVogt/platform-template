@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm"
-import { index, integer, jsonb, text, timestamp } from "drizzle-orm/pg-core"
+import {
+  bigint,
+  index,
+  integer,
+  jsonb,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core"
 
 import { kernelSchema } from "../kernel.schema"
 
@@ -23,10 +30,15 @@ export const outbox = kernelSchema.table(
     nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    // Ordem de escrita: `occurred_at` empata no mesmo milissegundo.
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
   },
   (t) => [
-    index("outbox_unpublished_idx")
-      .on(t.aggregateId, t.nextAttemptAt, t.occurredAt)
+    index("outbox_aggregate_head_idx")
+      .on(t.aggregateType, t.aggregateId, t.seq)
+      .where(sql`${t.publishedAt} is null`),
+    index("outbox_due_idx")
+      .on(t.nextAttemptAt, t.seq)
       .where(sql`${t.publishedAt} is null`),
   ]
 )

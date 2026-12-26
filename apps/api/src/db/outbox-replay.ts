@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm"
+import { and, asc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm"
 
 import { loadDotenvForDev } from "../shared/config/load-dotenv"
 import {
@@ -132,6 +132,9 @@ export async function replayDeadSince(
       .select()
       .from(outboxDead)
       .where(and(gte(outboxDead.deadLetteredAt, since), NOT_REDACTED_DEAD))
+      // A reinserção dá `seq` novo na ordem desta lista: sem isto o bulk
+      // embaralharia os eventos de um mesmo aggregate.
+      .orderBy(asc(outboxDead.occurredAt), asc(outboxDead.eventId))
       .for("update")
     if (dead.length === 0) {
       return 0
@@ -165,38 +168,52 @@ export async function replayDeadSince(
   })
 }
 
-function parseArg(name: string): string | null {
+function parseArg(argv: readonly string[], name: string): string | null {
   const prefix = `--${name}=`
-  const arg = process.argv.find((a) => a.startsWith(prefix))
+  const arg = argv.find((a) => a.startsWith(prefix))
   return arg ? arg.slice(prefix.length) : null
+}
+
+/** Interpreta os argumentos da CLI e reenfileira. Devolve o exit code. */
+export async function runReplay(
+  db: DrizzleDb,
+  argv: readonly string[]
+): Promise<number> {
+  const eventId = parseArg(argv, "event-id")
+  const since = parseArg(argv, "since")
+  const deadSince = parseArg(argv, "dead-since")
+
+  if (eventId) {
+    const n = await replayByEventId(db, eventId)
+    console.info(`[outbox:replay] event-id=${eventId}: ${n} reenfileirado(s)`)
+    return 0
+  }
+  if (since) {
+    const n = await replaySince(db, new Date(since))
+    console.info(`[outbox:replay] since=${since}: ${n} reenfileirado(s)`)
+    return 0
+  }
+  if (deadSince) {
+    const n = await replayDeadSince(db, new Date(deadSince))
+    console.info(
+      `[outbox:replay] dead-since=${deadSince}: ${n} reenfileirado(s)`
+    )
+    return 0
+  }
+  console.error(
+    "uso: outbox:replay --event-id=<id> | --since=<ISO> | --dead-since=<ISO>"
+  )
+  return 1
 }
 
 async function main(): Promise<void> {
   loadDotenvForDev()
   const pool = createPool()
   try {
-    const db = createDrizzle(pool, schema)
-    const eventId = parseArg("event-id")
-    const since = parseArg("since")
-    const deadSince = parseArg("dead-since")
-
-    if (eventId) {
-      const n = await replayByEventId(db, eventId)
-      console.info(`[outbox:replay] event-id=${eventId}: ${n} reenfileirado(s)`)
-    } else if (since) {
-      const n = await replaySince(db, new Date(since))
-      console.info(`[outbox:replay] since=${since}: ${n} reenfileirado(s)`)
-    } else if (deadSince) {
-      const n = await replayDeadSince(db, new Date(deadSince))
-      console.info(
-        `[outbox:replay] dead-since=${deadSince}: ${n} reenfileirado(s)`
-      )
-    } else {
-      console.error(
-        "uso: outbox:replay --event-id=<id> | --since=<ISO> | --dead-since=<ISO>"
-      )
-      process.exitCode = 1
-    }
+    process.exitCode = await runReplay(
+      createDrizzle(pool, schema),
+      process.argv
+    )
   } finally {
     await pool.end()
   }

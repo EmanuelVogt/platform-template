@@ -22,6 +22,17 @@ export const DEFAULT_FLOOR = {
 
 export const ALLOWLIST = [
   {
+    file: "apps/api/src/main.ts",
+    reason: "o ramo `require.main === module` só existe no processo real",
+    floor: { statements: 95, branches: 50, functions: 100, lines: 95 },
+  },
+  {
+    file: "apps/api/src/db/run-migrations.ts",
+    reason:
+      "os dois catch de limpeza só rodam se a conexão do lock cair no meio",
+    floor: { statements: 89, branches: 100, functions: 71, lines: 94 },
+  },
+  {
     file: "apps/api/src/bootstrap.product.ts",
     reason:
       "seam de produto que nasce como no-op; nenhum teste do kernel o chama",

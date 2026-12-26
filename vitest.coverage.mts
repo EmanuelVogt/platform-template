@@ -48,13 +48,12 @@ export default defineConfig({
         "**/*.stories.tsx",
         "**/*.d.ts",
         "**/*.fixture.ts",
-        // Exclusões amplas, dívida conhecida: o que for lógica testável mora fora
-        // de `main.ts` e `db/**` (ex.: `check-journal.ts`, com spec próprio).
-        "apps/api/src/main.ts",
-        "apps/api/src/db/**",
-        // Entry-point de CLI que escreve openapi.json em disco — mesma
-        // natureza de apps/api/src/db/**; o builder que ele encapsula
-        // (openapi-config.ts) continua no denominador.
+        // Cascas de processo: só ligam env, conexão e exit code ao que
+        // `run-migrations.ts` e `seed-runners.ts` fazem (ambos no denominador).
+        "apps/api/src/db/migrate.ts",
+        "apps/api/src/db/seed.ts",
+        // Entry-point de CLI que escreve openapi.json em disco; o builder que
+        // ele encapsula (openapi-config.ts) continua no denominador.
         "apps/api/src/openapi/export-openapi.ts",
         // Fixtures do contrato de coverage-metric, medidas pelo run aninhado
         // que coverage-metric.contract.spec.ts dispara; if-else.sample.ts

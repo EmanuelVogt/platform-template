@@ -67,25 +67,37 @@ export function renameGeneratedMigration(
   return newTag
 }
 
-function main(): void {
-  const name = process.argv[2]
+/** `generate` roda o drizzle-kit. Devolve o exit code do processo. */
+export function generateProductMigration(
+  migrationsDir: string,
+  name: string | undefined,
+  generate: (name: string) => void
+): number {
   if (name === undefined || !NAME_RE.test(name)) {
     console.error(
       "uso: pnpm --filter api db:generate:product <nome_em_snake_case>"
     )
-    process.exitCode = 1
-    return
+    return 1
   }
 
-  const previousTags = readTags(MIGRATIONS_DIR)
-  execFileSync("pnpm", ["exec", "drizzle-kit", "generate", "--name", name], {
-    stdio: "inherit",
-  })
-  const newTag = renameGeneratedMigration(MIGRATIONS_DIR, previousTags)
+  const previousTags = readTags(migrationsDir)
+  generate(name)
+  const newTag = renameGeneratedMigration(migrationsDir, previousTags)
   console.info(`[migrations] ${newTag}.sql gerada na faixa do produto`)
+  return 0
 }
 
 // Só executa quando rodado direto (ts-node), não quando importado por teste.
 if (require.main === module) {
-  main()
+  process.exitCode = generateProductMigration(
+    MIGRATIONS_DIR,
+    process.argv[2],
+    (name) => {
+      execFileSync(
+        "pnpm",
+        ["exec", "drizzle-kit", "generate", "--name", name],
+        { stdio: "inherit" }
+      )
+    }
+  )
 }

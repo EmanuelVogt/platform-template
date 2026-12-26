@@ -1,7 +1,15 @@
-import { existsSync, readFileSync } from "node:fs"
-import { resolve } from "node:path"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
 
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   checkAgainstBase,
@@ -12,6 +20,7 @@ import {
   readLockMigrationTags,
   reportMissingBase,
   resolveBaseRef,
+  runJournalCheck,
 } from "./check-journal"
 
 import type { JournalEntry } from "./check-journal"
@@ -344,5 +353,100 @@ describe("reportMissingBase", () => {
     expect(warnings).toEqual([
       "origin/main não encontrado — a checagem contra a base não rodou (repositório sem remote origin)",
     ])
+  })
+})
+
+describe("check-journal — runJournalCheck", () => {
+  const KERNEL: JournalEntry = { idx: 0, when: 10, tag: "0000_kernel_baseline" }
+  let root: string
+  let printed: string[]
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "check-journal-"))
+    printed = []
+    for (const method of ["info", "warn", "error"] as const) {
+      vi.spyOn(console, method).mockImplementation((line: string) => {
+        printed.push(line)
+      })
+    }
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  function check(
+    entries: JournalEntry[],
+    options: {
+      base?: JournalEntry[] | null
+      files?: string[]
+      lock?: object
+      env?: Record<string, string>
+    } = {}
+  ): { code: number; output: string } {
+    mkdirSync(join(root, "meta"))
+    writeFileSync(
+      join(root, "meta", "_journal.json"),
+      JSON.stringify({ entries })
+    )
+    for (const tag of options.files ?? entries.map((entry) => entry.tag)) {
+      writeFileSync(join(root, `${tag}.sql`), "SELECT 1;")
+    }
+    const lockPath = join(root, "lock.json")
+    if (options.lock) writeFileSync(lockPath, JSON.stringify(options.lock))
+    const code = runJournalCheck({
+      migrationsDir: root,
+      lockPath,
+      base: options.base === undefined ? [KERNEL] : options.base,
+      baseRef: BASE_REF,
+      env: options.env ?? {},
+      originConfigured: true,
+    })
+    return { code, output: printed.join("\n") }
+  }
+
+  it("journal são sai com 0 e conta as migrations", () => {
+    const { code, output } = check([
+      KERNEL,
+      { idx: 1, when: 20, tag: "1000_bookings" },
+    ])
+    expect(code).toBe(0)
+    expect(output).toContain("2 migrations em ordem")
+  })
+
+  it("acusa entrada sem .sql e .sql fora do journal", () => {
+    const { code, output } = check([KERNEL], { files: ["1000_orphan"] })
+    expect(code).toBe(1)
+    expect(output).toContain("0000_kernel_baseline: está no journal mas")
+    expect(output).toContain("1000_orphan.sql: não está no journal")
+  })
+
+  it("migration de entrada só passa na faixa baixa quando o lock a conhece", () => {
+    const entries = [KERNEL, { idx: 1, when: 20, tag: "0001_tag_baseline" }]
+    expect(
+      check(entries, {
+        lock: { modules: { tag: { migrations: ["0001_tag_baseline.sql"] } } },
+      }).code
+    ).toBe(0)
+  })
+
+  it("a mesma migration sem lock é recusada", () => {
+    const { code, output } = check([
+      KERNEL,
+      { idx: 1, when: 20, tag: "0001_tag_baseline" },
+    ])
+    expect(code).toBe(1)
+    expect(output).toContain("tag fora das faixas")
+  })
+
+  it("base inalcançável avisa localmente", () => {
+    const { code, output } = check([KERNEL], { base: null })
+    expect(code).toBe(0)
+    expect(output).toContain("aviso: origin/main não encontrado")
+  })
+
+  it("base inalcançável falha na CI", () => {
+    expect(check([KERNEL], { base: null, env: { CI: "true" } }).code).toBe(1)
   })
 })

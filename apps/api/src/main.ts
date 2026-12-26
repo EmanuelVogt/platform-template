@@ -60,7 +60,8 @@ export async function createApp(): Promise<INestApplication> {
   return app
 }
 
-async function bootstrap(): Promise<void> {
+/** Sobe o app na `PORT`. Exportado para o e2e provar o boot com porta real. */
+export async function bootstrap(): Promise<INestApplication> {
   const app = await createApp()
 
   // O flush dos spans OTel no shutdown roda via TracingModule
@@ -71,6 +72,7 @@ async function bootstrap(): Promise<void> {
   const logger = app.get(LoggerFactory).forModule("bootstrap")
   logger.info(`Servidor no ar em http://localhost:${port}`)
   logger.info(`Docs disponíveis em http://localhost:${port}/docs`)
+  return app
 }
 
 // Só boota quando executado direto (node dist/main); importar para reuso

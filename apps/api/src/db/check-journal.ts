@@ -51,7 +51,6 @@ export function resolveBaseRef(
 const BASE_REF = resolveBaseRef(runGit, process.env)
 const JOURNAL_REPO_PATH = "apps/api/drizzle/migrations/meta/_journal.json"
 const MIGRATIONS_DIR = join(process.cwd(), "drizzle", "migrations")
-const JOURNAL_PATH = join(MIGRATIONS_DIR, "meta", "_journal.json")
 // Lock do produto, na raiz do monorepo (cwd = apps/api). O template em si não
 // tem lock: nele só passam tag do kernel e tag de produto.
 const LOCK_PATH = resolve(process.cwd(), "..", "..", ".platform-modules.lock")
@@ -181,16 +180,20 @@ export function entriesAddedSince(
   return entries.filter((entry) => !baseTags.has(entry.tag))
 }
 
-function checkFilePairing(entries: JournalEntry[], problems: string[]): void {
+function checkFilePairing(
+  migrationsDir: string,
+  entries: readonly JournalEntry[],
+  problems: string[]
+): void {
   const tags = new Set(entries.map((entry) => entry.tag))
   for (const entry of entries) {
-    if (!existsSync(join(MIGRATIONS_DIR, `${entry.tag}.sql`))) {
+    if (!existsSync(join(migrationsDir, `${entry.tag}.sql`))) {
       problems.push(
         `${entry.tag}: está no journal mas o .sql não existe — o migrate quebra no boot`
       )
     }
   }
-  const orphans = readdirSync(MIGRATIONS_DIR)
+  const orphans = readdirSync(migrationsDir)
     .filter((file) => file.endsWith(".sql"))
     .map((file) => file.replace(/\.sql$/, ""))
     .filter((name) => !tags.has(name))
@@ -335,29 +338,42 @@ export function reportMissingBase(
   }
 }
 
-function main(): void {
-  const entries = parseJournal(readFileSync(JOURNAL_PATH, "utf8"))
+type JournalCheckInput = {
+  readonly migrationsDir: string
+  readonly lockPath: string
+  /** Journal publicado; `null` quando a base não foi alcançada. */
+  readonly base: JournalEntry[] | null
+  readonly baseRef: string
+  readonly env: Readonly<Record<string, string | undefined>>
+  readonly originConfigured: boolean
+}
+
+/** Roda todas as checagens e imprime o resultado. Devolve o exit code. */
+export function runJournalCheck(input: JournalCheckInput): number {
+  const { migrationsDir, lockPath, base, baseRef } = input
+  const entries = parseJournal(
+    readFileSync(join(migrationsDir, "meta", "_journal.json"), "utf8")
+  )
   const problems: string[] = []
   const warnings: string[] = []
 
-  checkFilePairing(entries, problems)
+  checkFilePairing(migrationsDir, entries, problems)
   checkWhenOrdering(entries, problems)
 
-  const base = readBaseEntries()
   if (base === null) {
     reportMissingBase(
-      BASE_REF,
-      process.env,
+      baseRef,
+      input.env,
       problems,
       warnings,
-      runGit(["remote", "get-url", "origin"]) !== null
+      input.originConfigured
     )
   } else {
-    checkAgainstBase(entries, base, problems, warnings)
+    checkAgainstBase(entries, base, problems, warnings, baseRef)
     checkTagRanges(
       entriesAddedSince(entries, base),
       readLockMigrationTags(
-        existsSync(LOCK_PATH) ? readFileSync(LOCK_PATH, "utf8") : null
+        existsSync(lockPath) ? readFileSync(lockPath, "utf8") : null
       ),
       problems
     )
@@ -372,16 +388,23 @@ function main(): void {
     for (const problem of problems) {
       console.error(`  - ${problem}`)
     }
-    process.exitCode = 1
-    return
+    return 1
   }
 
   console.info(
     `[migrations] journal ok — ${entries.length} migrations em ordem`
   )
+  return 0
 }
 
 // Só executa quando rodado direto (ts-node), não quando importado por teste.
 if (require.main === module) {
-  main()
+  process.exitCode = runJournalCheck({
+    migrationsDir: MIGRATIONS_DIR,
+    lockPath: LOCK_PATH,
+    base: readBaseEntries(),
+    baseRef: BASE_REF,
+    env: process.env,
+    originConfigured: runGit(["remote", "get-url", "origin"]) !== null,
+  })
 }

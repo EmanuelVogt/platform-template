@@ -9,9 +9,10 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
+  generateProductMigration,
   nextProductNumber,
   readTags,
   renameGeneratedMigration,
@@ -113,5 +114,47 @@ describe("generate-product — renomeio da migration gerada", () => {
     expect(() => renameGeneratedMigration(dir, readTags(dir))).toThrow(
       /exatamente 1 migration nova, registrou 0/
     )
+  })
+})
+
+describe("generate-product — comando", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true })
+  })
+
+  it.each([undefined, "Com-Hifen", "1_numero"])(
+    "nome %j mostra o uso e não gera nada",
+    (name) => {
+      const usage = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined)
+      const generate = vi.fn()
+      const dir = migrationsDirWith(["0000_kernel_baseline"])
+
+      expect(generateProductMigration(dir, name, generate)).toBe(1)
+
+      expect(generate).not.toHaveBeenCalled()
+      expect(usage).toHaveBeenCalledWith(expect.stringContaining("uso:"))
+    }
+  )
+
+  it("gera com o nome pedido e entrega o arquivo na faixa do produto", () => {
+    vi.spyOn(console, "info").mockImplementation(() => undefined)
+    const dir = migrationsDirWith(["0000_kernel_baseline"])
+    const generate = (name: string): void => {
+      const path = join(dir, "meta", "_journal.json")
+      const journal = JSON.parse(readFileSync(path, "utf8")) as {
+        entries: object[]
+      }
+      journal.entries.push({ idx: 1, when: 2_000, tag: `0001_${name}` })
+      writeFileSync(path, JSON.stringify(journal))
+      writeFileSync(join(dir, `0001_${name}.sql`), "-- nova")
+    }
+
+    expect(generateProductMigration(dir, "bookings", generate)).toBe(0)
+
+    expect(readTags(dir)).toEqual(["0000_kernel_baseline", "1000_bookings"])
+    expect(existsSync(join(dir, "1000_bookings.sql"))).toBe(true)
   })
 })

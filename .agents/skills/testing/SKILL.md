@@ -179,12 +179,11 @@ measures the four projects in one pass; `pnpm test` is the two unit projects, no
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `**/*.spec.ts`, `**/*.int-spec.ts`, `**/*.e2e-spec.ts`, `**/*.test.{ts,tsx}` | the tests themselves                                                                                                              |
 | `**/*.d.ts`, `**/*.fixture.ts`                                               | no executable logic                                                                                                               |
-| `apps/api/src/main.ts`                                                       | process bootstrap                                                                                                                 |
-| `apps/api/src/db/**`                                                         | CLI scripts                                                                                                                       |
+| `apps/api/src/db/migrate.ts`, `apps/api/src/db/seed.ts`                      | process shells: env, connection and exit code around `run-migrations.ts` / `seed-runners.ts`, which are measured                  |
 | `apps/web/src/main.tsx`                                                      | process bootstrap                                                                                                                 |
 | `**/shared/test/**`                                                          | test harness                                                                                                                      |
 | `apps/api/test/**`                                                           | e2e lives outside `src/**`                                                                                                        |
-| `apps/api/src/openapi/export-openapi.ts`                                     | CLI entry point (same nature as `apps/api/src/db/**`); the document builder it wraps stays in the denominator                     |
+| `apps/api/src/openapi/export-openapi.ts`                                     | CLI entry point; the document builder it wraps stays in the denominator                                                           |
 | `apps/api/src/shared/config/coverage-metric/*.sample.ts`                     | fixtures of the coverage-metric contract, measured by its own nested run — `if-else.sample.ts` is required to stay uncovered here |
 
 One bar, 90 on every metric: a global threshold plus a 90 per glob (`apps/api/src/**`,
